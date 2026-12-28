@@ -27,3 +27,5 @@ Every third-party asset in `assets/`, with creator, source and licence. CC-BY en
 | `audio/`: Birds | nick121087 | [Freesound 234315](https://freesound.org/s/234315/) | CC0 | Trimmed, filtered or layered |
 
 The low thud and the grass in the hoofbeats and the rushing air are synthesised. The country house, grandstand, tents, boards, towers and fences are our own Blender models. All sponsor names are invented.
+
+The night stadium in `assets/arena/night/` (model, lighting, city skyline, boards and big-screen picture) was made for this game in Blender. The big-screen picture shows the game itself, so it includes the horse credited above.

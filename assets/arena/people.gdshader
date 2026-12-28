@@ -7,6 +7,7 @@ uniform sampler2D dye : filter_linear_mipmap; // red: the top, green: the hat. T
 uniform float clapping = 0.0; // share of people who clap
 uniform float cheering = 0.0; // share of people with their arms up
 uniform float gain = 1.3;
+uniform vec3 light = vec3(1.0); // the pictures were lit by the sun: this turns them to lamplight
 varying flat vec2 tile;
 varying flat float bright;
 varying flat vec3 top_colour;
@@ -57,6 +58,6 @@ void fragment() {
 	vec4 c = texture(sheet, at);
 	vec2 part = texture(dye, at).rg;
 	vec3 tint = mix(mix(vec3(1.0), top_colour, part.r), hat_colour, part.g);
-	ALBEDO = c.rgb * tint * gain * bright;
+	ALBEDO = c.rgb * tint * light * gain * bright;
 	ALPHA = c.a;
 }

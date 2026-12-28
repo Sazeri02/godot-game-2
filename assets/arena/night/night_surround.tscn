@@ -1,0 +1,22 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://assets/arena/night/night_surround.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/arena/night/stadium.glb" id="2"]
+[ext_resource type="Script" path="res://assets/audio/arena_audio.gd" id="3"]
+[ext_resource type="Script" path="res://assets/arena/arena_life.gd" id="4"]
+
+[node name="NightSurround" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Stadium" parent="." instance=ExtResource("2")]
+
+[node name="Audio" type="Node" parent="."]
+script = ExtResource("3")
+ambience_db = -5.0
+birds = false
+
+[node name="Life" type="Node3D" parent="."]
+script = ExtResource("4")
+footing_dark = Color(0.2, 0.16, 0.12, 1)
+footing_light = Color(0.42, 0.36, 0.29, 1)
+garden = false
