@@ -1,0 +1,98 @@
+class_name RidingCamera
+extends Camera3D
+## Follows the horse from behind the rider's shoulder. The horizon stays level and the stride does
+## not shake it, so the player can read distances. It looks into turns and toward the next fence.
+
+@export var horse_path: NodePath = ^".."
+@export var distance := 5.5
+@export var height := 3.0
+@export var base_fov := 60.0
+## Seconds to catch up with a change of direction, and with a change of height over a fence.
+@export var turn_lag := 0.32
+@export var rise_lag := 0.22
+## How far the view leans toward the fence ahead, 0..1.
+@export var fence_interest := 0.45
+@export_flags_3d_physics var blockers := 1
+
+var _horse: HorseController
+var _yaw := 0.0
+var _look_yaw := 0.0
+var _ground := 0.0
+var _pull := 0.0
+var _dip := 0.0
+var _focus := 0.0
+
+
+func _ready() -> void:
+	_horse = get_node(horse_path) as HorseController
+	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_horse.landed.connect(func(impact: float) -> void: _dip = 0.16 * impact)
+	snap()
+	make_current()
+
+
+## Jump straight to the resting position, for spawns and cuts.
+func snap() -> void:
+	_yaw = _horse.global_rotation.y
+	_look_yaw = 0.0
+	_ground = _horse.global_position.y
+	_pull = 0.0
+	_place(0.0, _horse.global_transform)
+
+
+func _process(delta: float) -> void:
+	var at := _horse.get_global_transform_interpolated()
+	if at.origin.distance_to(global_position) > 25.0:
+		snap()
+		return
+	_place(delta, at)
+
+
+func _place(delta: float, horse: Transform3D) -> void:
+	var heading := horse.basis.get_euler().y
+	var pose := _horse.pose
+	_yaw = lerp_angle(_yaw, heading, _ease(turn_lag, delta))
+	_ground = lerpf(_ground, horse.origin.y, _ease(rise_lag, delta))
+	_pull = lerpf(_pull, 1.0 if pose.airborne else 0.0, _ease(0.25, delta))
+	_dip = lerpf(_dip, 0.0, _ease(0.14, delta))
+
+	# Look where the ride is going: into the bend, then toward the fence.
+	var wanted := pose.turn * 0.3
+	var fence := _horse.approach
+	var near := 0.0
+	if fence != null and fence.distance > 1.5:
+		near = clampf(1.0 - fence.distance / 26.0, 0.0, 1.0) * fence_interest
+		var to_fence := fence.fence.node.global_position - horse.origin
+		var bearing := wrapf(atan2(-to_fence.x, -to_fence.z) - heading, -PI, PI)
+		wanted = lerpf(wanted, clampf(bearing, -0.6, 0.6), near)
+	if InputMap.has_action(&"look_left"):
+		wanted += Input.get_axis(&"look_right", &"look_left") * 1.2
+	_look_yaw = lerpf(_look_yaw, wanted, _ease(0.35, delta))
+	_focus = lerpf(_focus, near, _ease(0.5, delta))
+
+	var fast := clampf((pose.speed - 5.0) / 5.0, 0.0, 1.0)
+	var back := distance + 0.5 * fast + 0.7 * _pull
+	var behind := Basis(Vector3.UP, _yaw + _look_yaw * 0.35)
+	var pivot := Vector3(horse.origin.x, _ground + 1.7, horse.origin.z)
+	var spot := pivot + behind * Vector3(0.0, height - 1.7 + 0.1 * _pull - _dip, back)
+	global_position = _clear_of_walls(pivot, spot)
+
+	# Aim well ahead of the horse so the ground before the fence stays in view.
+	var view := Basis(Vector3.UP, _yaw + _look_yaw)
+	var target := Vector3(horse.origin.x, _ground + 1.25, horse.origin.z) + view * Vector3(0, 0, -5.0)
+	look_at(target, Vector3.UP)
+	fov = lerpf(fov, base_fov + 7.0 * fast - 3.0 * _focus + 2.0 * _pull, _ease(0.4, delta))
+
+
+func _clear_of_walls(from: Vector3, to: Vector3) -> Vector3:
+	if not is_inside_tree() or get_world_3d() == null:
+		return to
+	var query := PhysicsRayQueryParameters3D.create(from, to, blockers, [_horse.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return to if hit.is_empty() else (hit["position"] as Vector3).lerp(from, 0.08)
+
+
+## Frame-rate independent smoothing. A delta of 0 means "go there now".
+func _ease(lag: float, delta: float) -> float:
+	return 1.0 if delta <= 0.0 else 1.0 - exp(-delta / lag)
