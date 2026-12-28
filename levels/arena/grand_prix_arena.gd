@@ -4,7 +4,6 @@
 class_name GrandPrixArena
 extends Node3D
 
-const Course := preload("res://levels/courses/grand_prix_01.gd")
 const FenceScene := preload("res://levels/jumps/jump_fence.tscn")
 const SurroundScene := preload("res://assets/arena/arena_surround.tscn")
 const HALF_X := 40.0
@@ -14,20 +13,27 @@ const HALF_Z := 30.0
 @export var time_allowed_s := 0.0
 
 var fences: Array[JumpFence] = []
+## The course to build. Set it before the arena enters the tree.
+var data: CourseData
+## Off for headless course checks, which only need the fences.
+var scenery := true
 
 
 func _ready() -> void:
+	if not data:
+		data = CourseData.new()
 	if time_allowed_s <= 0.0:
-		time_allowed_s = Course.time_allowed_s()
-	var surround := SurroundScene.instantiate()
-	surround.name = "Surround"
-	add_child(surround)
+		time_allowed_s = data.time_allowed_s()
+	if scenery:
+		var surround := SurroundScene.instantiate()
+		surround.name = "Surround"
+		add_child(surround)
 	_build_collision()
 	_build_course()
 
 
 func spawn_transform() -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, deg_to_rad(Course.SPAWN.heading)), Course.SPAWN.position)
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(data.spawn.heading)), data.spawn.position)
 
 
 func _build_collision() -> void:
@@ -52,35 +58,35 @@ func _solid(size: Vector3, at: Vector3) -> void:
 func _build_course() -> void:
 	var course := _group("Course")
 	fences.clear()
-	for data in Course.FENCES:
+	for row: Dictionary in data.fences:
 		var fence := FenceScene.instantiate() as JumpFence
-		fence.name = "Fence%d%s" % [data.number, data.element]
-		fence.number = data.number
-		fence.element = data.element
-		fence.type = data.type
-		fence.height_m = data.height
-		fence.spread_m = data.spread
-		fence.accent = FenceKit.THEMES[(data.number - 1) % FenceKit.THEMES.size()].accent
-		fence.position = data.position
-		fence.rotation_degrees.y = data.heading
+		fence.name = "Fence%d%s" % [row.number, row.element]
+		fence.number = row.number
+		fence.element = row.element
+		fence.type = row.type
+		fence.height_m = row.height
+		fence.spread_m = row.spread
+		fence.accent = FenceKit.THEMES[(row.number - 1) % FenceKit.THEMES.size()].accent
+		fence.position = row.position
+		fence.rotation_degrees.y = row.heading
 		course.add_child(fence)
 		fences.append(fence)
 	var spawn := Marker3D.new()
 	spawn.name = "HorseSpawn"
 	spawn.transform = spawn_transform()
 	add_child(spawn)
-	_build_gate(course, "START", Course.START)
-	_build_gate(course, "FINISH", Course.FINISH)
+	_build_gate(course, "START", data.start)
+	_build_gate(course, "FINISH", data.finish)
 
 
-func _build_gate(parent: Node3D, title: String, data: Dictionary) -> void:
+func _build_gate(parent: Node3D, title: String, mark: Dictionary) -> void:
 	var gate := Area3D.new()
 	gate.name = title.capitalize()
 	gate.add_to_group(title.to_lower() + "_line")
 	gate.collision_layer = 0
 	gate.collision_mask = JumpFence.LAYER_HORSE
-	gate.position = data.position
-	gate.rotation_degrees.y = data.heading
+	gate.position = mark.position
+	gate.rotation_degrees.y = mark.heading
 	var box := BoxShape3D.new()
 	box.size = Vector3(6, 4, 0.6)
 	var shape := CollisionShape3D.new()

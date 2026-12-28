@@ -35,6 +35,7 @@ func _ready() -> void:
 	column.add_child(RidingHelp.button())
 	if Touch.active():
 		column.add_child(Touch.vibration_button())
+		column.add_child(Touch.hands_button())
 	var back := UIKit.button("Main menu")
 	back.pressed.connect(func() -> void:
 		toggle()

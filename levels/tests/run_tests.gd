@@ -32,6 +32,17 @@ func _initialize() -> void:
 	check(knocks[0] == 1, "a knocked fence reports once, got %d" % knocks[0])
 	first.reset()
 	check(not first.knocked, "reset rebuilds")
+	var career: Array = JSON.parse_string(FileAccess.get_file_as_string("res://levels/courses/career.json"))
+	check(career.size() == 24, "24 career courses")
+	for row: Dictionary in career:
+		var course := CourseData.from_dict(row)
+		var line := course.track()
+		var inside := true
+		for i in int(line.get_baked_length()):
+			var at := line.sample_baked(i)
+			inside = inside and absf(at.x) < 40.0 and absf(at.z) < 30.0
+		check(inside, course.id + " stays in the arena")
+		check(course.fences.all(func(f: Dictionary) -> bool: return f.spread <= 1.7), course.id + " spreads")
 	# Every CC BY source in the asset list is credited in the game.
 	var credits: String = load("res://ui/screens/credits_screen.gd").text()
 	for line in FileAccess.get_file_as_string("res://assets/CREDITS.md").split("\n"):
