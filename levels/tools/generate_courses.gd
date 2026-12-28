@@ -18,7 +18,7 @@ const SHOWS := [
 const SHOW_NAMES := ["Meadow Spring Show", "Lantern Evening Show", "Hartwell County Show",
 	"Longmeadow Masters", "Meridian International", "Ashbourne Championship"]
 ## Courses the automatic rider could not clear are drawn again.
-const REDRAW := {"show1-4": 1, "show4-1": 1}
+const REDRAW := {"show1-4": 2, "show4-1": 1, "show4-3": 1}
 const CLASS_NAMES := ["Opening Stakes", "Accumulator", "Challenge Cup", "Grand Prix"]
 
 
@@ -93,14 +93,19 @@ static func build(level: int, height: float, obstacles: int, seed_value: int) ->
 				if spot.distance_to(last.position) < 16.0:
 					continue
 				var into: Vector3 = spot - _ahead(facing) * CourseData.APPROACH
-				piece = Dubins.path(out, last.heading, into, facing, CourseData.TURN_RADIUS)
-				# No long loops to get back on line.
-				if piece.size() > spot.distance_to(last.position) + 45.0:
-					continue
+				var turn := Dubins.path(out, last.heading, into, facing, CourseData.TURN_RADIUS)
+				piece = _straight(last.position, out)
+				piece.append_array(turn)
 				piece.append_array(_straight(into, spot))
-				piece.append_array(_straight(last.position, out))
+				# No long loops to get back on line.
+				if turn.size() > spot.distance_to(last.position) + 45.0:
+					continue
+
 			var exit: Vector3 = next.position + _ahead(next.heading) * (CourseData.LANDING + next.spread)
 			if not _inside(exit) or not _inside(next.position, Vector2(32, 23)) or not _clear(next, piece, fences, line):
+				continue
+			# Crossing your own track between fences counts as a disobedience.
+			if not related and _crosses_itself(piece):
 				continue
 			history.append([fences.size(), line.size(), number, lines, last.element])
 			fences.append(next)
@@ -193,6 +198,18 @@ static func _clear(next: Dictionary, piece: PackedVector3Array, fences: Array, l
 		if not _inside(point):
 			return false
 	return true
+
+
+static func _crosses_itself(points: PackedVector3Array) -> bool:
+	# Every third metre is fine enough to find a loop, and far quicker.
+	var flat := PackedVector2Array()
+	for i in range(0, points.size(), 3):
+		flat.append(Vector2(points[i].x, points[i].z))
+	for i in range(1, flat.size()):
+		for j in range(1, i - 2):
+			if Geometry2D.segment_intersects_segment(flat[i - 1], flat[i], flat[j - 1], flat[j]) != null:
+				return true
+	return false
 
 
 static func _ahead(heading: float) -> Vector3:

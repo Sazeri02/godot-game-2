@@ -4,6 +4,8 @@ const Touch := preload("res://ui/touch.gd")
 
 ## Gameplay's RoundState. Null until there is a horse to ride.
 var _state: Node
+const REASONS := {"circle": "crossed your track", "run_out": "ran out", "angle": "too crooked",
+	"line": "off your line", "pace": "too slow", "balance": "unbalanced", "distance": "bad distance"}
 var _allowed := 0
 var _fences := 0
 var _time: Label
@@ -52,6 +54,9 @@ func _ready() -> void:
 	_state.next_fence_changed.connect(_on_next_fence)
 	if _state.has_signal("jump_result"):
 		_state.jump_result.connect(_on_jump)
+	if _state.has_signal("rebuild_started"):
+		_state.rebuild_started.connect(func(_f: Node3D) -> void: flash("Clock stopped while the fence is rebuilt"))
+		_state.rebuild_finished.connect(func(_f: Node3D) -> void: flash("6 seconds added"))
 	if _state.has_signal("round_started"):
 		_state.round_started.connect(flash.bind("Round started"))
 	flash("The bell. 45 seconds to cross the start")
@@ -78,13 +83,14 @@ func _on_faults(total: int) -> void:
 
 
 func _on_next_fence(number: int) -> void:
-	_fence.text = str(number) if number <= _fences else "Finish"
+	_fence.text = str(number) if number > 0 and number <= _fences else "Finish"
 
 
 func _on_jump(result: Dictionary) -> void:
 	var quality: String = result.get("quality", "")
 	if quality == "refused":
-		flash("Refusal")
+		var why: String = REASONS.get(String(result.get("reason", "")), "")
+		flash("Refusal" if why.is_empty() else "Refusal: " + why)
 	elif result.get("rail_down", false):
 		flash("Fence down")
 	else:

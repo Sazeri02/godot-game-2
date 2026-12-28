@@ -43,6 +43,19 @@ func _initialize() -> void:
 			inside = inside and absf(at.x) < 40.0 and absf(at.z) < 30.0
 		check(inside, course.id + " stays in the arena")
 		check(course.fences.all(func(f: Dictionary) -> bool: return f.spread <= 1.7), course.id + " spreads")
+	var store: Script = load("res://ui/career.gd")
+	store.set("save_path", "user://test_progress.cfg")
+	DirAccess.remove_absolute("user://test_progress.cfg")
+	check(store.is_open(0) and not store.is_open(1) and not store.is_open(4), "a new career opens one course")
+	store.record("show1-1", {"faults": 0, "time": 10.0}, 60.0)
+	store.record("show1-1", {"faults": 4, "time": 10.0}, 60.0)
+	check(store.stars("show1-1") == 3 and store.is_open(1), "the best round is kept and opens the next")
+	check(store.stars_for({"faults": 0, "time": 59.0}, 60.0) == 2 and store.stars_for({"faults": 12}, 60.0) == 0, "star rules")
+	for i in [1, 2]:
+		store.record("show1-%d" % (i + 1), {"faults": 0, "time": 59.0}, 60.0)
+	check(store.is_open(4), "six stars open the next show")
+	DirAccess.remove_absolute("user://test_progress.cfg")
+	store.set("save_path", store.SAVE_PATH)
 	# Every CC BY source in the asset list is credited in the game.
 	var credits: String = load("res://ui/screens/credits_screen.gd").text()
 	for line in FileAccess.get_file_as_string("res://assets/CREDITS.md").split("\n"):

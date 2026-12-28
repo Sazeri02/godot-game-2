@@ -2,9 +2,11 @@
 extends Control
 
 signal bell_pressed
+signal back_pressed
 
 const Touch := preload("res://ui/touch.gd")
-const Course := preload("res://levels/courses/grand_prix_01.gd")
+
+var course: CourseData
 
 
 func _ready() -> void:
@@ -19,10 +21,10 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 6)
 	card.add_child(column)
 	column.add_child(UIKit.caption("Course walk"))
-	column.add_child(UIKit.label(Course.NAME, 36, UIKit.IVORY, UIKit.SERIF))
+	column.add_child(UIKit.label(course.title, 36, UIKit.IVORY, UIKit.SERIF))
 	column.add_child(UIKit.rule())
 	column.add_child(UIKit.label("%d fences  ·  %d m  ·  time allowed %d s" % [
-		Course.obstacle_count(), roundi(Course.length_m()), Course.time_allowed_s()], 20, UIKit.MUTED))
+		course.obstacle_count(), roundi(course.length_m()), course.time_allowed_s()], 20, UIKit.MUTED))
 	var controls: Array = ["E / Q change gait.  W / S lengthen and shorten the stride.",
 		"Put a bar in the box, then press Space when it turns gold."]
 	if Touch.active():
@@ -33,4 +35,7 @@ func _ready() -> void:
 	var ring := UIKit.button("Ring the bell", true)
 	ring.pressed.connect(bell_pressed.emit)
 	column.add_child(ring)
+	var back := UIKit.button("Back")
+	back.pressed.connect(back_pressed.emit)
+	column.add_child(back)
 	ring.grab_focus.call_deferred()
