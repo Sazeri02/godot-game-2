@@ -31,6 +31,7 @@ func _run() -> void:
 	await _test_round()
 	await _test_run_out()
 	await _test_full_course()
+	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
 		await _report()
 	print("gameplay tests: %s" % ("all passed" if _failed == 0 else "%d failed" % _failed))
@@ -227,6 +228,38 @@ func _test_full_course() -> void:
 	print("  course ride: ", ", ".join(log))
 	print("  ", judge.result.get("time"), " s of ", judge.time_allowed, ", faults ", judge.result.get("faults"), " ", judge.result.get("reason"))
 	_check(judge.phase == RoundState.Phase.FINISHED and not judge.result["eliminated"], "the auto rider gets round the grand prix course")
+
+
+## The way a player gets there: bell, keys, HUD and all.
+func _test_from_the_menu() -> void:
+	const MENU := "res://ui/main_menu.tscn"
+	if not ResourceLoader.exists(MENU):
+		return
+	root.remove_child(_world)
+	_world.free()
+	_world = null
+	var menu := (load(MENU) as PackedScene).instantiate()
+	root.add_child(menu)
+	await physics_frame
+	menu.call(&"start_round")
+	for i in 5:
+		await physics_frame
+	var horse := get_first_node_in_group(&"player_horse") as HorseController
+	Input.action_press(&"pace_up")
+	var before := horse.global_position
+	for i in 60 * 3:
+		await physics_frame
+	Input.action_release(&"pace_up")
+	_check(horse.global_position.distance_to(before) > 5.0, "the keys move the horse (%.1f m/s)" % horse.speed)
+	var jumped := [false]
+	horse.took_off.connect(func(_f: Node3D, _q: StringName) -> void: jumped[0] = true)
+	for i in 60 * 6:
+		if horse.distance_to_takeoff < 2.0:
+			Input.action_press(&"jump")
+		await physics_frame
+		Input.action_release(&"jump")
+	_check(jumped[0], "and jump the first fence")
+	menu.free()
 
 
 # --- Helpers -----------------------------------------------------------------------------------
