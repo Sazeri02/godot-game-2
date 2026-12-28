@@ -74,7 +74,7 @@ static func next_course() -> CourseData:
 
 
 ## 1 for finishing on 8 faults or fewer, 2 for a clear, 3 for a clear within
-## 92% of the time allowed.
+## 90% of the time allowed.
 static func stars_for(result: Dictionary, time_allowed: float) -> int:
 	if result.get("eliminated", false):
 		return 0
@@ -83,7 +83,7 @@ static func stars_for(result: Dictionary, time_allowed: float) -> int:
 		return 0
 	if faults > 0:
 		return 1
-	return 3 if result.get("time", INF) <= time_allowed * 0.92 else 2
+	return 3 if result.get("time", INF) <= time_allowed * 0.90 else 2
 
 
 ## The fourth class of every show but the first.

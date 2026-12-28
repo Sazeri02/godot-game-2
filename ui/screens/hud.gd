@@ -196,7 +196,11 @@ func _on_jump(result: Dictionary) -> void:
 			detail += "%s%s %.2f s" % ["   ·   " if not detail.is_empty() else "",
 				"Ahead by" if split <= 0.0 else "Behind by", absf(split)]
 			colour = AHEAD if split <= 0.0 else BEHIND
-		_shout(WORDS.get(quality, "Clear"), detail, GOLD if quality == "perfect" else UIKit.IVORY, colour)
+		# Clearing it without being asked is luck, and says so.
+		var word: String = WORDS.get(quality, "Clear")
+		if not result.get("asked", true):
+			word = "The horse went alone"
+		_shout(word, detail, GOLD if quality == "perfect" else UIKit.IVORY, colour)
 		# The bell climbs with the run of clear fences.
 		var pitch := 659.25 * pow(2.0, mini(_streak - 1, 8) / 12.0)
 		Chime.play(self, [pitch, pitch * 1.5] if quality == "perfect" else [pitch])

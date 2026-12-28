@@ -27,10 +27,12 @@ func _ready() -> void:
 	column.add_child(UIKit.label("%d fences  ·  %d m  ·  time allowed %d s" % [
 		course.obstacle_count(), roundi(course.length_m()), course.time_allowed_s()], 20, UIKit.MUTED))
 	var controls: Array = ["A / D steer.  W / S lengthen and shorten the stride.",
+		"Hold W between fences to gallop.",
 		"Press Space when the box turns gold.  R starts again."]
 	if Touch.active():
 		controls = ["Drag left and right to steer.  Slide the strip up to lengthen,",
-			"down to shorten.  Tap Jump when the box turns gold."]
+			"down to shorten.  Tap Jump when the box turns gold.",
+			"Slide right up between fences to gallop."]
 	for line: String in controls:
 		column.add_child(UIKit.label(line, 19))
 	if not note.is_empty():
