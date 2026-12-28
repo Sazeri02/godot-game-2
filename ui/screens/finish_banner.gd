@@ -19,26 +19,31 @@ var _left := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The words sit on a dark plate: the ride-out behind them is often bright.
+	var plate := PanelContainer.new()
+	plate.add_theme_stylebox_override("panel", UIKit.panel(0.9))
+	plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	plate.grow_vertical = Control.GROW_DIRECTION_BOTH
+	plate.offset_top = -100
+	plate.offset_bottom = -100
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(plate)
 	var column := VBoxContainer.new()
-	column.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
-	column.offset_top = -190
-	column.offset_bottom = 20
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(column)
-	var title := UIKit.label(headline.to_upper(), 104, UIKit.BRASS if happy else UIKit.IVORY, UIKit.SERIF, 6)
+	column.add_theme_constant_override("separation", 0)
+	plate.add_child(column)
+	var title := UIKit.label(headline.to_upper(), 96, Color(1.0, 0.85, 0.45) if happy else UIKit.IVORY, UIKit.SERIF, 6)
 	var under := UIKit.label(line, 34, UIKit.IVORY, UIKit.SANS_BOLD)
 	for node: Label in [title, under]:
 		node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		node.add_theme_color_override("font_outline_color", Color(UIKit.NAVY, 0.92))
-		node.add_theme_constant_override("outline_size", 18)
 		column.add_child(node)
 	var size_now := get_viewport_rect().size
-	column.pivot_offset = Vector2(size_now.x / 2.0, 100)
-	column.scale = Vector2.ONE * 1.5
-	column.modulate.a = 0.0
+	plate.pivot_offset = plate.get_combined_minimum_size() / 2.0
+	plate.scale = Vector2.ONE * 1.3
+	plate.modulate.a = 0.0
 	var tween := create_tween().set_parallel()
-	tween.tween_property(column, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(column, "modulate:a", 1.0, 0.25)
+	tween.tween_property(plate, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(plate, "modulate:a", 1.0, 0.15)
 	if happy:
 		_confetti(size_now)
 		Chime.play(self, [523.25, 659.25, 783.99, 1046.5, 1318.5], -5.0)
