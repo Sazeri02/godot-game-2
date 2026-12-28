@@ -241,7 +241,8 @@ func _seated() -> void:
 					person = (person + 5) % 18
 				last = person
 				picks.append(Color(person, _rng.randf(), _rng.randf_range(0.85, 1.2) * lerpf(1.1, 0.72, row / 6.0), _rng.randi() % 2))
-	_people(spots, picks)
+	# The stand is in shade, so its people are a little softer and duller than those on the lawn.
+	_people(spots, picks, Vector3.ONE, 0.4)
 
 
 ## People along the rails and among the parasols, in the sun.
