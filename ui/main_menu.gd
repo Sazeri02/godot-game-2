@@ -1,7 +1,8 @@
 ## The game's flow: title -> course walk -> round -> result.
 extends Node
 
-const Course := preload("res://levels/courses/grand_prix_01.gd")
+const Career := preload("res://ui/career.gd")
+const CareerMap := preload("res://ui/screens/career_map.gd")
 const ArenaScene := preload("res://levels/arena/grand_prix_arena.tscn")
 const TitleScreen := preload("res://ui/screens/title_screen.gd")
 const CourseWalk := preload("res://ui/screens/course_walk.gd")
@@ -23,6 +24,8 @@ var _ui: CanvasLayer
 var _track: MultiMeshInstance3D
 var _orbit := 0.6
 var _walking := false
+## The course being ridden.
+var course := CourseData.new()
 
 
 func _ready() -> void:
@@ -45,10 +48,34 @@ func _process(delta: float) -> void:
 
 
 func show_title() -> void:
+	course = CourseData.new()
 	_load_arena()
 	var title := TitleScreen.new()
 	title.ride_pressed.connect(show_course_walk)
+	title.career_pressed.connect(show_career)
 	_ui.add_child(title)
+
+
+func show_career() -> void:
+	_load_arena()
+	var map := CareerMap.new()
+	map.course_chosen.connect(func(chosen: CourseData) -> void:
+		course = chosen
+		show_course_walk())
+	map.back_pressed.connect(show_title)
+	_ui.add_child(map)
+
+
+func _in_career() -> bool:
+	return Career.index_of(course.id) >= 0
+
+
+## Back out of a course to wherever it was chosen from.
+func _leave() -> void:
+	if _in_career():
+		show_career()
+	else:
+		show_title()
 
 
 func show_course_walk() -> void:
@@ -56,7 +83,9 @@ func show_course_walk() -> void:
 	_walking = true
 	_draw_track()
 	var walk := CourseWalk.new()
+	walk.course = course
 	walk.bell_pressed.connect(start_round)
+	walk.back_pressed.connect(_leave)
 	_ui.add_child(walk)
 
 
@@ -72,7 +101,7 @@ func start_round() -> void:
 		state = (load(ROUND_STATE_PATH) as PackedScene).instantiate()
 		arena.add_child(state)
 	var hud := Hud.new()
-	hud.setup(state, arena.time_allowed_s, Course.obstacle_count())
+	hud.setup(state, arena.time_allowed_s, course.obstacle_count())
 	_ui.add_child(hud)
 	if horse:
 		var gauge := StrideGauge.new()
@@ -80,7 +109,7 @@ func start_round() -> void:
 		_ui.add_child(gauge)
 	var pause := PauseMenu.new()
 	pause.retry_pressed.connect(start_round)
-	pause.title_pressed.connect(show_title)
+	pause.title_pressed.connect(_leave)
 	var tap := PauseButton.new()
 	tap.pressed.connect(pause.toggle)
 	_ui.add_child(tap)
@@ -99,14 +128,21 @@ func show_result(result: Dictionary) -> void:
 	var screen := ResultScreen.new()
 	screen.setup(result, Rivals.standings(result, arena.time_allowed_s))
 	screen.retry_pressed.connect(start_round)
-	screen.title_pressed.connect(show_title)
+	screen.title_pressed.connect(_leave)
+	var index := Career.index_of(course.id)
+	if index >= 0:
+		screen.stars = Career.record(course.id, result, arena.time_allowed_s)
+		screen.has_next = index + 1 < Career.courses().size() and Career.is_open(index + 1)
+		screen.next_pressed.connect(func() -> void:
+			course = Career.courses()[index + 1]
+			show_course_walk())
 	_ui.add_child(screen)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is TitleScreen):
+			func(c: Node) -> bool: return c is TitleScreen or c is CareerMap):
 		get_viewport().set_input_as_handled()
 		start_round()
 
@@ -126,6 +162,7 @@ func _load_arena() -> void:
 		remove_child(arena)
 		arena.queue_free()
 	arena = ArenaScene.instantiate()
+	arena.data = course
 	add_child(arena)
 	_track = null
 	if not _camera:
@@ -138,7 +175,7 @@ func _load_arena() -> void:
 
 ## The rider's line, dashed on the sand.
 func _draw_track() -> void:
-	var curve := Course.track()
+	var curve := course.track()
 	var dash := BoxMesh.new()
 	dash.size = Vector3(0.22, 0.02, 0.9)
 	var paint := StandardMaterial3D.new()

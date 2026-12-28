@@ -1,11 +1,11 @@
 extends Control
 
 signal ride_pressed
+signal career_pressed
 
 const Credits := preload("res://ui/screens/credits_screen.gd")
 const RidingHelp := preload("res://ui/riding_help.gd")
 const Touch := preload("res://ui/touch.gd")
-const Course := preload("res://levels/courses/grand_prix_01.gd")
 
 
 func _ready() -> void:
@@ -35,16 +35,21 @@ func _ready() -> void:
 	var title := UIKit.label("Clear Round", 82, UIKit.IVORY, UIKit.SERIF)
 	column.add_child(title)
 	column.add_child(UIKit.rule(150))
+	var grand_prix := CourseData.new()
 	column.add_child(UIKit.label("%s  ·  %d fences  ·  %d m  ·  %d s allowed" % [
-		Course.NAME, Course.obstacle_count(), roundi(Course.length_m()), Course.time_allowed_s()], 19, UIKit.MUTED))
+		grand_prix.title, grand_prix.obstacle_count(), roundi(grand_prix.length_m()), grand_prix.time_allowed_s()], 19, UIKit.MUTED))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 34
 	column.add_child(gap)
-	var ride := UIKit.button("Enter the arena", true)
+	var career := UIKit.button("Career", true)
+	career.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	career.pressed.connect(career_pressed.emit)
+	column.add_child(career)
+	var ride := UIKit.button("Ride the grand prix")
 	ride.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	ride.pressed.connect(ride_pressed.emit)
 	column.add_child(ride)
-	ride.grab_focus.call_deferred()
+	career.grab_focus.call_deferred()
 	var help := RidingHelp.button()
 	help.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(help)

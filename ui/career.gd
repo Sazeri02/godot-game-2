@@ -1,0 +1,87 @@
+## The career: its courses, what has been earned and what is open. Progress is
+## saved on the device after every round.
+extends RefCounted
+
+const COURSES_PATH := "res://levels/courses/career.json"
+const SAVE_PATH := "user://progress.cfg"
+const PER_SHOW := 4
+## Stars needed in a show to open the next one.
+const SHOW_GATE := 6
+## Content ids anyone may ride. One table decides access; nothing else checks it.
+## Everything is open in the browser build.
+const ACCESS := {"show1": true, "show2": true, "show3": true, "show4": true, "show5": true, "show6": true}
+
+static var save_path := SAVE_PATH
+static var _courses: Array[CourseData] = []
+
+
+static func courses() -> Array[CourseData]:
+	if _courses.is_empty():
+		for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(COURSES_PATH)):
+			_courses.append(CourseData.from_dict(row))
+	return _courses
+
+
+static func index_of(id: String) -> int:
+	for i in courses().size():
+		if courses()[i].id == id:
+			return i
+	return -1
+
+
+static func stars(id: String) -> int:
+	return int(_load().get_value("stars", id, 0))
+
+
+static func total_stars() -> int:
+	var total := 0
+	for course in courses():
+		total += stars(course.id)
+	return total
+
+
+static func show_stars(show: int) -> int:
+	var total := 0
+	for c in PER_SHOW:
+		total += stars(courses()[show * PER_SHOW + c].id)
+	return total
+
+
+## One star opens the next course; six in a show open the next show.
+static func is_open(index: int) -> bool:
+	if not ACCESS.get(courses()[index].id.get_slice("-", 0), false):
+		return false
+	if index == 0:
+		return true
+	if index % PER_SHOW == 0:
+		return show_stars(index / PER_SHOW - 1) >= SHOW_GATE
+	return stars(courses()[index - 1].id) > 0
+
+
+## 1 for finishing on 8 faults or fewer, 2 for a clear, 3 for a clear within
+## 92% of the time allowed.
+static func stars_for(result: Dictionary, time_allowed: float) -> int:
+	if result.get("eliminated", false):
+		return 0
+	var faults: int = result.get("faults", 0)
+	if faults > 8:
+		return 0
+	if faults > 0:
+		return 1
+	return 3 if result.get("time", INF) <= time_allowed * 0.92 else 2
+
+
+## Keeps the best; returns the stars this round was worth.
+static func record(id: String, result: Dictionary, time_allowed: float) -> int:
+	var earned := stars_for(result, time_allowed)
+	if earned > stars(id):
+		var file := _load()
+		file.set_value("stars", id, earned)
+		file.save(save_path)
+	return earned
+
+
+static func _load() -> ConfigFile:
+	var file := ConfigFile.new()
+	file.load(save_path)
+	return file

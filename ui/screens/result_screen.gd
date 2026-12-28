@@ -2,6 +2,11 @@ extends Control
 
 signal retry_pressed
 signal title_pressed
+signal next_pressed
+
+## Set for a career class.
+var stars := -1
+var has_next := false
 
 ## FEI disobedience and time codes from RoundState.
 const REASONS := {
@@ -45,6 +50,8 @@ func _ready() -> void:
 	var headline := "Eliminated" if out else ("Clear round" if _result.faults == 0 else "%d penalties" % _result.faults)
 	column.add_child(UIKit.label(headline, 62, UIKit.IVORY, UIKit.SERIF))
 	column.add_child(UIKit.rule(120))
+	if stars >= 0:
+		column.add_child(UIKit.label("★".repeat(stars) + "☆".repeat(3 - stars), 40, UIKit.BRASS, UIKit.SANS_BOLD))
 	if out:
 		column.add_child(UIKit.label(REASONS.get(_result.get("reason", ""), "Round over"), 22, UIKit.MUTED))
 	else:
@@ -55,13 +62,18 @@ func _ready() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 14
 	column.add_child(gap)
-	var again := UIKit.button("Ride again", true)
+	var next: Button
+	if has_next:
+		next = UIKit.button("Next class", true)
+		next.pressed.connect(next_pressed.emit)
+		column.add_child(next)
+	var again := UIKit.button("Ride again", not has_next)
 	again.pressed.connect(retry_pressed.emit)
 	column.add_child(again)
-	var back := UIKit.button("Main menu")
+	var back := UIKit.button("Career" if stars >= 0 else "Main menu")
 	back.pressed.connect(title_pressed.emit)
 	column.add_child(back)
-	again.grab_focus.call_deferred()
+	(next if next else again).grab_focus.call_deferred()
 	_build_leaderboard(cards)
 
 
