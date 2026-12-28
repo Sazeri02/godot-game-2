@@ -8,6 +8,7 @@ uniform float clapping = 0.0; // share of people who clap
 uniform float cheering = 0.0; // share of people with their arms up
 uniform float gain = 1.3;
 uniform vec3 light = vec3(1.0); // the pictures were lit by the sun: this turns them to lamplight
+uniform float evening = 0.0; // 1 for a dark stand: soft focus, dark clothes, no straw hats, light only from above
 varying flat vec2 tile;
 varying flat float bright;
 varying flat vec3 top_colour;
@@ -51,13 +52,18 @@ void vertex() {
 	bright = INSTANCE_CUSTOM.z;
 	top_colour = TOPS[int(fract(luck * 91.7) * 16.0)] * (0.85 + 0.3 * fract(luck * 53.1));
 	hat_colour = HATS[int(fract(luck * 37.9) * 6.0)];
+	// Hats become dark caps and hair at night.
+	hat_colour = mix(hat_colour, mix(vec3(0.05, 0.045, 0.05), vec3(0.20, 0.13, 0.08), fract(luck * 71.3)), evening);
+	top_colour = mix(top_colour, mix(vec3(dot(top_colour, vec3(0.33))), top_colour, 0.65) * 0.85, evening);
 }
 
 void fragment() {
 	vec2 at = (tile + UV) / vec2(12.0, 8.0);
-	vec4 c = texture(sheet, at);
-	vec2 part = texture(dye, at).rg;
+	float soft = evening * 1.1;
+	vec4 c = texture(sheet, at, soft);
+	vec2 part = texture(dye, at, soft).rg;
 	vec3 tint = mix(mix(vec3(1.0), top_colour, part.r), hat_colour, part.g);
-	ALBEDO = c.rgb * tint * light * gain * bright;
+	float from_above = mix(1.0, mix(1.25, 0.30, smoothstep(0.15, 0.95, UV.y)), evening);
+	ALBEDO = c.rgb * tint * light * gain * bright * from_above;
 	ALPHA = c.a;
 }

@@ -42,7 +42,7 @@ func _night_light() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.6
+	env.ambient_light_energy = 0.52
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.0
@@ -62,8 +62,8 @@ func _night_light() -> void:
 	world.environment = env
 	add_child(world)
 	# Lamps on every side: two strong enough to throw a shadow, two that shape the far side of the horse.
-	_lamp("Key", Vector3(-0.50, 0.70, 0.52), 1.3, Color(0.95, 0.97, 1.0), true)
-	_lamp("Cross", Vector3(0.62, 0.62, -0.48), 0.75, Color(0.93, 0.96, 1.0), true)
+	_lamp("Key", Vector3(-0.50, 0.70, 0.52), 1.08, Color(0.95, 0.97, 1.0), true)
+	_lamp("Cross", Vector3(0.62, 0.62, -0.48), 0.60, Color(0.93, 0.96, 1.0), true)
 	_lamp("Rim", Vector3(-0.60, 0.42, -0.68), 0.50, Color(0.86, 0.92, 1.0), false)
 	_lamp("Warm", Vector3(0.72, 0.30, 0.62), 0.28, Color(1.0, 0.84, 0.66), false)
 
@@ -169,7 +169,7 @@ func _bowl_crowd() -> void:
 				var here := _bowl(at + _rng.randf_range(-0.04, 0.04), out, 0.93 + 0.42 * row)
 				spots.append(Transform3D(Basis.from_scale(Vector3(CARD.x, CARD.y, CARD.x) * size), here))
 				picks.append(Color(_rng.randi() % 18, _rng.randf(), _rng.randf_range(0.75, 1.2) * lerpf(1.25, 0.55, row / 11.0), _rng.randi() % 2))
-		_people(spots, picks, Vector3(0.62, 0.66, 0.78))
+		_people(spots, picks, Vector3(0.62, 0.66, 0.78), 1.0)
 
 
 ## Grooms, stewards and photographers behind the boards, and guests in the glass gallery.
@@ -182,7 +182,7 @@ func _ringside() -> void:
 			var here := _bowl(_rng.randf_range(from, to), _rng.randf_range(out.x, out.y), up)
 			spots.append(Transform3D(Basis.from_scale(Vector3(CARD.x, CARD.y, CARD.x) * _rng.randf_range(0.93, 1.04)), here))
 			picks.append(Color(18 + _rng.randi() % 12, _rng.randf(), _rng.randf_range(0.85, 1.1), 0))
-		_people(spots, picks, light)
+		_people(spots, picks, light, 1.0)
 	add.call(75, 1.0, 35.0, Vector2(13.9, 15.6), 5.9, Vector3(0.62, 0.44, 0.27))
 	add.call(16, 2.0, 34.0, Vector2(-1.9, -1.0), 0.0, Vector3(0.60, 0.64, 0.72))
 	add.call(16, 84.0, 116.0, Vector2(-1.9, -1.0), 0.0, Vector3(0.60, 0.64, 0.72))

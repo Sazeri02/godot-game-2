@@ -5,7 +5,7 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D macro_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D wear_tex : filter_linear_mipmap, repeat_disable, hint_default_black;
-uniform vec3 tint : source_color = vec3(0.60, 0.565, 0.53);
+uniform vec3 tint : source_color = vec3(0.66, 0.622, 0.583);
 uniform float ring = 1.0; // 0 for the plain floor outside the boards
 uniform float cheer = 0.0;
 varying vec3 world;
