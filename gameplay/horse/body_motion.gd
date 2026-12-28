@@ -114,6 +114,15 @@ func _follow(pose: HorsePose) -> void:
 	pitch.target = 0.05 * braking + 0.015 * driving + 0.055 * sitting
 	rider.target = 0.10 * driving - 0.12 * braking
 	neck.target = 0.06 * driving - 0.05 * braking
+	# Backing off: weight behind, head up, and the rider sits up with it.
+	heave.target -= 0.08 * pose.doubt
+	pitch.target += 0.12 * pose.doubt
+	neck.target -= pose.doubt * (0.85 + 0.35 * sin(pose.phase * TAU))
+	rider.target -= 0.08 * pose.doubt
+	# Wound up: a higher, shorter neck.
+	neck.target -= 0.16 * maxf(pose.tension - 0.25, 0.0)
+	# A pat takes the rider's shoulders down over the neck for a moment.
+	rider.target += 0.32 * sin(PI * clampf(pose.pat, 0.0, 1.0))
 	if pose.refusing:
 		heave.target = -0.13 * braking
 		pitch.target = 0.15 * braking
@@ -183,7 +192,7 @@ func _move_backs(to_visual: Transform3D) -> void:
 		_turn(_bones[bone], Quaternion(side, -fold / BACK.size()))
 	for bone in HEAD:
 		_turn(_bones[bone], Quaternion(side, fold * 0.75 / HEAD.size()))
-	var reach := clampf(neck.value - pitch.value * 0.5, -0.25, 0.5)
+	var reach := clampf(neck.value - pitch.value * 0.5, -0.5, 0.5)
 	for bone in NECK:
 		_turn(_bones[bone], Quaternion(side, -reach / NECK.size()))
 

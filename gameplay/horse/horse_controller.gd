@@ -56,6 +56,8 @@ var stride_setting := 0.0
 var eyes_on: Node3D
 ## The fence the horse is looking at, or null. Refreshed every tick.
 var approach: FenceView.Approach
+## The nearest fence on this line that worries the horse. It can stand behind the one in `approach`.
+var worry_ahead: FenceView.Approach
 ## Root-to-spot distance left before the ideal takeoff, INF without a fence ahead.
 var distance_to_takeoff := INF
 var strides_to_takeoff := INF
@@ -310,8 +312,8 @@ func _update_turn(delta: float) -> void:
 	if approach != null and absf(_aid_steer) < 0.1 and speed > tuning.trot_speed.x:
 		_yaw_rate += _line_help()
 	if bond != null and speed > tuning.trot_speed.x:
-		var at_fence := approach != null and approach.fence.node == bond.source
-		_yaw_rate += bond.drift(approach.lateral if at_fence else 0.0, at_fence)
+		var at_fence := worry_ahead != null and worry_ahead.fence.node == bond.source
+		_yaw_rate += bond.drift(worry_ahead.lateral if at_fence else 0.0, at_fence)
 	rotate_y(_yaw_rate * delta)
 
 
@@ -411,6 +413,7 @@ func _move(delta: float) -> void:
 
 func _look_for_fence() -> void:
 	approach = null
+	worry_ahead = null
 	distance_to_takeoff = INF
 	strides_to_takeoff = INF
 	if state != State.RIDING:
@@ -428,6 +431,9 @@ func _look_for_fence() -> void:
 			continue
 		if approach == null or a.distance < approach.distance:
 			approach = a
+		if bond != null and a.distance < Bond.SEES_FROM and bond.is_worried_by(node) \
+				and (worry_ahead == null or a.distance < worry_ahead.distance):
+			worry_ahead = a
 	if _just_landed:
 		_just_landed = false
 		_combination = approach.fence if approach != null \
@@ -508,7 +514,7 @@ func _reason_to_refuse() -> StringName:
 		return &"line"
 	if speed < tuning.min_jump_speed(approach.fence.height):
 		return &"doubt" if bond != null and bond.is_backing_off() else &"pace"
-	if bond != null and bond.will_stop():
+	if bond != null and bond.will_stop(approach.fence.node):
 		return &"doubt"
 	if balance < tuning.min_jump_balance:
 		return &"balance"

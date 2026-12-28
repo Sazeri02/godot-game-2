@@ -31,6 +31,7 @@ var _to := HorsePose.new()
 var _shown := HorsePose.new()
 var _bend := 0.0
 var _look := 0.0
+var _attend := 0.0
 var _lengths: Dictionary = {}
 var _weights: Dictionary = {}
 var _clips: Array[StringName] = []  ## the ones this model really has
@@ -128,7 +129,7 @@ func _process(delta: float) -> void:
 
 func _mix_ticks(part: float) -> void:
 	_shown.copy_from(_to)
-	for property: StringName in [&"turn", &"look", &"stride_length", &"speed"]:
+	for property: StringName in [&"turn", &"look", &"stride_length", &"speed", &"attention", &"doubt", &"pat"]:
 		_shown.set(property, lerpf(_from.get(property), _to.get(property), part))
 	if _from.airborne == _to.airborne:
 		_shown.phase = fposmod(_from.phase + wrapf(_to.phase - _from.phase, -0.5, 0.5) * part, 1.0)
@@ -179,8 +180,10 @@ func _fit_stride(pose: HorsePose) -> void:
 func _bend_into_turn(pose: HorsePose, delta: float) -> void:
 	_bend = lerpf(_bend, pose.turn, 1.0 - exp(-7.0 * delta))
 	_look = pose.look
+	# The neck also turns to what worries the horse, even when that is straight ahead of the rider.
+	_attend = lerpf(_attend, pose.attention, 1.0 - exp(-5.0 * delta))
 	for bone in NECK:
-		_turn_bone(_bones[bone], global_basis.y, _bend * neck_bend / NECK.size())
+		_turn_bone(_bones[bone], global_basis.y, (_bend * neck_bend + _attend * 0.6) / NECK.size())
 	for bone in RIDER_LOOK:
 		_turn_bone(_bones[bone], global_basis.y, _look * rider_look / RIDER_LOOK.size())
 

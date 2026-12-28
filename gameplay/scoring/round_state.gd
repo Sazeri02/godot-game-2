@@ -398,7 +398,7 @@ func _finish(reason: String) -> void:
 	}
 	_recorder.finish(result)
 	if Bond.current != null:
-		Bond.current.finished(result.clear)
+		Bond.current.finished(result.clear, not eliminated)
 	round_finished.emit(result)
 
 

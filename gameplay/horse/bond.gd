@@ -13,6 +13,12 @@ const SEES_FROM := 25.0
 const STOPS_AT := 0.45
 const NOTICES_AT := 0.12
 const FIRST_TRUST := 0.35
+## However it has been ridden, a horse gives a new day a small chance.
+const LEAST_TRUST := 0.05
+## Share of a worry that goes when the horse knows the thing well. She will always look.
+const FAMILIAR := 0.55
+## Stops this soon after another, in seconds, are the same stop.
+const SAME_STOP := 5.0
 ## How fast a leg and a pull change the reassurance the horse feels, per second.
 const LEG := 0.4
 const PULL := -0.5
@@ -27,6 +33,8 @@ static var save_path := SAVE_PATH
 var horse: StringName
 var trust := FIRST_TRUST
 var known := {}  ## kind of thing -> 0..1, how used to it the horse is
+## How wound up the place itself makes it, before the first fence. Floodlights and a crowd: 0.3.
+var atmosphere := 0.0
 var tension := 0.0
 var effort := 0.0  ## 0..1, how hard it is breathing
 var doubt := 0.0  ## 0..1, about the thing it is looking at
@@ -45,13 +53,15 @@ var _since_hold := 9.0
 var _wound_up := false
 var _patted := true
 var _good_jump := false
+var _since_stop := INF
 
 
 ## Rounds from now on are ridden as a partnership with this horse.
-static func ride_with(id: StringName) -> Bond:
+static func ride_with(id: StringName, buzz := 0.0) -> Bond:
 	HorseRoster.chosen = id
 	current = Bond.new()
 	current.horse = id
+	current.atmosphere = buzz
 	current._load()
 	return current
 
@@ -63,9 +73,10 @@ static func ride_alone() -> void:
 
 ## A new round: the horse keeps its trust and its memory, and has calmed down.
 func begin_round() -> void:
-	tension = 0.0
+	tension = atmosphere * lerpf(1.2, 0.8, trust)
 	effort = 0.0
 	story.clear()
+	_since_stop = INF
 	_wound_up = false
 	_forget_source()
 	_patted = true
@@ -84,6 +95,7 @@ func look(rider: HorseController, spooks: Array[Node], pace: float, steer: float
 			passed(source)
 		_forget_source()
 		source = thing
+	_since_stop += delta
 	_feel_the_hand(pace, delta)
 	_wind_down(rider, pace, turning, delta)
 	if source == null:
@@ -112,7 +124,7 @@ func worry(thing: Node3D) -> float:
 	if spook <= 0.0:
 		return 0.0
 	var used_to: float = known.get(_kind(thing), 0.0)
-	return spook * (1.0 - 0.8 * used_to) * lerpf(1.15, 0.55, trust) + 0.25 * tension
+	return spook * (1.0 - FAMILIAR * used_to) * lerpf(1.15, 0.55, trust) + 0.25 * tension
 
 
 ## 0..1, how strongly the horse runs at its fences.
@@ -120,9 +132,13 @@ func rush() -> float:
 	return clampf((tension - 0.25) / 0.75, 0.0, 1.0)
 
 
+func is_worried_by(thing: Node3D) -> bool:
+	return worry(thing) > NOTICES_AT and _read_spook(thing) > 0.0
+
+
 ## Metres per second the horse adds to, or takes off, the pace it was asked for.
 func own_pace() -> float:
-	return 1.4 * rush() - 1.6 * minf(doubt, 0.8)
+	return 1.4 * rush() - 2.1 * minf(doubt, 0.8)
 
 
 ## Radians per second the horse drifts away from what it is looking at.
@@ -134,8 +150,8 @@ func drift(lateral: float, is_fence: bool) -> float:
 	return -signf(bearing if absf(bearing) > 0.01 else 1.0) * 0.4 * doubt
 
 
-func will_stop() -> bool:
-	return doubt > STOPS_AT
+func will_stop(fence: Node3D) -> bool:
+	return source == fence and doubt > STOPS_AT
 
 
 ## Is a lack of pace the horse's own doing?
@@ -167,12 +183,13 @@ func heart() -> float:
 
 func jumped(jump: Dictionary, hit: float) -> void:
 	var error := absf(jump.error)
-	var was_afraid := source != null and _worst > NOTICES_AT
+	var was_afraid: bool = source == jump.fence and _worst > NOTICES_AT
 	effort = minf(effort + 0.05, 1.0)
+	_tighten(0.07)  # Every fence makes her keener.
 	_good_jump = not jump.rail_down and jump.asked and error < 0.7
 	_patted = false
 	if jump.get("saved", false):
-		_change(-0.02, jump.number, "She got you out of trouble. That is what trust is for.")
+		_change(-0.03, jump.number, "She got you out of trouble. That is what trust is for.")
 	elif jump.asked and error > 0.9:
 		_change(-0.035, jump.number, "You asked from too %s, and she had to scramble." % ("far off" if jump.error > 0.0 else "close"))
 	elif _pulled > 0.25:
@@ -196,11 +213,15 @@ func jumped(jump: Dictionary, hit: float) -> void:
 			_change(0.055 * size, jump.number, "She didn't like the look of the %s. You rode her at it and she went." % _name(kind))
 		else:
 			_change(0.03 * size, jump.number, "The %s again, and she believed you." % _name(kind))
-	_forget_source()
+		_forget_source()
 	_keep()
 
 
 func stopped(number: int, reason: StringName) -> void:
+	var again := _since_stop < SAME_STOP
+	_since_stop = 0.0
+	if again:
+		return
 	_tighten(0.2)
 	_good_jump = false
 	match reason:
@@ -233,16 +254,16 @@ func pat(since_landing: float, standing: bool) -> bool:
 	if _patted or (since_landing > PAT_WINDOW and not standing):
 		return false
 	_patted = true
-	tension = maxf(tension - 0.15, 0.0)
+	tension = maxf(tension - 0.08, 0.0)
 	if _good_jump:
 		_change(0.012, 0, "")
 	return true
 
 
-func finished(clear: bool) -> void:
-	if tension < 0.25:
+func finished(clear: bool, got_home: bool) -> void:
+	if got_home and tension < 0.3:
 		_change(0.03 if clear else 0.015, 0, "She came home quiet.")
-	elif rush() > 0.4:
+	elif got_home and tension > 0.55:
 		_change(0.0, 0, "She was still buzzing when she finished. Give her time between fences.")
 	_keep()
 
@@ -262,8 +283,8 @@ func has_eased() -> bool:
 func _change(by: float, fence: int, words: String) -> void:
 	var before := trust
 	# The better she knows you, the slower it grows. Losing it is as quick as ever.
-	trust = clampf(trust + (by * 1.4 * (1.0 - trust) if by > 0.0 else by), 0.0, 1.0)
-	if words != "":
+	trust = clampf(trust + (by * 0.9 * (1.0 - trust) if by > 0.0 else by), LEAST_TRUST, 1.0)
+	if words != "" and not story.any(func(told: Dictionary) -> bool: return told.words == words and told.fence == fence):
 		story.append({"fence": fence, "change": trust - before, "words": words})
 
 
@@ -291,14 +312,14 @@ func _wind_down(rider: HorseController, pace: float, turning: float, delta: floa
 	elif turning > 0.9 and speed > 7.0:
 		_tighten(0.07 * delta)
 	elif absf(pace) < 0.3 and turning < 0.75 and source == null:
-		tension = maxf(tension - 0.06 * lerpf(0.8, 1.4, trust) * delta, 0.0)
+		tension = maxf(tension - 0.025 * lerpf(0.8, 1.4, trust) * delta, 0.0)
 	var working := clampf((speed - 4.0) / 5.0, 0.0, 1.0)
 	effort = move_toward(effort, working, (0.035 if working > effort else 0.02) * delta)
 
 
 func _nearness(rider: HorseController) -> float:
-	if rider.approach != null and rider.approach.fence.node == source:
-		return smoothstep(SEES_FROM + 2.0, 9.0, rider.approach.distance)
+	if rider.worry_ahead != null and rider.worry_ahead.fence.node == source:
+		return smoothstep(SEES_FROM + 2.0, 9.0, rider.worry_ahead.distance)
 	var flat := source.global_position - rider.global_position
 	flat.y = 0.0
 	return smoothstep(_radius(source), 2.0, flat.length())
@@ -306,9 +327,8 @@ func _nearness(rider: HorseController) -> float:
 
 ## The fence ahead comes first; beside the track it is whatever bothers her most.
 func _most_worrying(rider: HorseController, spooks: Array[Node]) -> Node3D:
-	if rider.approach != null and rider.approach.distance < SEES_FROM \
-			and worry(rider.approach.fence.node) > NOTICES_AT and _read_spook(rider.approach.fence.node) > 0.0:
-		return rider.approach.fence.node
+	if rider.worry_ahead != null:
+		return rider.worry_ahead.fence.node
 	var worst: Node3D = null
 	var most := NOTICES_AT
 	for node in spooks:
@@ -363,5 +383,5 @@ func _keep() -> void:
 func _load() -> void:
 	var file := ConfigFile.new()
 	if file.load(save_path) == OK:
-		trust = clampf(file.get_value(horse, "trust", FIRST_TRUST), 0.0, 1.0)
+		trust = clampf(file.get_value(horse, "trust", FIRST_TRUST), LEAST_TRUST, 1.0)
 		known = file.get_value(horse, "known", {})

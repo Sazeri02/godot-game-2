@@ -9,6 +9,7 @@ extends Camera3D
 @export var height := 2.5
 ## Sits a little to the right, so the ground between the horse and the fence is not hidden.
 @export var shoulder := 1.5
+@export var aim := 0.55  ## how much of that it keeps in where it looks
 @export var base_fov := 60.0
 ## Seconds to catch up with a change of direction, and with a change of height over a fence.
 @export var turn_lag := 0.2
@@ -35,6 +36,14 @@ extends Camera3D
 ## Time stretches by this much at the top of a perfect jump. 1 switches it off.
 @export var hang_time := 0.68
 @export_flags_3d_physics var blockers := 1
+@export_group("Partnership")
+## A horse with opinions is ridden from closer in and further out to the side, or its rider would
+## hide the head and ears that say what it thinks. x is distance, y height, z shoulder.
+@export var bond_view := Vector3(3.7, 2.85, 2.35)
+## How much closer the view comes when something worries it, in metres and degrees.
+@export var bond_aim := 0.3  ## how far off its shoulder it looks, so the horse stays in the picture
+@export var worry_step := 0.35
+@export var worry_fov := 7.0
 
 var _horse: HorseController
 var _yaw := 0.0
@@ -51,12 +60,18 @@ var _normal_ticks := 60
 var _focus := 0.0
 var _roll := 0.0
 var _sway := 0.0
+var _worry := 0.0  ## 0..1, how much the view leans in to see what the horse thinks
 
 
 func _ready() -> void:
 	_horse = get_node(horse_path) as HorseController
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if Bond.current != null:
+		distance = bond_view.x
+		height = bond_view.y
+		shoulder = bond_view.z
+		aim = bond_aim
 	_horse.landed.connect(func(impact: float) -> void:
 		_dip.speed -= landing_drop * impact * 24.0
 		_trauma = maxf(_trauma, 0.45 * impact))
@@ -122,7 +137,8 @@ func _place(delta: float, horse: Transform3D) -> void:
 	_roll = lerpf(_roll, pose.turn * bank, _ease(0.3, delta))
 	var riding := pose.gait >= HorsePose.Gait.CANTER and not pose.airborne
 	_sway = lerpf(_sway, sin(pose.phase * TAU - 2.6) * stride_sway if riding else 0.0, _ease(0.05, delta))
-	var back := distance + 0.35 * fast + 0.7 * _pull + _sway * 1.6
+	_worry = lerpf(_worry, clampf(pose.doubt * 3.0, 0.0, 1.0) if not pose.airborne else 0.0, _ease(0.4, delta))
+	var back := distance - worry_step * _worry + 0.35 * fast + 0.7 * _pull + _sway * 1.6
 	var behind := Basis(Vector3.UP, _yaw + _look_yaw * 0.35)
 	var pivot := Vector3(horse.origin.x, _ground + 1.7, horse.origin.z)
 	var spot := pivot + behind * Vector3(shoulder, height - 1.7 - flight_drop * _sink + approach_rise * _focus / fence_interest + clampf(_dip.value, -0.6, 0.3) + _sway
@@ -131,14 +147,14 @@ func _place(delta: float, horse: Transform3D) -> void:
 
 	# Aim well ahead of the horse so the ground before the fence stays in view.
 	var view := Basis(Vector3.UP, _yaw + _look_yaw)
-	var target := Vector3(horse.origin.x, _ground + 1.1, horse.origin.z) + view * Vector3(shoulder * 0.55, 0, -5.0)
+	var target := Vector3(horse.origin.x, _ground + 1.1, horse.origin.z) + view * Vector3(shoulder * aim, 0, -5.0)
 	look_at(target, Vector3.UP)
 	rotate_object_local(Vector3.BACK, _roll)
 	if _trauma > 0.0:
 		var jolt := _trauma * _trauma * shake
 		rotate_object_local(Vector3.RIGHT, jolt * sin(_clock * 61.0))
 		rotate_object_local(Vector3.BACK, jolt * 0.7 * sin(_clock * 47.0 + 1.0))
-	fov = lerpf(fov, base_fov + 11.0 * fast - 3.0 * _focus + 2.0 * _pull, _ease(0.4, delta))
+	fov = lerpf(fov, base_fov + 11.0 * fast - 3.0 * _focus - worry_fov * _worry + 2.0 * _pull, _ease(0.4, delta))
 
 
 ## A perfect jump gets a breath of extra air. The round's clock slows with everything else, so it
