@@ -294,6 +294,9 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 		marker.horse = horse as HorseController
 		_ui.add_child(marker)
 		_ui.move_child(marker, 0)
+	# Say where we are as the bell goes; a jump-off says what changed instead.
+	if not jump_off:
+		hud.flash(course.title)
 	if jump_off:
 		hud.flash("Jump-off. Fences %s are out, against the clock" % " and ".join(Career.dropped(course.id).map(str)))
 	# Away at the bell: nobody should have to find the gait keys to begin.
