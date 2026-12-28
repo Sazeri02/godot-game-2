@@ -65,6 +65,7 @@ func _ready() -> void:
 		if quality == &"perfect":
 			_start_hanging())
 	_horse.rail_knocked.connect(func(_fence: Node3D) -> void: _trauma = maxf(_trauma, 0.4 + 0.6 * _horse.hit_strength))
+	_horse.refused.connect(func(_fence: Node3D, _reason: StringName) -> void: _trauma = maxf(_trauma, 0.8))
 	_horse.stumbled.connect(func(strength: float) -> void: _trauma = maxf(_trauma, strength))
 	snap()
 	make_current()

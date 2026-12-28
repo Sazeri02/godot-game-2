@@ -78,6 +78,13 @@ func knock(strength: float) -> void:
 	rider.speed += 1.4 * strength
 
 
+## The horse says no: head up, haunches down, and the rider keeps going.
+func balk() -> void:
+	heave.speed -= 1.6
+	neck.speed -= 3.5
+	rider.speed += 5.0
+
+
 func apply(pose: HorsePose, to_visual: Transform3D, delta: float) -> void:
 	_follow(pose)
 	var left := minf(delta, 0.1)
@@ -107,6 +114,12 @@ func _follow(pose: HorsePose) -> void:
 	pitch.target = 0.05 * braking + 0.015 * driving + 0.055 * sitting
 	rider.target = 0.10 * driving - 0.12 * braking
 	neck.target = 0.06 * driving - 0.05 * braking
+	if pose.refusing:
+		heave.target = -0.13 * braking
+		pitch.target = 0.15 * braking
+		neck.target = -0.22 * braking
+		rider.target = 0.5 * braking
+		return
 	if pose.gait >= HorsePose.Gait.CANTER:
 		# A shade more swing than the clip has, and more again in a collected canter.
 		var swing := remap(clampf(pose.speed, 4.5, 8.0), 4.5, 8.0, 0.034, 0.016)
