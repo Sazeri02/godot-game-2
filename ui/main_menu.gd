@@ -19,6 +19,9 @@ const School := preload("res://levels/courses/school.gd")
 const SchoolLesson := preload("res://ui/screens/school_lesson.gd")
 const RosetteWall := preload("res://ui/screens/rosette_wall.gd")
 const Rosette := preload("res://ui/rosette.gd")
+const Tack := preload("res://ui/tack.gd")
+const TackRoom := preload("res://ui/screens/tack_room.gd")
+const MODEL_PATH := "res://assets/horse/horse.tscn"
 const TakeoffGuide := preload("res://gameplay/assist/takeoff_guide.gd")
 ## Gameplay's scenes. Until they exist, the round is a view of the course.
 const HORSE_PATH := "res://gameplay/horse/horse.tscn"
@@ -64,6 +67,7 @@ func show_title() -> void:
 	title.daily_pressed.connect(show_daily)
 	title.school_pressed.connect(show_lesson.bind(0))
 	title.rosettes_pressed.connect(show_rosettes)
+	title.tack_pressed.connect(show_tack_room)
 	_ui.add_child(title)
 
 
@@ -82,6 +86,28 @@ func show_rosettes() -> void:
 	var wall := RosetteWall.new()
 	wall.back_pressed.connect(show_title)
 	_ui.add_child(wall)
+
+
+## A horse stands by the grandstand to be dressed.
+func show_tack_room() -> void:
+	_load_arena()
+	var model := (load(MODEL_PATH) as PackedScene).instantiate() as HorseModel
+	model.position = Vector3(0, 0, 12)
+	model.rotation_degrees.y = 100
+	arena.add_child(model)
+	model.wear(Career.horse())
+	Tack.dress(arena)
+	var shot := Camera3D.new()
+	shot.fov = 40
+	arena.add_child(shot)
+	# The horse stands right of centre, clear of the card.
+	shot.position = Vector3(-1.3, 1.8, 18.2)
+	shot.look_at(Vector3(-1.3, 1.2, 12))
+	shot.make_current()
+	var room := TackRoom.new()
+	room.changed.connect(Tack.dress.bind(arena))
+	room.back_pressed.connect(show_title)
+	_ui.add_child(room)
 
 
 func show_daily() -> void:
@@ -116,6 +142,7 @@ func _spawn_horse() -> Node3D:
 	var horse := (load(HORSE_PATH) as PackedScene).instantiate() as Node3D
 	horse.transform = arena.spawn_transform()
 	arena.add_child(horse)
+	Tack.dress(horse)
 	return horse
 
 
@@ -246,7 +273,7 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 		else:
 			card.stars = Career.record(course.id, result, allowed)
 		Career.record_rosettes(course.id, card.standings, result.get("clear", false))
-		card.note = Career.next_reward()
+		card.note = "\n".join([Tack.next_reward(), Career.next_reward()].filter(func(s: String) -> bool: return not s.is_empty()))
 	elif _is_daily():
 		# Nobody else's rounds are known without a server.
 		card.standings = []
@@ -348,7 +375,7 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is TitleScreen or c is CareerMap or c is RosetteWall):
+			func(c: Node) -> bool: return c is TitleScreen or c is CareerMap or c is RosetteWall or c is TackRoom):
 		get_viewport().set_input_as_handled()
 		start_round()
 
