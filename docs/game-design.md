@@ -115,7 +115,7 @@ Positions are the centre of the front (takeoff side) rail. Direction is the way 
 
 - 1 to 2 and 6 to 7 are five-stride related distances (21.6 m, plus the oxer's spread at 6). 4A to 4B is one stride (7.2 m clear between them).
 - Track: after 2, turn left to head north to 3 (12 m radius); left again onto the north side for 4; after 4B, left to head south to 5; left to head east, then ease north-east to 6.
-- Rough track length is 220 m, so time allowed is about 38 s. Compute it from the real track path.
+- Rough track length is 205 m, so time allowed is about 36 s. Compute it from the real track path.
 - **Jump-off:** 1, 2, 4A-B, 5, 6, 7 (fence 3 removed).
 
 Distance rule for new courses: `front rail to front rail = 3.6 × (strides + 1) + spread of the first fence`.
