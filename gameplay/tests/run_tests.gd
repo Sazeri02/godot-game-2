@@ -44,6 +44,7 @@ func _run() -> void:
 	await _test_recording()
 	await _test_body()
 	await _test_gallop()
+	await _test_bond()
 	await _test_full_course()
 	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
@@ -256,6 +257,10 @@ func _test_refusals() -> void:
 	await _ride_for(12.0, 0.0, 0.0)
 	_check(_refusals == [&"pace"], "will not trot a big fence %s" % [_refusals])
 	_check(_horse.global_position.z > -30.0, "and stops in front of it")
+	await _ride_for(3.0, 0.0, 1.0)
+	_check(_refusals.size() == 1 and _horse.speed < 0.1, "pushing on from there is still the same stop")
+	await _ride_for(5.0, 1.0, 1.0)
+	_check(_refusals.size() == 1 and _horse.speed > 2.0, "and it can turn away for another try (%.1f m/s)" % _horse.speed)
 	await _new_world([_fence(1, Vector3(0, 0, -20), 1.4)])
 	_canter()
 	_horse.global_position = Vector3(-15.0, 0, -5.0)
@@ -497,6 +502,73 @@ func _test_gallop() -> void:
 		if _horse.distance_to_takeoff < 6.0:
 			break
 	_check(_horse.speed < 8.4, "and the horse comes back to a canter for a fence (%.1f m/s)" % _horse.speed)
+
+
+## A horse with opinions: each promise of docs/partnership.md, ridden.
+func _test_bond() -> void:
+	Bond.save_path = "user://test_bond.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Bond.save_path))
+	var sat := await _meet_wall(0.35, 0.0)
+	_check(_refusals == [&"doubt"] and sat.trust < 0.35, "a worried horse stops when nobody answers")
+	_check(sat.story.size() == 1 and "wall" in sat.story[0].words, "and the round can say why")
+	var believed := await _meet_wall(0.85, 0.0)
+	_check(_refusals.is_empty() and _jumps.size() == 1, "one that trusts its rider goes on its own courage")
+	var led := await _meet_wall(0.35, 1.0)
+	_check(_refusals.is_empty() and led.trust > 0.35, "a leg at the first sign takes a worried one over")
+	_check(led.known.get("wall", 0.0) > 0.0 or led.known.get(&"wall", 0.0) > 0.0, "and it remembers the wall")
+	var again := Bond.ride_with(HorseRoster.BRAMBLE)
+	_check(is_equal_approx(again.trust, led.trust) and again.known.size() == 1, "tomorrow too")
+	_check(believed.worry(_world.get_child(1)) < sat.worry(_world.get_child(1)), "trust makes the same wall smaller")
+
+	# The same jump, too weak for the fence, for a stranger and for a friend.
+	var downs: Array[bool] = []
+	for trust: float in [0.1, 0.95]:
+		var bond := Bond.ride_with(HorseRoster.BRAMBLE)
+		bond.trust = trust
+		await _new_world([_fence(1, Vector3(0, 0, -30), 1.35)])
+		_horse.tuning.scope_reserve = -0.2
+		await _approach(true)
+		downs.append(_jumps[0].rail_down)
+		if trust > 0.5:
+			_check(_jumps[0].saved and bond.trust < trust, "a horse that trusts its rider saves them, at a price")
+	_check(downs == [true, false], "where a stranger has the rail down")
+
+	var hot := Bond.ride_with(HorseRoster.BRAMBLE)
+	await _new_world([])
+	_canter()
+	await _ride_for(6.0, 0.0, 1.0)
+	var wound := hot.tension
+	await _ride_for(0.5, 0.0, 0.0)
+	for i in 4:
+		await _ride_for(0.3, 0.0, -1.0)
+		await _ride_for(1.0, 0.0, 0.0)
+	_check(wound > 0.15 and hot.tension < wound - 0.12, "galloping winds it up, short holds let it down (%.2f, %.2f)" % [wound, hot.tension])
+	wound = hot.tension
+	await _ride_for(3.0, 0.0, -0.6)
+	_check(hot.tension > wound + 0.1, "and one long pull is a fight")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Bond.save_path))
+	Bond.save_path = Bond.SAVE_PATH
+	Bond.ride_alone()
+	HorseRoster.chosen = HorseRoster.JUNIPER
+
+
+## Canters a horse at a wall it has never seen. `leg` is given from the first sign of doubt.
+func _meet_wall(trust: float, leg: float) -> Bond:
+	var bond := Bond.ride_with(HorseRoster.BRAMBLE)
+	bond.trust = trust
+	bond.known = {}
+	var wall := _fence(1, Vector3(0, 0, -36), 1.1)
+	wall.set_meta(&"spook", 0.6)
+	wall.set_meta(&"spook_kind", &"wall")
+	await _new_world([wall])
+	_canter()
+	for i in 60 * 12:
+		var offs := _horse.coming_push_offs()
+		_horse.ride(0.0, leg if bond.doubt > 0.15 else 0.0, not offs.is_empty() and offs[0] < 1.0)
+		await physics_frame
+		if not _jumps.is_empty() or not _refusals.is_empty():
+			break
+	return bond
 
 
 ## The springs move the trunk; the hooves have to stay where the clip put them.

@@ -3,8 +3,9 @@ extends Node
 ## Writes down a round as it is ridden. The judge owns one and starts it with the bell.
 
 ## The horse's signals that make sound or dust, so a replay can send them again.
-const ONE_ARGUMENT: Array[StringName] = [&"landed", &"rail_rubbed", &"rail_knocked"]
-const TWO_ARGUMENTS: Array[StringName] = [&"footfall", &"took_off", &"refused"]
+const ONE_ARGUMENT: Array[StringName] = [&"landed", &"rail_rubbed", &"rail_knocked", &"saved"]
+const TWO_ARGUMENTS: Array[StringName] = [&"footfall", &"took_off", &"refused", &"noticed"]
+const NO_ARGUMENTS: Array[StringName] = [&"patted", &"eased"]
 const LONGEST := 180 * RideRecording.TICKS_PER_SECOND
 
 var recording: RideRecording
@@ -34,6 +35,8 @@ func start(horse: HorseController) -> void:
 			horse.connect(what, _note.bind(what))
 		for what in TWO_ARGUMENTS:
 			horse.connect(what, _note_two.bind(what))
+		for what in NO_ARGUMENTS:
+			horse.connect(what, _write.bind([]).bind(what))
 	set_physics_process(true)
 
 
