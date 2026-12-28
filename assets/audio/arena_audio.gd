@@ -6,7 +6,7 @@ const DIR := "res://assets/audio/"
 const HOOVES := 6
 
 ## Overall level of the crowd and birds, in dB.
-@export var ambience_db := -4.0
+@export var ambience_db := -8.0
 
 var _horse: Node3D
 var _round: Node
@@ -19,6 +19,9 @@ var _impact: AudioStreamPlayer3D
 var _crowd: AudioStreamPlayer
 var _reaction: AudioStreamPlayer
 var _applause: AudioStreamPlayer
+var _cheer: AudioStreamPlayer
+var _wind: AudioStreamPlayer
+var _hush := 0.0
 var _bell: AudioStreamPlayer
 
 
@@ -31,11 +34,14 @@ func _ready() -> void:
 	_crowd.play()
 	_flat("birds_loop", ambience_db - 3.0, true).play()
 	_applause = _flat("applause_loop", -60.0, true)
+	_cheer = _flat("cheer", 0.0)
+	_wind = _flat("wind_loop", -60.0, true)
+	_wind.play()
 	_reaction = _flat("gasp", -4.0)
 	_bell = _flat("bell", 4.0)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_instance_valid(_horse):
 		_horse = get_tree().get_first_node_in_group(&"player_horse") as Node3D
 		if _horse:
@@ -55,6 +61,17 @@ func _process(_delta: float) -> void:
 			player.global_position = here
 		_voice.global_position = here + Vector3.UP
 		_impact.global_position = here
+		_follow_ride(delta)
+
+
+## Air rushes past at speed, and the stand goes quiet while a fence is coming.
+func _follow_ride(delta: float) -> void:
+	var pace := clampf(absf(_horse.get("speed")) / 11.0, 0.0, 1.0)
+	_wind.volume_db = lerpf(-46.0, -17.0, sqrt(pace))
+	_wind.pitch_scale = lerpf(0.8, 1.15, pace)
+	var near: bool = _horse.get("strides_to_takeoff") < 3.5 and pace > 0.2
+	_hush = move_toward(_hush, 1.0 if near else 0.0, delta * (1.6 if near else 0.7))
+	_crowd.volume_db = ambience_db - 7.0 * _hush
 
 
 ## Call when the starting bell goes.
@@ -111,13 +128,14 @@ func _on_refused(_fence: Node3D, _reason: StringName) -> void:
 func _on_round_finished(result: Dictionary) -> void:
 	if result.get("eliminated", false):
 		return
-	var level := -2.0 if result.get("clear", false) else -12.0
-	var hold := 6.0 if result.get("clear", false) else 2.5
+	var clear: bool = result.get("clear", false)
+	if clear:
+		_cheer.play()
 	_applause.volume_db = -40.0
 	_applause.play()
 	var tween := create_tween()
-	tween.tween_property(_applause, "volume_db", level, 0.5)
-	tween.tween_interval(hold)
+	tween.tween_property(_applause, "volume_db", -9.0 if clear else -13.0, 0.5)
+	tween.tween_interval(7.0 if clear else 2.5)
 	tween.tween_property(_applause, "volume_db", -50.0, 3.0)
 	tween.tween_callback(_applause.stop)
 

@@ -37,8 +37,8 @@ static func pole(width: float, accent: Color, bands := 9) -> Mesh:
 	var mesh := CapsuleMesh.new()
 	mesh.radius = 0.05
 	mesh.height = width
-	mesh.radial_segments = 20
-	mesh.rings = 3
+	mesh.radial_segments = 14
+	mesh.rings = 2
 	return _lie_down(mesh, _paint(accent, width, float(bands), 0.0, 0.0))
 
 
@@ -105,6 +105,78 @@ static func number_board(text: String, accent := Color(0.05, 0.13, 0.30)) -> Nod
 	label.shaded = true
 	root.add_child(label)
 	return root
+
+
+## Joins everything still inside `root` into a few meshes, so a dressed fence costs a handful of draw calls.
+## Rails keep their own nodes because they can fall. Call it once, when the fence is complete.
+static func gather(root: Node3D) -> void:
+	var tools := {}
+	var materials := {}
+	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if node.mesh is not ArrayMesh or _is_loose(node, root):
+			continue
+		var place := _place_in(node, root)
+		var kept := false
+		for s in node.mesh.get_surface_count():
+			var look := node.get_active_material(s) as BaseMaterial3D
+			if not look or look.uv1_scale != Vector3.ONE:
+				kept = true
+				continue
+			var key := "%s %s %s" % [look.albedo_texture, look.transparency, look.shading_mode]
+			if key not in tools:
+				tools[key] = SurfaceTool.new()
+				materials[key] = _shared(look)
+			var arrays := node.mesh.surface_get_arrays(s)
+			var colours := PackedColorArray()
+			colours.resize(arrays[Mesh.ARRAY_VERTEX].size())
+			colours.fill(look.albedo_color)
+			arrays[Mesh.ARRAY_COLOR] = colours
+			arrays[Mesh.ARRAY_TANGENT] = null
+			var piece := ArrayMesh.new()
+			piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			(tools[key] as SurfaceTool).append_from(piece, 0, place)
+		if not kept:
+			# Labels sit under their board, so keep the node and drop only its mesh.
+			node.mesh = null
+	for key: String in tools:
+		var joined := MeshInstance3D.new()
+		joined.mesh = (tools[key] as SurfaceTool).commit()
+		joined.material_override = materials[key]
+		if materials[key].shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(joined)
+
+
+static func _is_loose(node: Node, root: Node) -> bool:
+	while node != root:
+		if node is RigidBody3D:
+			return true
+		node = node.get_parent()
+	return false
+
+
+static func _place_in(node: Node3D, root: Node3D) -> Transform3D:
+	var place := node.transform
+	var above := node.get_parent() as Node3D
+	while above != root:
+		place = above.transform * place
+		above = above.get_parent() as Node3D
+	return place
+
+
+## The same material with its colour moved to the vertices.
+static func _shared(look: BaseMaterial3D) -> BaseMaterial3D:
+	var material := look.duplicate() as BaseMaterial3D
+	material.albedo_color = Color.WHITE
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.normal_enabled = false
+	if material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if not look.albedo_texture:
+		material.metallic = 0.0
+		material.roughness = 0.5
+	return material
 
 
 static func _theme(accent: Color) -> Dictionary:

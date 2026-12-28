@@ -31,10 +31,14 @@ func _ready() -> void:
 		if skeleton.get_bone_name(i).begins_with("DEF-spine_02"):
 			saddle_socket.bone_name = skeleton.get_bone_name(i)
 			break
+	# Two plain stand-ins cast the shadow, which costs a fraction of drawing the detailed horse again.
+	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		part.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if part.name.ends_with("Shadow")
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	animation_player.play(&"idle")
 	_show_rider()
 
 
 func _show_rider() -> void:
-	for part: String in ["Rider", "Reins"]:
+	for part: String in ["Rider", "Reins", "RiderShadow"]:
 		(find_child(part, true, false) as Node3D).visible = rider_visible

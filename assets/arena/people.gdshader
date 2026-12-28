@@ -3,11 +3,24 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 // Spectators rendered offline in a few poses. 0 to 17 sit (rest, clap, clap, cheer), 18 to 29 stand (rest, clap).
 // INSTANCE_CUSTOM: person, a random number, brightness, mirrored.
 uniform sampler2D sheet : source_color, filter_linear_mipmap;
+uniform sampler2D dye : filter_linear_mipmap; // red: the top, green: the hat. These take a colour per person.
 uniform float clapping = 0.0; // share of people who clap
 uniform float cheering = 0.0; // share of people with their arms up
 uniform float gain = 1.3;
 varying flat vec2 tile;
 varying flat float bright;
+varying flat vec3 top_colour;
+varying flat vec3 hat_colour;
+
+// Mostly linen, navy, sky blue and white, with a few strong colours, like a real summer crowd.
+const vec3 TOPS[16] = vec3[](
+	vec3(1.00, 0.97, 0.90), vec3(0.95, 0.96, 1.00), vec3(0.10, 0.15, 0.32), vec3(0.42, 0.58, 0.82),
+	vec3(0.80, 0.70, 0.52), vec3(0.62, 0.74, 0.90), vec3(0.95, 0.62, 0.60), vec3(0.20, 0.32, 0.20),
+	vec3(0.98, 0.90, 0.78), vec3(0.62, 0.10, 0.12), vec3(0.16, 0.36, 0.62), vec3(0.92, 0.72, 0.28),
+	vec3(0.55, 0.60, 0.46), vec3(0.80, 0.30, 0.20), vec3(0.36, 0.34, 0.36), vec3(0.72, 0.82, 0.74));
+const vec3 HATS[6] = vec3[](
+	vec3(0.86, 0.68, 0.42), vec3(1.00, 0.94, 0.82), vec3(0.78, 0.58, 0.34), vec3(0.95, 0.80, 0.58),
+	vec3(0.14, 0.18, 0.32), vec3(0.98, 0.96, 0.92));
 
 void vertex() {
 	float person = floor(INSTANCE_CUSTOM.x + 0.5);
@@ -35,10 +48,15 @@ void vertex() {
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 	UV.x = mix(UV.x, 1.0 - UV.x, INSTANCE_CUSTOM.w);
 	bright = INSTANCE_CUSTOM.z;
+	top_colour = TOPS[int(fract(luck * 91.7) * 16.0)] * (0.85 + 0.3 * fract(luck * 53.1));
+	hat_colour = HATS[int(fract(luck * 37.9) * 6.0)];
 }
 
 void fragment() {
-	vec4 c = texture(sheet, (tile + UV) / vec2(12.0, 8.0));
-	ALBEDO = c.rgb * gain * bright;
+	vec2 at = (tile + UV) / vec2(12.0, 8.0);
+	vec4 c = texture(sheet, at);
+	vec2 part = texture(dye, at).rg;
+	vec3 tint = mix(mix(vec3(1.0), top_colour, part.r), hat_colour, part.g);
+	ALBEDO = c.rgb * tint * gain * bright;
 	ALPHA = c.a;
 }
