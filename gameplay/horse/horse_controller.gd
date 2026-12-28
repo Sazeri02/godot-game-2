@@ -386,7 +386,7 @@ func _stride_help(length: float) -> float:
 		return maxf(room / to_push, 0.35)  # No space for a full stride: chip in a short one.
 	var most := tuning.stride_adjust_for(approach.fence.height)
 	if bond != null:
-		most *= bond.stride_help()
+		most = most * bond.stride_help() + bond.own_strides()
 	if approach.fence == _combination:
 		most = maxf(most, tuning.combination_adjust)
 	return JumpSolver.stride_factor(tuning, most, distance_to_takeoff, length,
@@ -507,7 +507,7 @@ func _reason_to_refuse() -> StringName:
 	if absf(approach.lateral) > approach.fence.width * 0.5 - tuning.side_clearance:
 		return &"line"
 	if speed < tuning.min_jump_speed(approach.fence.height):
-		return &"pace"
+		return &"doubt" if bond != null and bond.is_backing_off() else &"pace"
 	if bond != null and bond.will_stop():
 		return &"doubt"
 	if balance < tuning.min_jump_balance:
@@ -521,6 +521,8 @@ func _reason_to_refuse() -> StringName:
 func _take_off(margin_loss: float) -> void:
 	var used := balance
 	_jump_fence = approach.fence
+	if bond != null:
+		margin_loss -= bond.air()
 	_plan = JumpSolver.plan(tuning, approach.distance, _jump_fence.height, approach.spread, speed,
 			used, margin_loss)
 	_full_push = JumpSolver.plan(tuning, approach.distance, _jump_fence.height, approach.spread, speed,

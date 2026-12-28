@@ -13,9 +13,8 @@ const SEES_FROM := 25.0
 const STOPS_AT := 0.45
 const NOTICES_AT := 0.12
 const FIRST_TRUST := 0.35
-## How fast a leg, no aid and a pull change the reassurance the horse feels, per second.
-const LEG := 0.42
-const NO_AID := -0.04
+## How fast a leg and a pull change the reassurance the horse feels, per second.
+const LEG := 0.4
 const PULL := -0.5
 ## A hold shorter than this steadies the horse, a longer one is a fight.
 const LONG_PULL := 0.9
@@ -39,7 +38,8 @@ var bearing := 0.0
 var story: Array[Dictionary] = []
 
 var _reassured := 0.0
-var _worst := 0.0  # the most it doubted this thing, for telling whether the rider talked it round
+var _worst := 0.0  # how bad this thing would have been without the rider
+var _answered := 0.0  # seconds of leg the rider gave it for this thing
 var _pulled := 0.0  # seconds in the rider's hand without a break
 var _since_hold := 9.0
 var _wound_up := false
@@ -95,13 +95,14 @@ func look(rider: HorseController, spooks: Array[Node], pace: float, steer: float
 	var straight := 1.0 - clampf(absf(steer) * 1.4 - 0.2, 0.0, 1.0)
 	if pace > 0.25:
 		_reassured += LEG * straight * delta
+		_answered += straight * delta
 	elif pace < -0.25:
 		_reassured += PULL * delta
-	else:
-		_reassured += NO_AID * delta
+		_answered -= delta
 	_reassured = clampf(_reassured, -0.2, 0.9)
-	doubt = clampf(worry(source) * _nearness(rider) - _reassured, 0.0, 1.0)
-	_worst = maxf(_worst, doubt)
+	var fright := worry(source) * _nearness(rider)
+	doubt = clampf(fright - _reassured, 0.0, 1.0)
+	_worst = maxf(_worst, fright)
 	return source if fresh else null
 
 
@@ -137,9 +138,24 @@ func will_stop() -> bool:
 	return doubt > STOPS_AT
 
 
+## Is a lack of pace the horse's own doing?
+func is_backing_off() -> bool:
+	return doubt > 0.2
+
+
 ## How much the horse sorts out its own strides, against an ordinary one.
 func stride_help() -> float:
 	return lerpf(0.6, 1.7, trust) * (1.0 - 0.8 * rush())
+
+
+## Share of a stride it finds by itself once a rider has talked it into something.
+func own_strides() -> float:
+	return 0.07 * clampf(_answered, 0.0, 1.0) if _worst > NOTICES_AT else 0.0
+
+
+## Horses jump what worries them with air to spare, in metres.
+func air() -> float:
+	return 0.12 * minf(_worst / 0.5, 1.0)
 
 
 ## Extra takeoff speed it will find for a rider it believes in, in m/s.
@@ -151,7 +167,7 @@ func heart() -> float:
 
 func jumped(jump: Dictionary, hit: float) -> void:
 	var error := absf(jump.error)
-	var talked_round := source != null and _worst > NOTICES_AT
+	var was_afraid := source != null and _worst > NOTICES_AT
 	effort = minf(effort + 0.05, 1.0)
 	_good_jump = not jump.rail_down and jump.asked and error < 0.7
 	_patted = false
@@ -169,13 +185,17 @@ func jumped(jump: Dictionary, hit: float) -> void:
 		_tighten(0.4 * hit)
 		if error > 0.5:
 			_change(-0.02, jump.number, "That rail hurt, and the distance was yours.")
-	if talked_round:
+	if was_afraid:
 		var kind := _kind(source)
 		var first: bool = known.get(kind, 0.0) < 0.2
 		known[kind] = minf(known.get(kind, 0.0) + (0.4 if not jump.rail_down else 0.15), 1.0)
-		_change(0.05 * minf(_worst / 0.4, 1.0), jump.number,
-				"She didn't like the look of the %s. You rode her at it and she went." % _name(kind) if first
-				else "The %s again, and she believed you." % _name(kind))
+		var size := minf(_worst / 0.5, 1.0)
+		if _answered < 0.3:
+			_change(0.012 * size, jump.number, "She looked hard at the %s, and went on her own courage." % _name(kind))
+		elif first:
+			_change(0.055 * size, jump.number, "She didn't like the look of the %s. You rode her at it and she went." % _name(kind))
+		else:
+			_change(0.03 * size, jump.number, "The %s again, and she believed you." % _name(kind))
 	_forget_source()
 	_keep()
 
@@ -308,6 +328,7 @@ func _forget_source() -> void:
 	source = null
 	_reassured = 0.0
 	_worst = 0.0
+	_answered = 0.0
 
 
 static func _read_spook(thing: Node3D) -> float:
