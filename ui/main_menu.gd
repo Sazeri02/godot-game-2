@@ -14,6 +14,7 @@ const RidingHelp := preload("res://ui/riding_help.gd")
 const Touch := preload("res://ui/touch.gd")
 const PauseButton := preload("res://ui/screens/pause_button.gd")
 const Rivals := preload("res://ui/rivals.gd")
+const NextMarker := preload("res://ui/screens/next_marker.gd")
 const FinishBanner := preload("res://ui/screens/finish_banner.gd")
 const Daily := preload("res://ui/daily.gd")
 const School := preload("res://levels/courses/school.gd")
@@ -267,6 +268,10 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 		gauge.setup(horse)
 		_ui.add_child(gauge)
 		_ui.move_child(gauge, 1)
+		var marker := NextMarker.new()
+		marker.horse = horse as HorseController
+		_ui.add_child(marker)
+		_ui.move_child(marker, 0)
 	if jump_off:
 		hud.flash("Jump-off. Fences %s are out, against the clock" % " and ".join(Career.dropped(course.id).map(str)))
 	# Away at the bell: nobody should have to find the gait keys to begin.
@@ -358,8 +363,10 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 func _banner(result: Dictionary, card: Dictionary, place: int, jump_off: bool) -> FinishBanner:
 	for child in _ui.get_children():
 		# The gauge shows itself again each frame, so fade these out instead of hiding them.
-		if child is Hud or child is StrideGauge or child is PauseButton:
+		if child is Hud or child is StrideGauge or child is PauseButton or child is NextMarker:
 			child.modulate.a = 0.0
+		if child is NextMarker:
+			child.queue_free()
 	var banner := FinishBanner.new()
 	banner.happy = result.get("clear", false)
 	if result.eliminated:
