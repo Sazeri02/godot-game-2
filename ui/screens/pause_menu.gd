@@ -1,0 +1,52 @@
+extends Control
+
+signal retry_pressed
+signal title_pressed
+
+var _resume: Button
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color(UIKit.NAVY, 0.7)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(centre)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	centre.add_child(column)
+	column.add_child(UIKit.label("Paused", 58, UIKit.IVORY, UIKit.SERIF))
+	column.add_child(UIKit.rule())
+	_resume = UIKit.button("Resume", true)
+	_resume.pressed.connect(toggle)
+	column.add_child(_resume)
+	var again := UIKit.button("Restart round")
+	again.pressed.connect(func() -> void:
+		toggle()
+		retry_pressed.emit())
+	column.add_child(again)
+	var back := UIKit.button("Main menu")
+	back.pressed.connect(func() -> void:
+		toggle()
+		title_pressed.emit())
+	column.add_child(back)
+	visible = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# P as well as Escape, because browsers reserve Escape in fullscreen.
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and (key.keycode == KEY_P or key.keycode == KEY_ESCAPE):
+		toggle()
+		get_viewport().set_input_as_handled()
+
+
+func toggle() -> void:
+	visible = not visible
+	get_tree().paused = visible
+	if visible:
+		_resume.grab_focus()

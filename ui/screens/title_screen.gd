@@ -1,0 +1,43 @@
+extends Control
+
+signal ride_pressed
+
+const Course := preload("res://levels/courses/grand_prix_01.gd")
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := TextureRect.new()
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(UIKit.NAVY, 0.94))
+	gradient.set_color(1, Color(UIKit.NAVY, 0.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_to = Vector2(0.72, 0)
+	shade.texture = texture
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+
+	var column := VBoxContainer.new()
+	column.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	column.offset_left = 84
+	column.offset_right = 640
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 12)
+	add_child(column)
+
+	column.add_child(UIKit.caption("Show jumping"))
+	var title := UIKit.label("The Grand Prix", 82, UIKit.IVORY, UIKit.SERIF)
+	column.add_child(title)
+	column.add_child(UIKit.rule(150))
+	column.add_child(UIKit.label("%s  ·  %d fences  ·  %d m  ·  %d s allowed" % [
+		Course.NAME, Course.FENCES.size(), roundi(Course.length_m()), Course.time_allowed_s()], 19, UIKit.MUTED))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 34
+	column.add_child(gap)
+	var ride := UIKit.button("Enter the arena", true)
+	ride.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ride.pressed.connect(ride_pressed.emit)
+	column.add_child(ride)
+	ride.grab_focus.call_deferred()
