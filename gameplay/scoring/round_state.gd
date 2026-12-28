@@ -55,6 +55,9 @@ func _connect_world() -> void:
 		return
 	_horse.jump_finished.connect(_on_jump_finished)
 	_horse.refused.connect(_on_refused)
+	if phase != Phase.IDLE:
+		_point_out_next()  # The bell may ring before the horse is found.
+		_send_off()
 	for line in get_tree().get_nodes_in_group(&"start_line"):
 		(line as Area3D).body_entered.connect(_on_start_line)
 	for line in get_tree().get_nodes_in_group(&"finish_line"):
@@ -86,7 +89,14 @@ func start_course(fences: Array[Node3D] = []) -> void:
 	_shown_faults = -1
 	_run_out_armed = false
 	_report()
-	next_fence_changed.emit(next_number())
+	_point_out_next()
+	_send_off()
+
+
+## On a phone there is no gait control: the bell is the signal to pick up canter.
+func _send_off() -> void:
+	if _horse != null and TouchAids.in_use:
+		_horse.move_off()
 
 
 ## Rebuilds the course, returns the horse to its start and rings the bell again.
@@ -107,6 +117,14 @@ func next_fence() -> Node3D:
 func next_number() -> int:
 	var fence := next_fence()
 	return 0 if fence == null else int(fence.get(&"number"))
+
+
+func _point_out_next() -> void:
+	if _horse != null:
+		_horse.eyes_on = next_fence()
+		if _horse.eyes_on == null:
+			_horse.eyes_on = get_tree().get_first_node_in_group(&"finish_line") as Node3D
+	next_fence_changed.emit(next_number())
 
 
 func time_faults() -> int:
@@ -171,7 +189,7 @@ func _on_jump_finished(jump: Dictionary) -> void:
 	next_index += 1
 	jump_result.emit(jump)
 	_report()
-	next_fence_changed.emit(next_number())
+	_point_out_next()
 	if next_fence() == null and get_tree().get_first_node_in_group(&"finish_line") == null:
 		_finish("")
 
@@ -212,7 +230,7 @@ func _count_refusal(fence: Node3D, reason: StringName) -> void:
 	while next_index > 0 and course[next_index - 1].get(&"number") == fence.get(&"number"):
 		next_index -= 1
 	_report()
-	next_fence_changed.emit(next_number())
+	_point_out_next()
 
 
 ## A run-out: presented at the fence, then past it outside the wings.
