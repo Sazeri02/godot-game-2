@@ -6,9 +6,7 @@ const SAVE_PATH := "user://settings.cfg"
 
 
 static func active() -> bool:
-	if DisplayServer.is_touchscreen_available():
-		return true
-	return ResourceLoader.exists(AIDS_PATH) and load(AIDS_PATH).get("in_use") == true
+	return DisplayServer.is_touchscreen_available() or in_use()
 
 
 static func vibration() -> bool:
@@ -17,24 +15,49 @@ static func vibration() -> bool:
 	return bool(file.get_value("touch", "vibration", true))
 
 
+## Jump and stride on the left, for left-handed players.
+static func swapped() -> bool:
+	return bool(_read("swapped", false))
+
+
 static func apply() -> void:
 	if ResourceLoader.exists(AIDS_PATH):
-		load(AIDS_PATH).set("vibration", vibration())
+		var aids: Script = load(AIDS_PATH)
+		aids.set("vibration", vibration())
+		aids.set("swapped", swapped())
+
+
+static func in_use() -> bool:
+	return ResourceLoader.exists(AIDS_PATH) and load(AIDS_PATH).get("in_use") == true
 
 
 static func vibration_button() -> Button:
+	return _toggle("vibration", vibration, "VIBRATION: ON", "VIBRATION: OFF")
+
+
+static func hands_button() -> Button:
+	return _toggle("swapped", swapped, "JUMP HAND: LEFT", "JUMP HAND: RIGHT")
+
+
+static func _toggle(key: String, value: Callable, on: String, off: String) -> Button:
 	var node := UIKit.button("")
 	var refresh := func() -> void:
-		node.text = "VIBRATION: %s" % ("ON" if vibration() else "OFF")
+		node.text = on if value.call() else off
 	refresh.call()
 	node.pressed.connect(func() -> void:
 		var file := ConfigFile.new()
 		file.load(SAVE_PATH)
-		file.set_value("touch", "vibration", not vibration())
+		file.set_value("touch", key, not value.call())
 		file.save(SAVE_PATH)
 		apply()
 		refresh.call())
 	return node
+
+
+static func _read(key: String, fallback: Variant) -> Variant:
+	var file := ConfigFile.new()
+	file.load(SAVE_PATH)
+	return file.get_value("touch", key, fallback)
 
 
 ## How far the notch and rounded corners reach in from each edge, in canvas pixels.

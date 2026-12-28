@@ -33,6 +33,8 @@ func _on_footfall(_leg: Variant, strength: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# On touch the horse's own strip shows the stride.
+	visible = not Touch.in_use()
 	_beat = move_toward(_beat, 0.0, delta * 5.0)
 	var pose: Variant = _horse.get("pose") if is_instance_valid(_horse) else null
 	if pose != null and pose.get("stride_length") != null:
