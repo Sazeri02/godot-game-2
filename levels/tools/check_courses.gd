@@ -10,7 +10,8 @@ func _initialize() -> void:
 	await process_frame
 	var only := OS.get_cmdline_user_args()
 	var failed := 0
-	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://levels/courses/career.json")):
+	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://levels/courses/career.json")) \
+			+ JSON.parse_string(FileAccess.get_file_as_string("res://levels/courses/partnership.json")):
 		if not only.is_empty() and not row.id in only:
 			continue
 		var course := CourseData.from_dict(row)

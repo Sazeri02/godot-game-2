@@ -70,6 +70,8 @@ func _build_course() -> void:
 		fence.type = row.type
 		fence.height_m = row.height
 		fence.spread_m = row.spread
+		fence.spook_kind = StringName(row.get("spook_kind", ""))
+		fence.spook = row.get("spook", 0.0)
 		fence.accent = FenceKit.THEMES[(row.number - 1) % FenceKit.THEMES.size()].accent
 		fence.position = row.position
 		fence.rotation_degrees.y = row.heading

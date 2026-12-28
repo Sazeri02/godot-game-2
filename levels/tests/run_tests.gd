@@ -62,6 +62,8 @@ func _initialize() -> void:
 	check(store.is_open(4), "six stars open the next show")
 	_rosettes_and_daily(store)
 	DirAccess.remove_absolute("user://test_progress.cfg")
+	_bramble(store)
+	DirAccess.remove_absolute("user://test_progress.cfg")
 	_tack(store)
 	DirAccess.remove_absolute("user://test_progress.cfg")
 	await _free_ride(store)
@@ -144,6 +146,32 @@ func _tack(store: Script) -> void:
 		"twelve stars earn two looks")
 	tack.choose_next("jacket")
 	check(tack.chosen("jacket") == "black", "the choice is kept")
+
+
+## Bramble's three courses stand inside the ring and carry what she looks at.
+func _bramble(_store: Script) -> void:
+	var partnership: Script = load("res://ui/partnership.gd")
+	check(partnership.rows().size() == 3, "three handmade courses")
+	for i in 3:
+		var course: CourseData = partnership.course(i)
+		var line := course.track()
+		var inside := true
+		for d in int(line.get_baked_length()):
+			var at := line.sample_baked(d)
+			inside = inside and absf(at.x) < 40.0 and absf(at.z) < 30.0
+		check(inside, course.id + " stays in the arena")
+		check(not partnership.about(course.id).question.is_empty(), course.id + " asks its question")
+	var arena: GrandPrixArena = load("res://levels/arena/grand_prix_arena.tscn").instantiate()
+	arena.data = CourseData.from_dict(partnership.course(0).to_dict())
+	arena.scenery = false
+	root.add_child(arena)
+	check(arena.fences[1].spook > 0.0 and arena.fences[-1].spook > arena.fences[1].spook
+		and arena.fences[0].spook == 0.0, "the wall she meets twice grows")
+	root.remove_child(arena)
+	arena.free()
+	check(not partnership.done("trio-1"), "not ridden yet")
+	partnership.finish("trio-1")
+	check(partnership.done("trio-1"), "a finished course is ticked")
 
 
 ## Free ride stands any course in either arena and records nothing.
