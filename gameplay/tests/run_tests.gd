@@ -40,6 +40,7 @@ func _run() -> void:
 	await _test_rebuild()
 	await _test_jump_off()
 	await _test_horses()
+	await _test_recording()
 	await _test_full_course()
 	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
@@ -386,6 +387,62 @@ func _test_horses() -> void:
 			await _approach(true)
 			_check(_jumps.size() == 1 and not _jumps[0]["rail_down"], "%s clears %.2f / %.2f %s" % [id, f.x, f.y, _brief()])
 	HorseRoster.chosen = HorseRoster.JUNIPER
+
+
+func _test_recording() -> void:
+	var fence := _fence(1, Vector3(0, 0, -50), 1.5)
+	var judge := await _judged([fence])
+	_canter()
+	# Rides at it without a plan until a rail is sure to fall.
+	for i in 60 * 12:
+		_horse.ride(0.0, 0.0, false)
+		if _horse.approach != null and _horse.distance_to_takeoff < 1.0:
+			_horse.balance = 0.55
+			_horse.tuning.scope_reserve = -0.2
+		await physics_frame
+		if judge.phase == RoundState.Phase.FINISHED:
+			break
+	_horse.tuning.scope_reserve = HorseTuning.new().scope_reserve
+	while judge._recorder.is_physics_processing():
+		await physics_frame
+	var ride := judge.recording
+	var rails := fence.find_children("*", "RigidBody3D", true, false)
+	var lying: Array = rails.map(func(r: Node3D) -> Vector3: return r.global_position)
+	_check(judge.jumping_faults == 4 and ride.rails.size() > 0 and ride.jumps_over() == 1,
+			"a knocked rail is in the recording")
+	var end := ride.position(ride.ticks() - 1)
+
+	var replay := RoundReplay.new()
+	_world.add_child(replay)
+	var over: Array[bool] = []
+	replay.finished.connect(func() -> void: over.append(true))
+	replay.play(judge)
+	for i in 60 * 20:
+		await physics_frame
+		if not over.is_empty():
+			break
+	var moved := 0.0
+	for i in rails.size():
+		moved = maxf(moved, lying[i].distance_to(rails[i].global_position))
+	_check(over.size() == 1 and _horse.global_position.distance_to(end) < 0.2, "the replay rides the round again")
+	_check(moved < 0.15, "and the rail ends where it fell (%.2f m off)" % moved)
+	_check(Engine.time_scale == FAST and Engine.physics_ticks_per_second == 60 * FAST, "and time runs normally afterwards")
+
+	const PATH := "user://test_ghost.ride"
+	var saved := ride.save(PATH) == OK
+	var loaded := RideRecording.load_from(PATH)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	_check(saved and loaded != null and loaded.frames == ride.frames and loaded.clock_from == ride.clock_from,
+			"a ghost survives saving")
+	judge = await _judged([_fence(1, Vector3(0, 0, -50), 1.5)])
+	judge.ghost = loaded
+	judge.start_course()
+	judge._begin()
+	await _ride_for(2.0, 0.0, 0.0)
+	var there: float = judge._ghost_horse.global_position.distance_to(loaded.position(loaded.clock_from + 120))
+	_check(there < 0.5, "and rides beside the next round (%.2f m)" % there)
+	judge.restart()
+	_check(judge._ghost_horse == null, "a new start sends it away")
 
 
 ## Rides the real arena once the level is in the project.
