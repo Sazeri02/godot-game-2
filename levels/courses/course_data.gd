@@ -30,10 +30,15 @@ static func from_dict(data: Dictionary) -> CourseData:
 	course.venue = data.get("venue", "ashbourne")
 	course.fences = []
 	for f: Array in data.fences:
-		course.fences.append({
+		var fence := {
 			"number": int(f[0]), "element": f[1], "type": f[2], "position": Vector3(f[3], 0, f[4]),
 			"heading": float(f[5]), "height": float(f[6]), "spread": float(f[7]),
-		})
+		}
+		# A fence a horse may look at: what kind of thing it is, and how much.
+		if f.size() > 9:
+			fence.spook_kind = f[8]
+			fence.spook = float(f[9])
+		course.fences.append(fence)
 	course.start = _mark(data.start)
 	course.finish = _mark(data.finish)
 	course.spawn = _mark(data.spawn)
@@ -45,6 +50,8 @@ func to_dict() -> Dictionary:
 	for f: Dictionary in fences:
 		rows.append([f.number, f.element, f.type, snappedf(f.position.x, 0.01), snappedf(f.position.z, 0.01),
 			snappedf(f.heading, 0.1), snappedf(f.height, 0.01), snappedf(f.spread, 0.01)])
+		if f.has("spook"):
+			rows[-1].append_array([f.spook_kind, f.spook])
 	var data := {"id": id, "title": title, "venue": venue, "fences": rows}
 	for key: String in ["start", "finish", "spawn"]:
 		var mark: Dictionary = get(key)

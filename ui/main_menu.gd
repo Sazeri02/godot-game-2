@@ -20,6 +20,8 @@ const Daily := preload("res://ui/daily.gd")
 const School := preload("res://levels/courses/school.gd")
 const SchoolLesson := preload("res://ui/screens/school_lesson.gd")
 const FreeRide := preload("res://ui/screens/free_ride.gd")
+const Partnership := preload("res://ui/partnership.gd")
+const PartnershipScreen := preload("res://ui/screens/partnership_screen.gd")
 const RosetteWall := preload("res://ui/screens/rosette_wall.gd")
 const Rosette := preload("res://ui/rosette.gd")
 const Tack := preload("res://ui/tack.gd")
@@ -84,9 +86,10 @@ func _fade_in(node: Node) -> void:
 func show_title() -> void:
 	course = CourseData.new()
 	_load_arena()
-	_stand_horse()
+	_stand_horse(Career.horse())
 	var title := TitleScreen.new()
 	title.free_pressed.connect(show_free_ride)
+	title.bramble_pressed.connect(show_partnership)
 	title.career_pressed.connect(show_career)
 	title.continue_pressed.connect(func(chosen: CourseData) -> void:
 		course = chosen
@@ -96,6 +99,22 @@ func show_title() -> void:
 	title.rosettes_pressed.connect(show_rosettes)
 	title.tack_pressed.connect(show_tack_room)
 	_ui.add_child(title)
+
+
+## Bramble stands behind the list of her courses.
+func show_partnership() -> void:
+	_load_arena()
+	_stand_horse(HorseRoster.BRAMBLE)
+	var list := PartnershipScreen.new()
+	list.course_chosen.connect(func(chosen: CourseData) -> void:
+		course = chosen
+		show_course_walk())
+	list.back_pressed.connect(show_title)
+	_ui.add_child(list)
+
+
+func _is_hers() -> bool:
+	return course.id.begins_with("trio-")
 
 
 func show_free_ride() -> void:
@@ -130,12 +149,12 @@ func show_rosettes() -> void:
 
 
 ## The player's horse, in the player's outfit, behind the menu.
-func _stand_horse() -> void:
+func _stand_horse(horse: StringName) -> void:
 	var model := (load(MODEL_PATH) as PackedScene).instantiate() as HorseModel
 	model.position = Vector3(-2.6, 0, 14)
 	model.rotation_degrees.y = -68
 	arena.add_child(model)
-	model.wear(Career.horse())
+	model.wear(horse)
 	Tack.dress(arena)
 	_portrait = true
 	_camera.fov = 33
@@ -178,6 +197,7 @@ func show_lesson(index: int) -> void:
 	_load_arena()
 	HorseRoster.chosen = HorseRoster.JUNIPER
 	TakeoffGuide.help = TakeoffGuide.Help.ZONE_AND_STRIDES
+	Partnership.saddle_up(false)
 	var horse := _spawn_horse()
 	var lesson := SchoolLesson.new()
 	lesson.index = index
@@ -235,6 +255,8 @@ func _leave() -> void:
 		show_career()
 	elif _is_free():
 		show_free_ride()
+	elif _is_hers():
+		show_partnership()
 	else:
 		show_title()
 
@@ -247,6 +269,9 @@ func show_course_walk() -> void:
 	walk.course = course
 	if _is_daily():
 		walk.note = _daily_note()
+	elif _is_hers():
+		var about := Partnership.about(course.id)
+		walk.note = "%s\n%s\nPat her: press Jump just after landing." % [about.question, about.trick]
 	walk.bell_pressed.connect(start_round)
 	walk.back_pressed.connect(_leave)
 	_ui.add_child(walk)
@@ -255,6 +280,9 @@ func show_course_walk() -> void:
 func start_round(jump_off := false) -> void:
 	_load_arena()
 	HorseRoster.chosen = Career.horse() if _in_career() or _is_free() else HorseRoster.JUNIPER
+	if _is_hers():
+		HorseRoster.chosen = HorseRoster.BRAMBLE
+	Partnership.saddle_up(_is_hers())
 	RidingHelp.apply()
 	if jump_off:
 		# The obstacles left out leave the ring, so there is no doubt which they are.
@@ -295,7 +323,7 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 		# No rivals without a server: the rider's own best clear round is the one to beat.
 		if state and state.ghost and state.ghost.result.get("faults", 1) == 0:
 			leader = state.ghost.result.time
-	elif course.id != "school-round":
+	elif course.id != "school-round" and not _is_hers():
 		_field = Rivals.field(allowed, jump_off)
 		leader = _field[0].time
 	var hud := Hud.new()
@@ -311,6 +339,9 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 		marker.horse = horse as HorseController
 		_ui.add_child(marker)
 		_ui.move_child(marker, 0)
+	if horse and horse.has_signal("saved"):
+		horse.connect("saved", func(_fence: Variant) -> void: hud.flash("She saved you"))
+		horse.connect("patted", func() -> void: hud.flash("Good girl"))
 	# Say where we are as the bell goes; a jump-off says what changed instead.
 	if not jump_off:
 		hud.flash(course.title)
@@ -360,7 +391,7 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 		_finish_school(result)
 		return
 	var card := {"result": result, "stars": -1, "jump_off": false, "replay": false, "note": "", "tag": ""}
-	card.standings = Rivals.placed(_field, result)
+	card.standings = [] if _is_hers() else Rivals.placed(_field, result)
 	var place: int = 1 + card.standings.find_custom(func(e: Dictionary) -> bool: return e.you)
 	if _in_career():
 		if jump_off:
@@ -378,14 +409,19 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 		if Career.record_best(course.id + ("-jumpoff" if jump_off else ""), result):
 			card.tag = "New personal best"
 		card.note = "\n".join([Tack.next_reward(), Career.next_reward()].filter(func(s: String) -> bool: return not s.is_empty()))
+	elif _is_hers():
+		# No places or stars here: what matters is what passed between the two of you.
+		if not result.eliminated:
+			Partnership.finish(course.id)
+		card.note = "\n".join(Partnership.story())
 	elif _is_daily():
 		# Nobody else's rounds are known without a server.
 		card.standings = []
 		card.note = "That one counts for today." if Daily.record(_daily_day(), result) else _daily_note()
-	if not result.eliminated and not _is_daily():
+	if not result.eliminated and not _is_daily() and not _is_hers():
 		card.tag = "%s of %d%s" % [_ordinal(place), card.standings.size(),
 			"" if card.tag.is_empty() else "   ·   " + card.tag]
-	card.hook = _near_miss(result, card.standings, place)
+	card.hook = "" if _is_hers() else _near_miss(result, card.standings, place)
 	var banner := _banner(result, card, place, jump_off)
 	await banner.done
 	if not is_instance_valid(state) or not is_instance_valid(banner):
@@ -460,6 +496,8 @@ func show_result(card: Dictionary) -> ResultScreen:
 	screen.hook = card.get("hook", "")
 	if _is_free():
 		screen.back_label = "Free ride"
+	elif _is_hers():
+		screen.back_label = "Bramble"
 	screen.retry_pressed.connect(start_round)
 	screen.jump_off_pressed.connect(start_round.bind(true))
 	screen.title_pressed.connect(_leave)
@@ -539,7 +577,7 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is TitleScreen or c is CareerMap or c is FreeRide or c is RosetteWall or c is TackRoom):
+			func(c: Node) -> bool: return c is TitleScreen or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom):
 		get_viewport().set_input_as_handled()
 		start_round()
 
