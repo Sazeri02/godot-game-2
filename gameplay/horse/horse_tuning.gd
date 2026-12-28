@@ -10,6 +10,8 @@ extends Resource
 @export var canter_speed := Vector3(4.7, 6.25, 8.0)
 @export var gallop_speed := Vector3(8.8, 9.8, 11.0)
 @export var rein_back_speed := 0.9
+## Length of a canter stride: x metres, plus y for every m/s. At 6.25 m/s that is 3.6 m.
+@export var canter_stride := Vector2(1.6, 0.32)
 ## The arena only needs a canter. Cross country can open the gallop.
 @export var allow_gallop := false
 ## Change of speed inside a gait, and between gaits.
@@ -71,10 +73,15 @@ extends Resource
 @export var late_aid_grace := 0.14
 ## Clearance lost when the horse has to squeeze in a short last stride.
 @export var chip_loss := 0.12
-## How much the horse helps by adjusting its own strides toward the ideal spot. The rider's
-## lengthening and shortening has to do the rest, so this is the main difficulty setting.
-@export var stride_adjust := 0.04
+## How much the horse helps by adjusting its own strides toward the ideal spot: x is the height of
+## the fence, y the share of a stride. The rider's lengthening and shortening has to do the rest,
+## so this is the main difficulty setting. Targets are in docs/game-design.md, section 5.
+@export var stride_adjust: PackedVector2Array = [Vector2(1.0, 0.06), Vector2(1.3, 0.02), Vector2(1.6, 0.0)]
 @export var stride_adjust_distance := 14.0
+## Landing this close to the next part of a double or treble there is no time to ride a stride, so
+## the horse sorts out more of it alone.
+@export var combination_distance := 8.5
+@export var combination_adjust := 0.18
 
 @export_group("Willingness")
 ## Slowest pace for a fence under and over 1.2 m. The horse will not trot a big one.
@@ -88,6 +95,8 @@ extends Resource
 @export var side_clearance := 0.35
 @export var refusal_braking := 14.0
 @export var refusal_stop_distance := 1.15
+## Where a horse that stops too late slides to: chest into the rails.
+@export var refusal_slide_distance := 0.8
 
 
 func speeds(gait: HorsePose.Gait) -> Vector3:
@@ -127,17 +136,26 @@ func stride_length(speed: float) -> float:
 			return 0.9 + 0.53 * v
 		HorsePose.Gait.TROT:
 			return 1.3 + 0.35 * v
-	return 1.6 + 0.32 * v
+	return canter_stride.x + canter_stride.y * v
 
 
 func min_turn_radius(speed: float) -> float:
-	var v := absf(speed)
-	for i in range(1, turn_radius.size()):
-		var a := turn_radius[i - 1]
-		var b := turn_radius[i]
-		if v <= b.x:
-			return lerpf(a.y, b.y, (v - a.x) / (b.x - a.x))
-	return turn_radius[-1].y
+	return _read_table(turn_radius, absf(speed))
+
+
+## How far the horse will change its own stride for a fence this high.
+func stride_adjust_for(height: float) -> float:
+	return _read_table(stride_adjust, height)
+
+
+## Straight lines between the points of a table, flat beyond its ends.
+static func _read_table(table: PackedVector2Array, x: float) -> float:
+	for i in table.size():
+		if x <= table[i].x:
+			if i == 0:
+				return table[0].y
+			return remap(x, table[i - 1].x, table[i].x, table[i - 1].y, table[i].y)
+	return table[-1].y
 
 
 func min_jump_speed(height: float) -> float:

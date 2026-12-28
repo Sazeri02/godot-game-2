@@ -89,6 +89,22 @@ func knock(hit: Dictionary, push: Vector3, depth: float) -> void:
 	pole.apply_impulse((push * share + Vector3.UP * 0.5) * pole.mass, across)
 
 
+## A horse that slid into the fence takes the top front rail with it.
+func push_over(push: Vector3) -> void:
+	var inverse := node.global_transform.affine_inverse()
+	var top := {}
+	var best := -INF
+	for pole in _poles:
+		if not is_instance_valid(pole) or not pole.freeze:
+			continue
+		var at := inverse * pole.global_position
+		if at.y + at.z > best:  # The highest rail, and the nearest of those.
+			best = at.y + at.z
+			top = {"pole": pole, "offset": 0.4}
+	if not top.is_empty():
+		knock(top, push, 0.3)
+
+
 func _half_height(pole: RigidBody3D) -> float:
 	for child in pole.get_children():
 		if child is CollisionShape3D and child.shape is BoxShape3D:
