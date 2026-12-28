@@ -265,12 +265,13 @@ func _standing() -> void:
 	_people(spots, picks)
 
 
-func _people(spots: Array, picks: Array[Color], light := Vector3.ONE) -> void:
+func _people(spots: Array, picks: Array[Color], light := Vector3.ONE, evening := 0.0) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load(DIR + "people.gdshader")
 	material.set_shader_parameter("sheet", load(DIR + "people.webp"))
 	material.set_shader_parameter("dye", load(DIR + "people_dye.webp"))
 	material.set_shader_parameter("light", light)
+	material.set_shader_parameter("evening", evening)
 	_crowd.append(material)
 	_scatter(_card(), spots, material, picks)
 
