@@ -1,5 +1,7 @@
 extends Control
 
+const Touch := preload("res://ui/touch.gd")
+
 ## Gameplay's RoundState. Null until there is a horse to ride.
 var _state: Node
 var _allowed := 0
@@ -25,7 +27,7 @@ func _ready() -> void:
 	bar.add_theme_stylebox_override("panel", UIKit.panel())
 	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	bar.offset_top = 24
+	bar.offset_top = 24 + Touch.insets(get_viewport()).y
 	add_child(bar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 44)
