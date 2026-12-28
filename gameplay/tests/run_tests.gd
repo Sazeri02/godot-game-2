@@ -1,0 +1,361 @@
+extends SceneTree
+## Rides the real horse over real fences without a screen.
+## godot --headless --path . --script gameplay/tests/run_tests.gd [-- --report]
+
+const HorseScene := preload("res://gameplay/horse/horse.tscn")
+const RoundScene := preload("res://gameplay/scoring/round_state.tscn")
+const TestFence := preload("res://gameplay/tests/test_fence.gd")
+const FAST := 24
+
+var _failed := 0
+var _world: Node3D
+var _horse: HorseController
+var _jumps: Array[Dictionary] = []
+var _refusals: Array[StringName] = []
+
+
+func _initialize() -> void:
+	# Same 1/60 s step, run as fast as the machine allows.
+	Engine.physics_ticks_per_second = 60 * FAST
+	Engine.time_scale = FAST
+	Engine.max_physics_steps_per_frame = 100
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_test_solver()
+	await _test_gaits()
+	await _test_clear_jump()
+	await _test_hopeless_takeoff()
+	await _test_refusals()
+	await _test_round()
+	await _test_run_out()
+	await _test_full_course()
+	await _test_from_the_menu()
+	if "--report" in OS.get_cmdline_user_args():
+		await _report()
+	print("gameplay tests: %s" % ("all passed" if _failed == 0 else "%d failed" % _failed))
+	quit(1 if _failed > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print("  %s %s" % ["ok  " if ok else "FAIL", what])
+	if not ok:
+		_failed += 1
+
+
+# --- The maths ---------------------------------------------------------------------------------
+
+func _test_solver() -> void:
+	var t := HorseTuning.new()
+	for f: Vector2 in [Vector2(1.35, 0), Vector2(1.55, 0), Vector2(1.4, 1.4), Vector2(1.5, 1.5)]:
+		var ideal := JumpSolver.ideal(t, f.x, f.y, 6.25)
+		var window := _clean_window(t, f, 6.25, 1.0)
+		_check(_clearance(t, 0.0, f, 6.25, 1.0) > 0.05, "ideal takeoff clears %.2f / %.2f" % [f.x, f.y])
+		_check(window.x < -0.3 and window.y > 0.3 and window.y - window.x < 1.9,
+				"clean window for %.2f / %.2f is %.2f to %.2f m, takeoff %.2f m out" % [f.x, f.y, window.x, window.y, ideal.distance])
+	_check(_clean_window(t, Vector2(1.55, 0), 6.25, 0.4).y < _clean_window(t, Vector2(1.55, 0), 6.25, 1.0).y,
+			"an unbalanced horse has less room for error")
+
+
+## Lowest gap between a hoof and the rails for a takeoff `error` metres from ideal.
+func _clearance(t: HorseTuning, error: float, fence: Vector2, speed: float, balance: float) -> float:
+	var d := JumpSolver.ideal(t, fence.x, fence.y, speed).distance + error
+	var plan := JumpSolver.plan(t, d, fence.x, fence.y, speed, balance)
+	var lowest := INF
+	for at: float in [d - t.hoof_reach, d + fence.y + t.hoof_reach]:
+		var s := maxf(at, 0.0) / plan.ground_speed
+		lowest = minf(lowest, plan.takeoff_speed * s - 0.5 * t.gravity * s * s + t.tuck_height - fence.x)
+	return lowest
+
+
+func _clean_window(t: HorseTuning, fence: Vector2, speed: float, balance: float) -> Vector2:
+	var out := Vector2.ZERO
+	while out.x > -2.0 and _clearance(t, out.x - 0.02, fence, speed, balance) >= t.knock_clearance:
+		out.x -= 0.02
+	while out.y < 2.0 and _clearance(t, out.y + 0.02, fence, speed, balance) >= t.knock_clearance:
+		out.y += 0.02
+	return out
+
+
+# --- Riding ------------------------------------------------------------------------------------
+
+func _test_gaits() -> void:
+	await _new_world([])
+	var gaits: Array[HorsePose.Gait] = []
+	var falls := [0]
+	_horse.gait_changed.connect(func(g: HorsePose.Gait) -> void: gaits.append(g))
+	await _ride_for(8.0, 0.0, 1.0)
+	_check(gaits == [HorsePose.Gait.WALK, HorsePose.Gait.TROT, HorsePose.Gait.CANTER], "holding leg goes walk, trot, canter")
+	await _ride_for(3.0, 0.0, 0.0)
+	_check(absf(_horse.speed - 6.25) < 0.1, "letting go settles at the working canter (%.2f)" % _horse.speed)
+	_horse.footfall.connect(func(_l: StringName, _s: float) -> void: falls[0] += 1)
+	await _ride_for(4.0, 0.0, 0.0)
+	_check(absi(falls[0] - roundi(4.0 * 4 * 6.25 / 3.6)) <= 4, "four hoofbeats a stride (%d in 4 s)" % falls[0])
+	var from := _horse.global_position
+	var turned := 0.0
+	var time := 0.0
+	var widest := 0.0
+	var last := _horse.rotation.y
+	await _ride_for(1.0, 1.0, 0.0)
+	from = _horse.global_position
+	last = _horse.rotation.y
+	while turned < TAU and time < 20.0:
+		_horse.ride(1.0, 0.0)
+		await physics_frame
+		time += 1.0 / 60.0
+		turned += absf(wrapf(_horse.rotation.y - last, -PI, PI))
+		last = _horse.rotation.y
+		widest = maxf(widest, from.distance_to(_horse.global_position))
+	_check(widest > 13.0 and widest < 19.0, "tightest canter circle is %.1f m across" % widest)
+	_check(_horse.balance < 0.75, "a tight circle costs balance (%.2f)" % _horse.balance)
+	await _ride_for(6.0, 0.0, -1.0)
+	_check(_horse.pose.gait <= HorsePose.Gait.WALK, "holding rein comes back down the gaits")
+
+
+func _test_clear_jump() -> void:
+	await _new_world([_fence(1, Vector3(0, 0, -60), 1.4)])
+	await _approach(true)
+	_check(_jumps.size() == 1 and not _jumps[0]["rail_down"], "a well ridden 1.40 m vertical is clear %s" % [_brief()])
+	await _new_world([_fence(1, Vector3(0, 0, -60), 1.5, 1.5)])
+	await _approach(true)
+	_check(_jumps.size() == 1 and not _jumps[0]["rail_down"], "a well ridden 1.50 m oxer is clear %s" % [_brief()])
+
+
+func _test_hopeless_takeoff() -> void:
+	var fence := _fence(1, Vector3(0, 0, -20), 1.5)
+	await _new_world([fence])
+	_canter()
+	# Stand the horse right in front of the fence at canter: only a short, deep takeoff is left.
+	_horse.global_position.z = -17.0
+	_horse.pose.phase = HorseController.TAKEOFF_PHASE + 0.04
+	await _ride_for(3.0, 0.0, 0.0)
+	_check(_jumps.size() == 1 and _jumps[0]["quality"] == &"deep" and _jumps[0]["rail_down"],
+			"getting too deep takes the rail down %s" % [_brief()])
+	var fallen := 0
+	for pole in fence.get_children():
+		if pole is RigidBody3D and not pole.freeze and pole.position.y < 1.0:
+			fallen += 1
+	_check(fallen > 0, "the rail really falls")
+
+
+func _test_refusals() -> void:
+	await _new_world([_fence(1, Vector3(0, 0, -30), 1.4)])
+	_horse.speed = 3.7
+	_horse.asked_gait = HorsePose.Gait.TROT
+	await _ride_for(12.0, 0.0, 0.0)
+	_check(_refusals == [&"pace"], "will not trot a big fence %s" % [_refusals])
+	_check(_horse.global_position.z > -30.0, "and stops in front of it")
+	await _new_world([_fence(1, Vector3(0, 0, -20), 1.4)])
+	_canter()
+	_horse.global_position = Vector3(-15.0, 0, -5.0)
+	_horse.rotation.y = -PI / 4.0
+	await _ride_for(5.0, 0.0, 0.0)
+	_check(_refusals == [&"angle"], "refuses a 45 degree line %s" % [_refusals])
+
+
+# --- Judging -----------------------------------------------------------------------------------
+
+func _test_round() -> void:
+	var a := _fence(1, Vector3(0, 0, -50), 1.3)
+	var b := _fence(2, Vector3(0, 0, -90), 1.3)
+	await _new_world([a, b])
+	var judge := RoundScene.instantiate() as RoundState
+	judge.time_allowed = 10.0
+	_world.add_child(judge)
+	await physics_frame
+	var done: Array[Dictionary] = []
+	judge.round_finished.connect(func(r: Dictionary) -> void: done.append(r))
+	judge.start_course()
+	_check(judge.next_number() == 1, "fence 1 comes first")
+	await _approach(true)
+	_check(judge.next_number() == 2, "then fence 2")
+	judge.time = 12.3
+	await _approach(true, 2)
+	_check(done.size() == 1 and done[0]["time_faults"] >= 3 and done[0]["jumping_faults"] == 0,
+			"one fault for every second started over the time %s" % [done])
+	await _new_world([_fence(1, Vector3(0, 0, -90), 1.3), _fence(2, Vector3(0, 0, -50), 1.3)])
+	judge = RoundScene.instantiate()
+	_world.add_child(judge)
+	await physics_frame
+	done.clear()
+	judge.round_finished.connect(func(r: Dictionary) -> void: done.append(r))
+	judge.start_course()
+	judge._begin()
+	await _approach(true)
+	_check(done.size() == 1 and done[0]["reason"] == "wrong_course", "jumping fence 2 first eliminates")
+
+
+func _test_run_out() -> void:
+	await _new_world([_fence(1, Vector3(0, 0, -40), 1.3)])
+	var judge := RoundScene.instantiate() as RoundState
+	_world.add_child(judge)
+	await physics_frame
+	judge.start_course()
+	judge._begin()
+	_canter()
+	_horse.global_position.z = -28.0
+	await _ride_for(0.6, 0.0, 0.0)
+	await _ride_for(1.1, 1.0, 0.0)
+	await _ride_for(1.2, 0.0, 0.0)
+	_check(judge.refusals == 1 and judge.jumping_faults == 4, "ducking out at the last moment is a refusal (%d)" % judge.refusals)
+
+
+## Rides the real arena once the level is in the project.
+func _test_full_course() -> void:
+	const ARENA := "res://levels/arena/grand_prix_arena.tscn"
+	if not ResourceLoader.exists(ARENA):
+		return
+	await _new_world([])
+	_world.free()
+	_world = (load(ARENA) as PackedScene).instantiate()
+	root.add_child(_world)
+	_horse = HorseScene.instantiate()
+	if _world.has_method(&"spawn_transform"):
+		_horse.transform = _world.call(&"spawn_transform")
+	_world.add_child(_horse)
+	var judge := RoundScene.instantiate() as RoundState
+	_world.add_child(judge)
+	_world.add_child(AutoRider.new())
+	var log: Array[String] = []
+	judge.jump_result.connect(func(j: Dictionary) -> void:
+		log.append("%s %s %.2f%s" % [j["number"], j["quality"], j.get("error", 0.0), " DOWN" if j["rail_down"] else ""]))
+	judge.start_course()
+	for i in 60 * 90:
+		await physics_frame
+		if judge.phase == RoundState.Phase.FINISHED:
+			break
+	print("  course ride: ", ", ".join(log))
+	print("  ", judge.result.get("time"), " s of ", judge.time_allowed, ", faults ", judge.result.get("faults"), " ", judge.result.get("reason"))
+	_check(judge.phase == RoundState.Phase.FINISHED and not judge.result["eliminated"], "the auto rider gets round the grand prix course")
+
+
+## The way a player gets there: bell, keys, HUD and all.
+func _test_from_the_menu() -> void:
+	const MENU := "res://ui/main_menu.tscn"
+	if not ResourceLoader.exists(MENU):
+		return
+	root.remove_child(_world)
+	_world.free()
+	_world = null
+	var menu := (load(MENU) as PackedScene).instantiate()
+	root.add_child(menu)
+	await physics_frame
+	menu.call(&"start_round")
+	for i in 5:
+		await physics_frame
+	var horse := get_first_node_in_group(&"player_horse") as HorseController
+	Input.action_press(&"pace_up")
+	var before := horse.global_position
+	for i in 60 * 3:
+		await physics_frame
+	Input.action_release(&"pace_up")
+	_check(horse.global_position.distance_to(before) > 5.0, "the keys move the horse (%.1f m/s)" % horse.speed)
+	var jumped := [false]
+	horse.took_off.connect(func(_f: Node3D, _q: StringName) -> void: jumped[0] = true)
+	for i in 60 * 6:
+		if horse.distance_to_takeoff < 2.0:
+			Input.action_press(&"jump")
+		await physics_frame
+		Input.action_release(&"jump")
+	_check(jumped[0], "and jump the first fence")
+	menu.free()
+
+
+# --- Helpers -----------------------------------------------------------------------------------
+
+func _fence(number: int, at: Vector3, height: float, spread := 0.0) -> Node3D:
+	var fence := TestFence.new()
+	fence.number = number
+	fence.position = at
+	fence.height_m = height
+	fence.spread_m = spread
+	return fence
+
+
+func _new_world(fences: Array) -> void:
+	if _world != null:
+		root.remove_child(_world)
+		_world.free()
+	_world = Node3D.new()
+	var ground := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(600, 2, 600)
+	shape.position.y = -1.0
+	ground.add_child(shape)
+	_world.add_child(ground)
+	for fence: Node3D in fences:
+		_world.add_child(fence)
+	_horse = HorseScene.instantiate()
+	_world.add_child(_horse)
+	root.add_child(_world)
+	_jumps.clear()
+	_refusals.clear()
+	_horse.jump_finished.connect(func(j: Dictionary) -> void: _jumps.append(j))
+	_horse.refused.connect(func(_f: Node3D, reason: StringName) -> void: _refusals.append(reason))
+	_horse.ride(0.0, 0.0)
+	for i in 3:
+		await physics_frame
+
+
+func _canter() -> void:
+	_horse.asked_gait = HorsePose.Gait.CANTER
+	_horse.speed = 6.25
+
+
+func _ride_for(seconds: float, steer: float, pace: float) -> void:
+	for i in roundi(seconds * 60.0):
+		_horse.ride(steer, pace)
+		await physics_frame
+
+
+## Canters down to the next `count`th jump. A skilled rider changes the stride to meet the fence;
+## an unskilled one just sits there. Both ask for the jump at the push-off nearest the ideal spot.
+func _approach(skilled: bool, count := 1) -> void:
+	_canter()
+	for i in 60 * 20:
+		var pace := 0.0
+		var jump := false
+		var offs := _horse.coming_push_offs()
+		if not offs.is_empty():
+			var best := 0
+			for k in offs.size():
+				if absf(offs[k]) < absf(offs[best]):
+					best = k
+			if skilled and _horse.distance_to_takeoff > 1.0:
+				pace = clampf(offs[best] / maxf(best, 1) / 0.25, -1.0, 1.0)
+			jump = best == 0
+		_horse.ride(0.0, pace, jump)
+		await physics_frame
+		if _jumps.size() >= count or not _refusals.is_empty():
+			return
+
+
+func _brief() -> String:
+	return str(_jumps.map(func(j: Dictionary) -> String:
+		return "%s %.2f%s" % [j["quality"], j["error"], " DOWN" if j["rail_down"] else ""]))
+
+
+## How often each kind of rider goes clear, over many starting distances. For tuning.
+func _report() -> void:
+	# Pass a style to measure only that one, so several can run at once.
+	var styles := ["skilled", "steady", "no aid"].filter(func(s: String) -> bool:
+		return OS.get_cmdline_user_args().size() < 2 or s in OS.get_cmdline_user_args())
+	for f: Vector2 in [Vector2(1.2, 0), Vector2(1.35, 0), Vector2(1.55, 0), Vector2(1.5, 1.5)]:
+		for style: String in styles:
+			var clear := 0
+			var kinds := {}
+			for i in 24:
+				await _new_world([_fence(1, Vector3(0, 0, -30.0 - i * 0.15), f.x, f.y)])
+				if style == "no aid":
+					_canter()
+					await _ride_for(8.0, 0.0, 0.0)
+				else:
+					await _approach(style == "skilled")
+				if _jumps.is_empty():
+					kinds["refused"] = kinds.get("refused", 0) + 1
+					continue
+				clear += int(not _jumps[0]["rail_down"])
+				kinds[_jumps[0]["quality"]] = kinds.get(_jumps[0]["quality"], 0) + 1
+			print("  %.2f/%.2f %-8s clear %d of 24  %s" % [f.x, f.y, style, clear, kinds])
