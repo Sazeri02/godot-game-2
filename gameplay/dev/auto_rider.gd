@@ -7,6 +7,10 @@ extends Node
 ## 0 sits still and hopes, 1 sets up every stride.
 @export_range(0.0, 1.0) var skill := 1.0
 
+## Rides like a person on a keyboard: keys are down or up, and every decision comes this late.
+@export var reaction := 0.0
+
+var _late: Array[Vector3] = []
 var _horse: HorseController
 var _judge: RoundState
 
@@ -28,7 +32,20 @@ func _physics_process(_delta: float) -> void:
 		_horse.ride(0.0, 0.0, false, gait)
 		return
 	var aids := _meet_fence(target)
-	_horse.ride(_steer_to(target), aids.x, aids.y > 0.0, gait)
+	var steer := _steer_to(target)
+	if reaction > 0.0:
+		_late.append(Vector3(_key(steer), _key(aids.x), aids.y))
+		if _late.size() <= roundi(reaction * 60.0):
+			_horse.ride(0.0, 0.0, false, gait)
+			return
+		var then: Vector3 = _late.pop_front()
+		steer = then.x
+		aids = Vector2(then.y, then.z)
+	_horse.ride(steer, aids.x, aids.y > 0.0, gait)
+
+
+func _key(value: float) -> float:
+	return signf(value) if absf(value) > 0.35 else 0.0
 
 
 ## Aims at a point on the straight line into the fence, closer to it as the horse gets nearer.

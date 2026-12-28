@@ -107,7 +107,7 @@ func _test_gaits() -> void:
 		turned += absf(wrapf(_horse.rotation.y - last, -PI, PI))
 		last = _horse.rotation.y
 		widest = maxf(widest, from.distance_to(_horse.global_position))
-	_check(widest > 13.0 and widest < 19.0, "tightest canter circle is %.1f m across" % widest)
+	_check(widest > 10.0 and widest < 15.0, "tightest canter circle is %.1f m across" % widest)
 	_check(_horse.balance < 0.75, "a tight circle costs balance (%.2f)" % _horse.balance)
 	await _ride_for(6.0, 0.0, -1.0)
 	_check(_horse.pose.gait <= HorsePose.Gait.WALK, "holding rein comes back down the gaits")

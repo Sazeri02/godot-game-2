@@ -48,6 +48,7 @@ var distance_to_takeoff := INF
 var strides_to_takeoff := INF
 
 var _steer := 0.0
+var _steer_held := 0.0
 var _yaw_rate := 0.0
 var _turn_load := 0.0  ## 0..1, how close to its tightest circle the horse is
 var _vertical := 0.0
@@ -223,8 +224,20 @@ func _update_gait(delta: float) -> void:
 		asked_gait = clampi(asked_gait + step, HorsePose.Gait.REIN_BACK, highest) as HorsePose.Gait
 
 
+## Shapes the rein aid. Also runs in the air, so the horse lands already answering it.
+func _take_rein(delta: float) -> void:
+	if absf(_aid_steer) < 0.05 or signf(_aid_steer) != signf(_steer):
+		_steer_held = 0.0
+	_steer_held += delta
+	var build := clampf(_steer_held / tuning.steer_build, 0.0, 1.0)
+	var wanted := _aid_steer * lerpf(tuning.steer_start, 1.0, build)
+	var letting_go := absf(wanted) < absf(_steer) or wanted * _steer < 0.0
+	var response := tuning.straighten_response if letting_go else tuning.steer_response
+	_steer = lerpf(_steer, wanted, 1.0 - exp(-response * delta))
+
+
 func _update_turn(delta: float) -> void:
-	_steer = lerpf(_steer, _aid_steer, 1.0 - exp(-tuning.steer_response * delta))
+	_take_rein(delta)
 	var limit := minf(tuning.max_yaw_rate, maxf(absf(speed), 0.6) / tuning.min_turn_radius(speed))
 	_yaw_rate = _steer * limit
 	_turn_load = absf(_steer) if speed > tuning.trot_speed.x else 0.0
@@ -426,8 +439,8 @@ func _take_off(margin_loss: float) -> void:
 
 func _fly(delta: float) -> void:
 	# The rider can already ask for the turn in the air; the horse lands bending that way.
-	_steer = lerpf(_steer, _aid_steer, 1.0 - exp(-tuning.steer_response * delta))
-	_yaw_rate = _steer * 0.22
+	_take_rein(delta)
+	_yaw_rate = _steer * 0.3
 	rotate_y(_yaw_rate * delta)
 	_air_time += delta
 	var heading := forward()

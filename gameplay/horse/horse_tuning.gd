@@ -7,26 +7,32 @@ extends Resource
 ## Slowest, working and fastest speed. Leg and rein move between them; letting go returns to working.
 @export var walk_speed := Vector3(1.4, 1.7, 2.1)
 @export var trot_speed := Vector3(3.2, 3.7, 4.2)
-@export var canter_speed := Vector3(5.0, 6.25, 7.5)
-@export var gallop_speed := Vector3(8.4, 9.5, 11.0)
+@export var canter_speed := Vector3(4.7, 6.25, 8.0)
+@export var gallop_speed := Vector3(8.8, 9.8, 11.0)
 @export var rein_back_speed := 0.9
 ## The arena only needs a canter. Cross country can open the gallop.
 @export var allow_gallop := false
-## Change of speed inside a gait, about 0.3 m of stride length per stride, and between gaits.
-@export var stride_acceleration := 1.7
-@export var gait_acceleration := 2.8
-@export var gait_braking := 3.6
+## Change of speed inside a gait, and between gaits.
+@export var stride_acceleration := 2.6
+@export var gait_acceleration := 4.2
+@export var gait_braking := 5.0
 ## Holding the leg or rein this long at the end of a gait moves to the next one.
-@export var hold_to_change_gait := 0.35
+@export var hold_to_change_gait := 0.08
 ## Breaking canter is a bigger decision, and never happens in front of a fence.
-@export var hold_to_break_canter := 1.6
+@export var hold_to_break_canter := 1.2
 
 @export_group("Turning")
 ## Tightest circle at each speed: x is speed, y is radius.
 @export var turn_radius: PackedVector2Array = [Vector2(0.0, 0.9), Vector2(1.7, 2.4), Vector2(3.7, 4.6),
-	Vector2(5.0, 7.0), Vector2(6.25, 9.0), Vector2(7.5, 13.0), Vector2(11.0, 28.0)]
+	Vector2(4.7, 4.9), Vector2(6.25, 6.8), Vector2(8.0, 10.5), Vector2(11.0, 24.0)]
 @export var max_yaw_rate := 1.2
-@export var steer_response := 5.5
+## How fast the horse answers the rein, and how fast it straightens when the rein is released.
+@export var steer_response := 9.0
+@export var straighten_response := 13.0
+## A key is all or nothing, so a held turn starts at this share and tightens over steer_build
+## seconds. Taps make small corrections and holds make tight turns.
+@export var steer_start := 0.7
+@export var steer_build := 0.35
 ## Share of pace lost in the tightest turn.
 @export var turn_speed_loss := 0.1
 ## How strongly the horse locks on to a fence it is already pointed at, in rad/s.
