@@ -24,6 +24,7 @@ var _cheer := 0.0
 var _clods: Array[CPUParticles3D] = []
 var _puffs: Array[CPUParticles3D] = []
 var _next := 0
+var _cannons: Array[CPUParticles3D] = []
 var _prints: MultiMesh
 var _next_print := 0
 var _skeleton: Skeleton3D
@@ -37,6 +38,7 @@ func _ready() -> void:
 		_clods.append(_make_clods())
 		_puffs.append(_make_puffs(noise))
 	_make_prints(noise)
+	_make_cannons()
 	_make_seeds()
 	if garden:
 		_make_fountain()
@@ -81,6 +83,17 @@ func _on_round_finished(result: Dictionary) -> void:
 		_stir(0.3, 0.0)
 	else:
 		_stir(1.6, 0.9 if result.get("clear", false) else 0.12)
+		if result.get("clear", false):
+			_fire_cannons()
+
+
+func _fire_cannons() -> void:
+	for i in _cannons.size():
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var at := _horse.global_position + _forward() * (12.0 + 9.0 * floorf(i / 2.0)) + _horse.global_basis.x.normalized() * side * 6.0
+		at = at.clamp(Vector3(-38, 0.4, -28), Vector3(38, 0.4, 28))
+		_cannons[i].global_transform = Transform3D(_horse.global_basis.orthonormalized(), at)
+		_cannons[i].restart()
 
 
 func _on_footfall(leg: StringName, strength: float) -> void:
@@ -203,6 +216,44 @@ func _make_clods() -> CPUParticles3D:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(p)
 	return p
+
+
+## Paper shot up on both sides of the horse's way after a clear round.
+func _make_cannons() -> void:
+	var colours := Gradient.new()
+	colours.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	colours.offsets = PackedFloat32Array([0.0, 0.3, 0.55, 0.8])
+	colours.colors = PackedColorArray([Color(0.95, 0.72, 0.22), Color(0.96, 0.95, 0.90), Color(0.10, 0.18, 0.46), Color(0.70, 0.07, 0.11)])
+	var paper := QuadMesh.new()
+	paper.size = Vector2(0.06, 0.16)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 0.35
+	paper.material = material
+	for i in 4:
+		var p := CPUParticles3D.new()
+		p.mesh = paper
+		p.amount = 170
+		p.lifetime = 6.5
+		p.one_shot = true
+		p.explosiveness = 0.93
+		p.emitting = false
+		p.direction = Vector3(0, 1.0, 0.25)
+		p.spread = 24.0
+		p.initial_velocity_min = 6.0
+		p.initial_velocity_max = 15.0
+		p.gravity = Vector3(0.3, -3.2, 0.1)
+		p.damping_min = 2.2
+		p.damping_max = 4.0
+		p.particle_flag_rotate_y = true
+		p.angle_max = 360.0
+		p.angular_velocity_min = -500.0
+		p.angular_velocity_max = 500.0
+		p.color_initial_ramp = colours
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(p)
+		_cannons.append(p)
 
 
 ## Dust that hangs behind for a moment and drifts off.

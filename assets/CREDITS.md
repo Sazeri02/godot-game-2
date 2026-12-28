@@ -18,6 +18,7 @@ Every third-party asset in `assets/`, with creator, source and licence. CC-BY en
 | `audio/`: Snort 1, 2 | bruno.auzet | [Freesound 538697](https://freesound.org/s/538697/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Snort 3 | craigsmith | [Freesound 437111](https://freesound.org/s/437111/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Breath | metaepitome | [Freesound 275388](https://freesound.org/s/275388/) | CC0 | Trimmed, filtered or layered |
+| `audio/`: Heavy landing, take-off, tack sounds | Made for this game | Synthesised | Own work | Short cheers are cut from the cheer and applause below |
 | `audio/`: Bell | Hano_van_Dalen | [Freesound 767307](https://freesound.org/s/767307/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Gasp | ShangusBurger | [Freesound 763875](https://freesound.org/s/763875/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Gasp (big) | RadioCounseling | [Freesound 635110](https://freesound.org/s/635110/) | CC0 | Trimmed, filtered or layered |

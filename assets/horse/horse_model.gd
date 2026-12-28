@@ -86,11 +86,24 @@ func _turn_out() -> void:
 			if part == _reins:
 				continue
 			var change: Dictionary = changes.get(material.resource_name, {})
+			if material.resource_name == "HorseBody":
+				part.set_surface_override_material(s, _coat(material, change))
+				continue
 			if not change.is_empty():
 				material = material.duplicate()
 				for property: String in change:
 					material.set(property, change[property])
 			part.set_surface_override_material(s, null if change.is_empty() else material)
+
+
+func _coat(from: BaseMaterial3D, change: Dictionary) -> ShaderMaterial:
+	var coat := ShaderMaterial.new()
+	coat.shader = load("res://assets/horse/horse_coat.gdshader")
+	coat.set_shader_parameter("albedo_tex", change.get("albedo_texture", from.albedo_texture))
+	coat.set_shader_parameter("normal_tex", from.normal_texture)
+	coat.set_shader_parameter("orm_tex", from.roughness_texture)
+	coat.set_shader_parameter("hair_tex", load("res://assets/horse/coat_hair.webp"))
+	return coat
 
 
 ## Material name to the properties this turnout gives it.
@@ -139,11 +152,35 @@ func _ready() -> void:
 	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		part.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if part.name.ends_with("Shadow")
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_loosen_tail()
 	animation_player.play(&"idle")
 	add_child(_reins)
 	_reins.follow(skeleton)
 	_turn_out()
 	_show_rider()
+
+
+## The dock follows the clip; the hair below it swings on its own, streams out at speed and settles after a landing.
+func _loosen_tail() -> void:
+	var swing := SpringBoneSimulator3D.new()
+	swing.name = "TailSwing"
+	skeleton.add_child(swing)
+	swing.setting_count = 1
+	swing.set_root_bone_name(0, _bone("DEF-tail_03"))
+	swing.set_end_bone_name(0, _bone("DEF-tail_hair_04"))
+	swing.set_extend_end_bone(0, true)
+	swing.set_end_bone_length(0, 0.3)
+	swing.set_stiffness(0, 1.1)
+	swing.set_drag(0, 0.42)
+	swing.set_gravity(0, 0.9)
+	swing.set_radius(0, 0.03)
+
+
+func _bone(start: String) -> String:
+	for i in skeleton.get_bone_count():
+		if skeleton.get_bone_name(i).begins_with(start):
+			return skeleton.get_bone_name(i)
+	return ""
 
 
 func _show_rider() -> void:
