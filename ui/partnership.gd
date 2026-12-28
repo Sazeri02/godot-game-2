@@ -45,22 +45,35 @@ static func bond() -> Script:
 
 
 ## Call before a horse is spawned: hers for these courses, nobody's otherwise.
-static func saddle_up(with_her: bool) -> void:
+static func saddle_up(with_her: bool, venue := "ashbourne") -> void:
 	var script := bond()
 	if not script:
 		return
 	if with_her:
-		script.call("ride_with", HorseRoster.BRAMBLE)
+		var args: Array = [HorseRoster.BRAMBLE]
+		# A night crowd and floodlights wind her up before she starts.
+		for method: Dictionary in script.get_script_method_list():
+			if method.name == "ride_with" and method.args.size() > 1:
+				args.append(0.3 if venue == "floodlit" else 0.0)
+		script.callv("ride_with", args)
 	else:
 		script.call("ride_alone")
 
 
-## What happened between horse and rider in the round just ridden, as sentences.
+## The moments that changed her mind most in the round just ridden, in the order
+## they happened.
 static func story() -> Array[String]:
-	var out: Array[String] = []
 	var script := bond()
 	var current: Object = script.get("current") if script else null
-	if current:
-		for moment: Dictionary in current.get("story"):
+	return moments(current.get("story")) if current else [] as Array[String]
+
+
+static func moments(all: Array, most := 3) -> Array[String]:
+	var largest := all.duplicate()
+	largest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a.change) > absf(b.change))
+	largest = largest.slice(0, most)
+	var out: Array[String] = []
+	for moment: Dictionary in all:
+		if moment in largest:
 			out.append(str(moment.words))
 	return out

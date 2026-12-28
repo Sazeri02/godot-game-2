@@ -161,6 +161,7 @@ func _bramble(_store: Script) -> void:
 			inside = inside and absf(at.x) < 40.0 and absf(at.z) < 30.0
 		check(inside, course.id + " stays in the arena")
 		check(not partnership.about(course.id).question.is_empty(), course.id + " asks its question")
+		check(not str(partnership.about(course.id).get("lesson", "")).is_empty(), course.id + " teaches one thing")
 	var arena: GrandPrixArena = load("res://levels/arena/grand_prix_arena.tscn").instantiate()
 	arena.data = CourseData.from_dict(partnership.course(0).to_dict())
 	arena.scenery = false
@@ -169,6 +170,10 @@ func _bramble(_store: Script) -> void:
 		and arena.fences[0].spook == 0.0, "the wall she meets twice grows")
 	root.remove_child(arena)
 	arena.free()
+	check(partnership.course(1).time_allowed_s() == 33, "the long run sets its own time")
+	var said: Array = partnership.moments([{"change": 0.01, "words": "a"}, {"change": -0.2, "words": "b"},
+		{"change": 0.05, "words": "c"}, {"change": 0.1, "words": "d"}])
+	check(said == ["b", "c", "d"], "the three biggest moments, in order")
 	check(not partnership.done("trio-1"), "not ridden yet")
 	partnership.finish("trio-1")
 	check(partnership.done("trio-1"), "a finished course is ticked")

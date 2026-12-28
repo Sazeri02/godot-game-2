@@ -271,7 +271,8 @@ func show_course_walk() -> void:
 		walk.note = _daily_note()
 	elif _is_hers():
 		var about := Partnership.about(course.id)
-		walk.note = "%s\n%s\nPat her: press Jump just after landing." % [about.question, about.trick]
+		var lesson: String = about.get("lesson_touch", about.lesson) if Touch.in_use() else about.lesson
+		walk.note = "%s\n%s\n%s" % [about.question, about.trick, lesson]
 	walk.bell_pressed.connect(start_round)
 	walk.back_pressed.connect(_leave)
 	_ui.add_child(walk)
@@ -282,7 +283,7 @@ func start_round(jump_off := false) -> void:
 	HorseRoster.chosen = Career.horse() if _in_career() or _is_free() else HorseRoster.JUNIPER
 	if _is_hers():
 		HorseRoster.chosen = HorseRoster.BRAMBLE
-	Partnership.saddle_up(_is_hers())
+	Partnership.saddle_up(_is_hers(), course.venue)
 	RidingHelp.apply()
 	if jump_off:
 		# The obstacles left out leave the ring, so there is no doubt which they are.
