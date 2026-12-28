@@ -25,3 +25,15 @@ Equestrian show jumping in **Godot 4.8 stable**, Compatibility renderer, exporte
     ./run_tests.sh
     mkdir -p build/web && godot --headless --path . --export-release Web build/web/index.html
     python3 -m http.server -d build/web 8000
+
+## Performance
+
+`boot/render_budget.gd` caps the browser's 3D view at about 1080p. The browser uses 2x MSAA.
+
+## iPhone (paused)
+
+The browser is the current target. Findings from 2026-12-28, for when the iPhone build resumes:
+
+- Add an iOS export preset with `application/export_project_only=true`. It needs `rendering/textures/vram_compression/import_etc2_astc=true` and an app icon (`config/icon`). The export then produces an Xcode project, even on Linux.
+- Compile it on a GitHub macOS runner (`macos-26`, or `xcode-27` for the iOS 27 SDK) with `xcodebuild` and `CODE_SIGNING_ALLOWED=NO`. Not yet tried.
+- The Mobile renderer draws the current lighting darker and flatter, and used about 440 MB of textures against 345 MB. It would need its own lighting pass.
