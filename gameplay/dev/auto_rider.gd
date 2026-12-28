@@ -70,4 +70,7 @@ func _meet_fence(target: Node3D) -> Vector2:
 	var pace := 0.0
 	if _horse.distance_to_takeoff > 1.0:
 		pace = clampf(offs[best] / maxf(best, 1) / 0.25, -1.0, 1.0) * skill
+	# Never so short that the horse stops for want of pace.
+	if _horse.speed < _horse.tuning.min_jump_speed(_horse.approach.fence.height) + 0.35:
+		pace = maxf(pace, 0.0)
 	return Vector2(pace, 1.0 if best == 0 else 0.0)

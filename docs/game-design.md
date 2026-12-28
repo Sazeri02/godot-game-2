@@ -95,7 +95,7 @@ A beginner should clear low fences and 1.60 m should stay hard. Height does most
 
 ## 6. Rules and scoring
 
-Still to build: the circling penalty and the 6 s rebuild.
+All built in `gameplay/scoring/round_state.gd`.
 
 Based on FEI Jumping Rules, Table A ([rulebook](https://inside.fei.org/sites/default/files/FEI%20Jumping%20Rules%202027%20Clean_0.pdf), Art. 217 to 263).
 

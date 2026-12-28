@@ -10,6 +10,9 @@ signal next_fence_changed(number: int)
 ## fence, number, quality, error, rail_down, backwards; a refusal has quality "refused" and a reason.
 signal jump_result(result: Dictionary)
 signal round_finished(result: Dictionary)
+## A refusal knocked the fence down. The clock stands still until rebuilt, then 6 s are added.
+signal rebuild_started(fence: Node3D)
+signal rebuild_finished(fence: Node3D)
 
 enum Phase { IDLE, WAITING_FOR_START, RUNNING, FINISHED }
 
@@ -18,11 +21,18 @@ const REFUSAL_FAULTS := 4
 const REFUSALS_ALLOWED := 1
 const START_LIMIT := 45.0
 const NEXT_FENCE_LIMIT := 45.0
+## Added for a fence that was knocked down by a refusal, on top of the stopped clock.
+const REBUILD_PENALTY := 6.0
+const REBUILD_TIME := 4.0
+## A rail that falls this soon after a refusal fell because of it.
+const REFUSAL_KNOCK_WINDOW := 3.0
+## Crossing the own track after less than this is a wobble or a step back, not a circle.
+const SMALLEST_CIRCLE := 8.0
+const TRACK_STEP := 0.75
 ## Used for the time allowed when the arena does not give one: 350 m/min.
 const COURSE_SPEED := 5.83
 
 @export var time_allowed := 0.0
-## A jump-off is ridden against the clock over whichever fences are left in `course`.
 @export var course: Array[Node3D] = []
 
 var phase := Phase.IDLE
@@ -31,6 +41,8 @@ var refusals := 0
 var jumping_faults := 0
 var next_index := 0
 var result := {}
+## Riding the shortened course against the clock.
+var jump_off := false
 
 var _horse: HorseController
 var _start_wait := 0.0
@@ -40,7 +52,12 @@ var _knocked: Dictionary = {}
 var _shown_time := -1.0
 var _shown_faults := -1
 var _run_out_armed := false
-var _run_out_side := 0.0
+var _track := PackedVector2Array()  # where the horse has been since the last fence
+var _presenting_again := false  # after a refusal the horse may circle back to the fence
+var _refused_fence: Node3D
+var _since_refusal := INF
+var _rebuilding: Node3D
+var _rebuild_left := 0.0
 
 
 func _ready() -> void:
@@ -55,6 +72,9 @@ func _connect_world() -> void:
 		return
 	_horse.jump_finished.connect(_on_jump_finished)
 	_horse.refused.connect(_on_refused)
+	if phase != Phase.IDLE:
+		_point_out_next()  # The bell may ring before the horse is found.
+		_send_off()
 	for line in get_tree().get_nodes_in_group(&"start_line"):
 		(line as Area3D).body_entered.connect(_on_start_line)
 	for line in get_tree().get_nodes_in_group(&"finish_line"):
@@ -66,6 +86,20 @@ func _connect_world() -> void:
 
 ## Rings the bell. The horse has 45 seconds to cross the start before the clock starts anyway.
 func start_course(fences: Array[Node3D] = []) -> void:
+	jump_off = false
+	_start(fences)
+
+
+## The clear riders come back over fewer fences, against the clock. Everything is rebuilt first.
+func start_jump_off(fences: Array[Node3D], seconds_allowed := 0.0) -> void:
+	_rebuild_course()
+	jump_off = true
+	course = fences
+	time_allowed = seconds_allowed if seconds_allowed > 0.0 else _estimate_time_allowed()
+	_start(fences)
+
+
+func _start(fences: Array[Node3D]) -> void:
 	if not fences.is_empty():
 		course = fences
 	elif course.is_empty():
@@ -85,18 +119,34 @@ func start_course(fences: Array[Node3D] = []) -> void:
 	_shown_time = -1.0
 	_shown_faults = -1
 	_run_out_armed = false
+	_presenting_again = false
+	_refused_fence = null
+	_since_refusal = INF
+	_rebuilding = null
+	_track.clear()
 	_report()
-	next_fence_changed.emit(next_number())
+	_point_out_next()
+	_send_off()
+
+
+## On a phone there is no gait control: the bell is the signal to pick up canter.
+func _send_off() -> void:
+	if _horse != null and TouchAids.in_use:
+		_horse.move_off()
 
 
 ## Rebuilds the course, returns the horse to its start and rings the bell again.
 func restart() -> void:
+	_rebuild_course()
+	_start([])
+
+
+func _rebuild_course() -> void:
 	for fence in get_tree().get_nodes_in_group(&"jump_fences"):
 		if fence.has_method(&"reset"):
 			fence.call(&"reset")
 	if _horse != null:
 		_horse.respawn()
-	start_course()
 
 
 func next_fence() -> Node3D:
@@ -107,6 +157,14 @@ func next_fence() -> Node3D:
 func next_number() -> int:
 	var fence := next_fence()
 	return 0 if fence == null else int(fence.get(&"number"))
+
+
+func _point_out_next() -> void:
+	if _horse != null:
+		_horse.eyes_on = next_fence()
+		if _horse.eyes_on == null:
+			_horse.eyes_on = get_tree().get_first_node_in_group(&"finish_line") as Node3D
+	next_fence_changed.emit(next_number())
 
 
 func time_faults() -> int:
@@ -123,9 +181,17 @@ func _physics_process(delta: float) -> void:
 		if _start_wait >= START_LIMIT:
 			_begin()
 	elif phase == Phase.RUNNING:
+		_since_refusal += delta
+		if _rebuilding != null:
+			_wait_for_rebuild(delta)
+			return
 		time += delta
 		_since_fence += delta
 		_watch_for_run_out()
+		if phase == Phase.RUNNING:
+			_watch_for_circle()
+		if phase != Phase.RUNNING:
+			return
 		if time_allowed > 0.0 and time > time_allowed * 2.0:
 			_finish("time_limit")
 		elif _since_fence > NEXT_FENCE_LIMIT:
@@ -138,6 +204,7 @@ func _begin() -> void:
 	phase = Phase.RUNNING
 	time = 0.0
 	_since_fence = 0.0
+	_track.clear()
 	round_started.emit()
 
 
@@ -168,10 +235,12 @@ func _on_jump_finished(jump: Dictionary) -> void:
 		_count_knockdown(fence)
 	_since_fence = 0.0
 	_run_out_armed = false
+	_presenting_again = false
+	_track.clear()
 	next_index += 1
 	jump_result.emit(jump)
 	_report()
-	next_fence_changed.emit(next_number())
+	_point_out_next()
 	if next_fence() == null and get_tree().get_first_node_in_group(&"finish_line") == null:
 		_finish("")
 
@@ -181,6 +250,23 @@ func _on_fence_knocked(_number: int, fence: Node3D) -> void:
 	if phase == Phase.RUNNING and course.find(fence) in range(0, next_index):
 		_count_knockdown(fence)
 		_report()
+	elif phase == Phase.RUNNING and fence == _refused_fence and _since_refusal < REFUSAL_KNOCK_WINDOW:
+		_rebuilding = fence
+		_rebuild_left = REBUILD_TIME
+		rebuild_started.emit(fence)
+
+
+func _wait_for_rebuild(delta: float) -> void:
+	_rebuild_left -= delta
+	if _rebuild_left > 0.0:
+		return
+	var fence := _rebuilding
+	_rebuilding = null
+	if fence.has_method(&"reset"):
+		fence.call(&"reset")
+	time += REBUILD_PENALTY
+	rebuild_finished.emit(fence)
+	_report()
 
 
 func _count_knockdown(fence: Node3D) -> void:
@@ -196,23 +282,30 @@ func _on_refused(fence: Node3D, reason: StringName) -> void:
 		_count_refusal(fence, reason)
 
 
+## Any disobedience. fence is the one still to be jumped, or null on the way to the finish.
 func _count_refusal(fence: Node3D, reason: StringName) -> void:
 	refusals += 1
-	_record(fence)["refusals"] += 1
 	_run_out_armed = false
-	if fence.has_method(&"notify_refused"):
+	_presenting_again = true
+	_refused_fence = fence
+	_since_refusal = 0.0
+	var number := 0
+	if fence != null:
+		number = int(fence.get(&"number"))
+		_record(fence)["refusals"] += 1
+	if fence != null and fence.has_method(&"notify_refused"):
 		fence.call(&"notify_refused")
-	jump_result.emit({"fence": fence, "number": int(fence.get(&"number")), "quality": &"refused",
+	jump_result.emit({"fence": fence, "number": number, "quality": &"refused",
 			"reason": reason, "rail_down": false})
 	if refusals > REFUSALS_ALLOWED:
 		_finish("refusals")
 		return
 	jumping_faults += REFUSAL_FAULTS
 	# A refusal inside a combination means jumping every part of it again.
-	while next_index > 0 and course[next_index - 1].get(&"number") == fence.get(&"number"):
+	while fence != null and next_index > 0 and course[next_index - 1].get(&"number") == fence.get(&"number"):
 		next_index -= 1
 	_report()
-	next_fence_changed.emit(next_number())
+	_point_out_next()
 
 
 ## A run-out: presented at the fence, then past it outside the wings.
@@ -234,6 +327,28 @@ func _watch_for_run_out() -> void:
 		_run_out_armed = false  # Turned away in good time: a circle, not a run-out.
 
 
+## Crossing the own track between two fences is a disobedience, unless it is to try a fence again.
+func _watch_for_circle() -> void:
+	if _horse == null or _presenting_again or _horse.state != HorseController.State.RIDING:
+		return
+	var here := Vector2(_horse.global_position.x, _horse.global_position.z)
+	if _track.is_empty():
+		_track.append(here)
+		return
+	var last := _track[-1]
+	if last.distance_to(here) < TRACK_STEP:
+		return
+	var ridden := 0.0
+	for i in range(_track.size() - 1, 0, -1):
+		ridden += _track[i].distance_to(_track[i - 1])
+		if ridden > SMALLEST_CIRCLE \
+				and Geometry2D.segment_intersects_segment(last, here, _track[i], _track[i - 1]) != null:
+			_track.clear()
+			_count_refusal(next_fence(), &"circle")
+			return
+	_track.append(here)
+
+
 func _finish(reason: String) -> void:
 	phase = Phase.FINISHED
 	var eliminated := reason != ""
@@ -246,6 +361,7 @@ func _finish(reason: String) -> void:
 		"faults": total_faults(), "jumping_faults": jumping_faults, "time_faults": time_faults(),
 		"eliminated": eliminated, "reason": reason,
 		"clear": not eliminated and total_faults() == 0, "fences": fences,
+		"jump_off": jump_off,
 	}
 	round_finished.emit(result)
 
@@ -296,6 +412,10 @@ func _find_time_allowed() -> float:
 		var given: Variant = arena.get(&"time_allowed_s")
 		if given != null and float(given) > 0.0:
 			return float(given)
+	return _estimate_time_allowed()
+
+
+func _estimate_time_allowed() -> float:
 	# Straight lines between fences, plus a share for the turns.
 	var length := 24.0
 	for i in range(1, course.size()):

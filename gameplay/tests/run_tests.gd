@@ -16,21 +16,30 @@ var _refusals: Array[StringName] = []
 
 func _initialize() -> void:
 	# Same 1/60 s step, run as fast as the machine allows.
-	Engine.physics_ticks_per_second = 60 * FAST
-	Engine.time_scale = FAST
-	Engine.max_physics_steps_per_frame = 100
+	_run_at(FAST)
 	_run.call_deferred()
+
+
+func _run_at(times: int) -> void:
+	Engine.physics_ticks_per_second = 60 * times
+	Engine.time_scale = times
+	Engine.max_physics_steps_per_frame = 4 * times
 
 
 func _run() -> void:
 	_test_solver()
 	await _test_gaits()
+	await _test_thumbs()
 	await _test_clear_jump()
 	await _test_hopeless_takeoff()
 	await _test_late_aid()
 	await _test_refusals()
 	await _test_round()
 	await _test_run_out()
+	await _test_circle()
+	await _test_rebuild()
+	await _test_jump_off()
+	await _test_horses()
 	await _test_full_course()
 	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
@@ -112,6 +121,88 @@ func _test_gaits() -> void:
 	_check(_horse.balance < 0.75, "a tight circle costs balance (%.2f)" % _horse.balance)
 	await _ride_for(6.0, 0.0, -1.0)
 	_check(_horse.pose.gait <= HorsePose.Gait.WALK, "holding rein comes back down the gaits")
+
+
+## Two thumbs on glass, through the same events a phone sends.
+func _test_thumbs() -> void:
+	await _new_world([_fence(1, Vector3(0, 0, -70), 1.3)])
+	_horse._external_aids = false
+	_run_at(4)  # Touches arrive once a frame, so frames must not skip half a second of riding.
+	root.size = Vector2i(844, 390)  # An iPhone held sideways, in points.
+	await process_frame
+	var pads := _horse.get_node(^"TouchAids") as TouchAids
+	var size := root.get_visible_rect().size
+	var strip := pads._strip_centre()
+	var left := Vector2(size.x * 0.15, size.y * 0.7)
+	await _drag(1, strip, strip + Vector2(0, -400))
+	for i in 60 * 4:
+		await physics_frame
+	_check(_horse.pose.gait == HorsePose.Gait.CANTER and _horse.speed > 7.5,
+			"strip up moves off and stays up (%.1f m/s)" % _horse.speed)
+	await _drag(1, strip, strip + Vector2(0, 900))
+	for i in 60 * 3:
+		await physics_frame
+	_check(_horse.pose.gait == HorsePose.Gait.CANTER and _horse.speed < 5.0,
+			"strip down shortens without breaking canter (%.1f m/s)" % _horse.speed)
+	var straight := _horse.rotation.y
+	_thumb(0, left, true)
+	_slide(0, left, left + Vector2(-400, 0))
+	await process_frame
+	for i in 30:
+		await physics_frame
+	var turned := _horse.rotation.y - straight
+	_thumb(0, left + Vector2(-400, 0), false)
+	await process_frame
+	for i in 30:
+		await physics_frame
+	var settled := _horse.rotation.y
+	for i in 30:
+		await physics_frame
+	_check(turned > 0.2, "left thumb left turns left (%.0f degrees)" % rad_to_deg(turned))
+	_check(absf(_horse.rotation.y - settled) < 0.02, "and lifting it rides straight on")
+	_horse.global_position = Vector3(0, 0, -45)
+	_horse.rotation.y = 0.0
+	var pressed := false
+	var armed := false
+	for i in 60 * 6:
+		var offs := _horse.coming_push_offs()
+		# Where the strides fall depends on the ride so far, so press for whichever comes closest.
+		if not pressed and not offs.is_empty() and offs[0] < 2.0 \
+				and (offs.size() == 1 or absf(offs[0]) <= absf(offs[1])):
+			pressed = true
+			_thumb(1, pads._jump_centre(), true)
+			for frame in 3:
+				await process_frame
+				armed = armed or _horse._jump_armed
+			_thumb(1, pads._jump_centre(), false)
+		await physics_frame
+	_check(armed and _jumps.size() == 1, "the Jump button jumps")
+	_check(is_zero_approx(pads.stride), "and the strip goes back to working after the landing")
+	TouchAids.in_use = false
+	_run_at(FAST)
+
+
+func _drag(finger: int, from: Vector2, to: Vector2) -> void:
+	_thumb(finger, from, true)
+	_slide(finger, from, to)
+	_thumb(finger, to, false)
+	await process_frame
+
+
+func _thumb(finger: int, at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = finger
+	event.position = root.get_final_transform() * at
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func _slide(finger: int, from: Vector2, to: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = finger
+	event.position = root.get_final_transform() * to
+	event.relative = root.get_final_transform().basis_xform(to - from)
+	Input.parse_input_event(event)
 
 
 func _test_clear_jump() -> void:
@@ -215,6 +306,86 @@ func _test_run_out() -> void:
 	await _ride_for(1.1, 1.0, 0.0)
 	await _ride_for(1.2, 0.0, 0.0)
 	_check(judge.refusals == 1 and judge.jumping_faults == 4, "ducking out at the last moment is a refusal (%d)" % judge.refusals)
+
+
+func _judged(fences: Array) -> RoundState:
+	await _new_world(fences)
+	var judge := RoundScene.instantiate() as RoundState
+	_world.add_child(judge)
+	await physics_frame
+	judge.start_course()
+	judge._begin()
+	return judge
+
+
+func _test_circle() -> void:
+	var fence := _fence(1, Vector3(0, 0, -200), 1.3)
+	var judge := await _judged([fence])
+	_canter()
+	await _ride_for(1.5, 0.0, 0.0)
+	await _ride_for(8.0, 1.0, 0.0)
+	_check(judge.refusals == 1 and judge.jumping_faults == 4,
+			"a circle between fences is one disobedience (%d)" % judge.refusals)
+	judge = await _judged([_fence(1, Vector3(0, 0, -200), 1.3)])
+	_canter()
+	await _ride_for(1.5, 0.0, 0.0)
+	await _ride_for(1.6, 1.0, 0.0)
+	await _ride_for(1.6, -1.0, 0.0)
+	await _ride_for(3.0, 0.0, 0.0)
+	_check(judge.refusals == 0, "a serpentine is not a circle")
+
+
+func _test_rebuild() -> void:
+	var fence := _fence(1, Vector3(0, 0, -40), 1.4)
+	var judge := await _judged([fence])
+	_canter()
+	_horse.global_position.z = -30.0
+	await _ride_for(0.2, 0.0, 0.0)
+	for i in 120:
+		_horse.balance = 0.1
+		await physics_frame
+		if not _refusals.is_empty():
+			break
+	await _ride_for(0.9, 0.0, 0.0)
+	var down := fence.find_children("*", "RigidBody3D", true, false).filter(
+			func(p: RigidBody3D) -> bool: return not p.freeze)
+	_check(_refusals == [&"balance"] and down.size() == 1, "an unsettled horse slides into the fence (%s)" % [_refusals])
+	fence.fence_knocked.emit(1)
+	var stopped_at := judge.time
+	await _ride_for(3.0, 0.0, 0.0)
+	_check(is_equal_approx(judge.time, stopped_at) and judge.jumping_faults == 4,
+			"the clock stands still while the fence is rebuilt")
+	await _ride_for(1.5, 0.0, 0.0)
+	_check(judge.time > stopped_at + 6.0 and judge.time < stopped_at + 7.5,
+			"then six seconds are added (%.1f)" % (judge.time - stopped_at))
+
+
+func _test_jump_off() -> void:
+	var a := _fence(1, Vector3(0, 0, -40), 1.3)
+	var b := _fence(2, Vector3(0, 0, -90), 1.3)
+	var judge := await _judged([a, b])
+	var done: Array[Dictionary] = []
+	judge.round_finished.connect(func(r: Dictionary) -> void: done.append(r))
+	var short: Array[Node3D] = [b]
+	judge.start_jump_off(short, 30.0)
+	_horse.global_position.z = -45.0
+	await _approach(true)
+	_check(done.size() == 1 and done[0]["jump_off"] and done[0]["time_allowed"] == 30.0
+			and done[0]["fences"].size() == 1, "a jump-off runs over the fences that are left")
+
+
+## Each horse has to feel different and still get round everything.
+func _test_horses() -> void:
+	var base := HorseTuning.new()
+	for id: StringName in HorseRoster.IDS:
+		var t := HorseRoster.tuning(id, base)
+		_check(HorseRoster.ABOUT.has(id) and (id == HorseRoster.JUNIPER) == (t == base), "%s has its own numbers" % id)
+		HorseRoster.chosen = id
+		for f: Vector2 in [Vector2(1.0, 0), Vector2(1.6, 0), Vector2(1.6, 1.6)]:
+			await _new_world([_fence(1, Vector3(0, 0, -50), f.x, f.y)])
+			await _approach(true)
+			_check(_jumps.size() == 1 and not _jumps[0]["rail_down"], "%s clears %.2f / %.2f %s" % [id, f.x, f.y, _brief()])
+	HorseRoster.chosen = HorseRoster.JUNIPER
 
 
 ## Rides the real arena once the level is in the project.

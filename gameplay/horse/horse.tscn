@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://gameplay/camera/riding_camera.gd" id="3"]
 [ext_resource type="Script" path="res://gameplay/horse/horse_tuning.gd" id="4"]
 [ext_resource type="Script" path="res://gameplay/assist/takeoff_guide.gd" id="5"]
+[ext_resource type="Script" path="res://gameplay/input/touch_aids.gd" id="6"]
 
 [sub_resource type="Resource" id="tuning"]
 script = ExtResource("4")
@@ -32,6 +33,9 @@ shape = SubResource("body")
 
 [node name="TakeoffGuide" type="Node3D" parent="."]
 script = ExtResource("5")
+
+[node name="TouchAids" type="CanvasLayer" parent="."]
+script = ExtResource("6")
 
 [node name="RidingCamera" type="Camera3D" parent="."]
 script = ExtResource("3")

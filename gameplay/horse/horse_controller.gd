@@ -41,6 +41,10 @@ var speed := 0.0
 var asked_gait := HorsePose.Gait.HALT
 var balance := 1.0
 var pose := HorsePose.new()
+## A stride length the rider has set and left there, -1 shortest to 1 longest. Never changes gait.
+var stride_setting := 0.0
+## Where the rider should be looking: the next fence on the course, or the finish. The judge sets it.
+var eyes_on: Node3D
 ## The fence the horse is looking at, or null. Refreshed every tick.
 var approach: FenceView.Approach
 ## Root-to-spot distance left before the ideal takeoff, INF without a fence ahead.
@@ -61,7 +65,11 @@ var _plan: JumpSolver.Plan
 var _full_push := 0.0  ## takeoff speed this jump would have had with a timely aid
 var _jump: Dictionary = {}
 var _jump_fence: FenceView
+var _just_landed := false
+var _combination: FenceView  ## the next part of a double, seen on landing from the one before
 var _refusal_time := 0.0
+var _refusal_braking := 0.0
+var _slides_into: FenceView  ## the fence a late refusal is about to take down
 var _fences: Dictionary = {}
 var _spawn: Transform3D
 var _visual: HorseVisual
@@ -77,6 +85,7 @@ func _ready() -> void:
 	add_to_group(&"player_horse")
 	if tuning == null:
 		tuning = HorseTuning.new()
+	tuning = HorseRoster.tuning(HorseRoster.chosen, tuning)
 	_spawn = global_transform
 	floor_snap_length = 0.35
 	_visual = HorseVisual.create()
@@ -91,7 +100,7 @@ func ride(steer: float, pace: float, jump := false, gait := 0) -> void:
 	_aid_pace = clampf(pace, -1.0, 1.0)
 	_aid_gait = signi(gait)
 	if jump:
-		_ask_to_jump()
+		ask_to_jump()
 
 
 ## Places of the coming push-offs on this approach, in metres before (+) or past (-) the ideal
@@ -109,6 +118,12 @@ func coming_push_offs() -> PackedFloat32Array:
 	return out
 
 
+## Picks up canter from wherever the horse is, one gait after the other.
+func move_off() -> void:
+	if state == State.RIDING and asked_gait < HorsePose.Gait.CANTER:
+		asked_gait = HorsePose.Gait.CANTER
+
+
 ## Puts the horse back where it started, at a halt.
 func respawn(at: Variant = null) -> void:
 	if at is Transform3D:
@@ -118,6 +133,7 @@ func respawn(at: Variant = null) -> void:
 	speed = 0.0
 	asked_gait = HorsePose.Gait.HALT
 	balance = 1.0
+	stride_setting = 0.0
 	state = State.RIDING
 	_steer = 0.0
 	_yaw_rate = 0.0
@@ -125,6 +141,7 @@ func respawn(at: Variant = null) -> void:
 	_jump_armed = false
 	_held = 0.0
 	_jump_fence = null
+	_slides_into = null
 	approach = null
 	pose = HorsePose.new()
 	reset_physics_interpolation()
@@ -162,7 +179,7 @@ func _read_aids() -> void:
 		_aid_gait = int(Input.is_action_just_pressed(&"gait_up")) \
 				- int(Input.is_action_just_pressed(&"gait_down"))
 	if Input.is_action_just_pressed(&"jump"):
-		_ask_to_jump()
+		ask_to_jump()
 
 
 # --- On the flat -------------------------------------------------------------------------------
@@ -183,10 +200,11 @@ func _update_pace(delta: float) -> void:
 	_update_gait(delta)
 	var range := tuning.speeds(asked_gait)
 	var target := range.y
-	if _aid_pace > 0.0:
-		target = lerpf(range.y, range.z, _aid_pace)
-	elif _aid_pace < 0.0:
-		target = lerpf(range.y, range.x, -_aid_pace)
+	var pace := clampf(_aid_pace + stride_setting, -1.0, 1.0)
+	if pace > 0.0:
+		target = lerpf(range.y, range.z, pace)
+	elif pace < 0.0:
+		target = lerpf(range.y, range.x, -pace)
 	target *= 1.0 - tuning.turn_speed_loss * _turn_load * _turn_load
 
 	var rate := tuning.stride_acceleration
@@ -194,6 +212,8 @@ func _update_pace(delta: float) -> void:
 		rate = tuning.gait_acceleration
 	elif speed > range.z + 0.3:
 		rate = tuning.gait_braking
+	elif approach != null and approach.fence == _combination and target < speed:
+		rate = tuning.gait_braking  # Horses back off when they land facing another fence.
 	# Softens on arrival, like a horse taking up the contact, instead of stopping dead on a number.
 	rate *= clampf(absf(target - speed) / 0.5, 0.2, 1.0)
 	speed = move_toward(speed, target, rate * delta)
@@ -231,7 +251,8 @@ func _take_rein(delta: float) -> void:
 		_steer_held = 0.0
 	_steer_held += delta
 	var build := clampf(_steer_held / tuning.steer_build, 0.0, 1.0)
-	var wanted := _aid_steer * lerpf(tuning.steer_start, 1.0, build)
+	# Only a full rein has to build. A thumb or stick asking for less gets it straight away.
+	var wanted := signf(_aid_steer) * minf(absf(_aid_steer), lerpf(tuning.steer_start, 1.0, build))
 	var letting_go := absf(wanted) < absf(_steer) or wanted * _steer < 0.0
 	var response := tuning.straighten_response if letting_go else tuning.steer_response
 	_steer = lerpf(_steer, wanted, 1.0 - exp(-response * delta))
@@ -263,7 +284,7 @@ func _update_balance(delta: float) -> void:
 	# Tight turns and sudden changes of stride cost balance; a steady rhythm brings it back.
 	var range := tuning.canter_speed
 	var extreme := absf(speed - range.y) / (range.z - range.y) if speed > range.x - 0.1 else 0.0
-	var changing := clampf(absf(_aid_pace), 0.0, 1.0) * float(speed > range.x)
+	var changing := clampf(absf(_aid_pace + stride_setting), 0.0, 1.0) * float(speed > range.x)
 	var target := clampf(1.0 - 0.45 * _turn_load * _turn_load - 0.12 * minf(extreme, 1.5)
 			- 0.12 * changing, 0.0, 1.0)
 	var rate := tuning.balance_recovery if target > balance else tuning.balance_loss * (balance - target)
@@ -316,7 +337,11 @@ func _stride_help(length: float) -> float:
 	var room := approach.distance - tuning.min_takeoff_distance()
 	if room < to_push and room > 0.0:
 		return maxf(room / to_push, 0.35)  # No space for a full stride: chip in a short one.
-	return JumpSolver.stride_factor(tuning, distance_to_takeoff, length, pose.phase, TAKEOFF_PHASE)
+	var most := tuning.stride_adjust_for(approach.fence.height)
+	if approach.fence == _combination:
+		most = maxf(most, tuning.combination_adjust)
+	return JumpSolver.stride_factor(tuning, most, distance_to_takeoff, length,
+			pose.phase, TAKEOFF_PHASE)
 
 
 func _move(delta: float) -> void:
@@ -354,6 +379,10 @@ func _look_for_fence() -> void:
 			continue
 		if approach == null or a.distance < approach.distance:
 			approach = a
+	if _just_landed:
+		_just_landed = false
+		_combination = approach.fence if approach != null \
+				and approach.distance < tuning.combination_distance else null
 	if approach != null and speed > 0.5:
 		var ideal := JumpSolver.ideal(tuning, approach.fence.height, approach.spread, speed)
 		distance_to_takeoff = approach.distance - ideal.distance
@@ -361,7 +390,7 @@ func _look_for_fence() -> void:
 
 
 ## The jump aid means "at the next push-off", so it is only taken inside the last stride or so.
-func _ask_to_jump() -> void:
+func ask_to_jump() -> void:
 	if state == State.JUMPING:
 		_accept_late_aid()
 		return
@@ -412,7 +441,7 @@ func _is_jump_coming() -> bool:
 		return false
 	var to_push := fposmod(TAKEOFF_PHASE - pose.phase, 1.0) * pose.stride_length
 	var room_after := approach.distance - to_push - pose.stride_length - tuning.min_takeoff_distance()
-	return to_push < 0.5 * pose.stride_length and distance_to_takeoff - to_push <= tuning.max_long \
+	return to_push < 0.62 * pose.stride_length and distance_to_takeoff - to_push <= tuning.max_long \
 			and (_jump_armed or room_after < 0.0) and _reason_to_refuse() == &""
 
 
@@ -491,6 +520,7 @@ func _land() -> void:
 	balance = clampf(balance - 0.08 - 0.35 * clumsy, 0.0, 1.0)
 	state = State.RIDING
 	pose.phase = LANDING_PHASE
+	_just_landed = true
 	pose.since_landing = 0.0
 	if absf(_steer) > 0.25:
 		pose.lead = -1 if _steer > 0.0 else 1  # Lands already bending toward the next fence.
@@ -505,12 +535,23 @@ func _start_refusal(reason: StringName) -> void:
 	state = State.REFUSING
 	_refusal_time = 0.0
 	_jump_armed = false
+	_refusal_braking = tuning.refusal_braking
+	_slides_into = null
+	if reason == &"distance" or reason == &"balance":
+		# Too unsettled to stop in time: it slides into the fence.
+		_slides_into = approach.fence
+		var room := maxf(approach.distance - tuning.refusal_slide_distance, 0.1)
+		_refusal_braking = speed * speed / (2.0 * room)
 	refused.emit(approach.fence.node, reason)
 
 
 func _refuse(delta: float) -> void:
 	_refusal_time += delta
-	speed = move_toward(speed, 0.0, tuning.refusal_braking * delta)
+	var before := speed
+	speed = move_toward(speed, 0.0, _refusal_braking * delta)
+	if _slides_into != null and speed < 1.5:
+		_slides_into.push_over(forward() * maxf(before, 1.0))
+		_slides_into = null
 	asked_gait = HorsePose.Gait.HALT
 	balance = move_toward(balance, 0.3, delta)
 	_yaw_rate = 0.0
@@ -520,6 +561,16 @@ func _refuse(delta: float) -> void:
 
 
 # --- Looks -------------------------------------------------------------------------------------
+
+## Angle to the next thing on the course, as far as a rider can turn to see it.
+func _bearing_to_next() -> float:
+	if not is_instance_valid(eyes_on) or not eyes_on.is_inside_tree():
+		return 0.0
+	var to := eyes_on.global_position - global_position
+	if Vector2(to.x, to.z).length() < 2.5:
+		return 0.0
+	return clampf(wrapf(atan2(-to.x, -to.z) - global_rotation.y, -PI, PI), -1.2, 1.2)
+
 
 func _update_pose(delta: float) -> void:
 	var pull := 0.0 if state == State.JUMPING else (speed - pose.speed) / delta
@@ -531,6 +582,7 @@ func _update_pose(delta: float) -> void:
 	pose.jump_coming = _is_jump_coming()
 	pose.since_landing += delta
 	pose.turn = _steer
+	pose.look = lerpf(pose.look, _bearing_to_next(), 1.0 - exp(-6.0 * delta))
 	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.48
 	pose.lean = lerpf(pose.lean, 0.0 if pose.airborne else lean, 1.0 - exp(-7.0 * delta))
 	if pose.airborne:
