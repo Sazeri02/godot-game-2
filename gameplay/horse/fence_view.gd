@@ -80,13 +80,56 @@ func hoof_clearance(from: Vector3, to: Vector3, hit: Dictionary) -> float:
 	return clearance
 
 
-func knock(hit: Dictionary, push: Vector3, depth: float) -> void:
+## Takes a rail out of its cups. A brush (strength 0) only rolls it off; a clout (1) sends it flying
+## end over end and shakes loose the one below.
+func knock(hit: Dictionary, push: Vector3, strength: float) -> void:
 	var pole: RigidBody3D = hit["pole"]
+	_loosen(pole)
+	var along := Vector3(push.x, 0.0, push.z)
+	var across := node.global_basis.x.normalized() * clampf(hit["offset"], -1.4, 1.4)
+	pole.apply_impulse((along * lerpf(0.09, 0.65, strength) + Vector3.UP * lerpf(0.25, 2.4, strength)) * pole.mass, across)
+	# The leg drags over the top of the rail and sets it rolling.
+	pole.angular_velocity += node.global_basis.x.normalized() * -lerpf(2.0, 7.0, strength)
+	var below: RigidBody3D = null
+	for other in _poles:
+		if other == pole or not is_instance_valid(other) or not other.freeze:
+			continue
+		if absf((node.global_basis.inverse() * (other.global_position - pole.global_position)).z) < 0.3 \
+				and (below == null or other.global_position.y > below.global_position.y):
+			below = other
+	if below != null and strength > 0.75:
+		_loosen(below)
+		below.apply_impulse((along * 0.12 + Vector3.UP * 0.4) * below.mass, across * 0.5)
+	elif below != null:
+		_shake(below, 0.3 + 0.7 * strength)
+
+
+## A touch that leaves the rail up: it hops and rolls in its cups.
+func rattle(hit: Dictionary, strength: float) -> void:
+	if hit.has("pole"):
+		_shake(hit["pole"], strength)
+
+
+func _loosen(pole: RigidBody3D) -> void:
 	pole.freeze = false
 	pole.sleeping = false
-	var share := clampf(0.18 + depth * 1.2, 0.18, 0.55)
-	var across := node.global_basis.x.normalized() * clampf(hit["offset"], -1.2, 1.2)
-	pole.apply_impulse((push * share + Vector3.UP * 0.5) * pole.mass, across)
+
+
+## Only the picture moves; the rail itself stays where the judge can count on it.
+func _shake(pole: RigidBody3D, strength: float) -> void:
+	for art in pole.get_children():
+		if art is not VisualInstance3D or art.has_meta(&"shaking"):
+			continue
+		var home: Transform3D = art.transform
+		art.set_meta(&"shaking", true)
+		var tween := pole.create_tween()
+		tween.tween_method(func(t: float) -> void:
+			var fade := exp(-5.0 * t) * strength
+			art.transform = Transform3D(Basis(Vector3.BACK, sin(t * 47.0) * 0.022 * fade), Vector3(0.0, absf(sin(t * 26.0)) * 0.075 * fade,
+					sin(t * 33.0) * 0.03 * fade)) * home, 0.0, 0.9, 0.9)
+		tween.tween_callback(func() -> void:
+			art.transform = home
+			art.remove_meta(&"shaking"))
 
 
 ## A horse that slid into the fence takes the top front rail with it.
@@ -102,7 +145,7 @@ func push_over(push: Vector3) -> void:
 			best = at.y + at.z
 			top = {"pole": pole, "offset": 0.4}
 	if not top.is_empty():
-		knock(top, push, 0.3)
+		knock(top, push, 0.5)
 
 
 func _half_height(pole: RigidBody3D) -> float:

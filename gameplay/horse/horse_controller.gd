@@ -11,6 +11,8 @@ signal took_off(fence: Node3D, quality: StringName)
 signal rail_rubbed(fence: Node3D)
 signal rail_knocked(fence: Node3D)
 signal landed(impact: float)
+## The horse pecked on landing after a bad jump or a hard hit. strength is 0..1.
+signal stumbled(strength: float)
 ## fence, number, quality, error, rail_down, backwards
 signal jump_finished(result: Dictionary)
 signal refused(fence: Node3D, reason: StringName)
@@ -62,6 +64,8 @@ var _held := 0.0
 var _lead_wish := 0.0  ## seconds spent bending against the current lead
 var _air_time := 0.0
 var _plan: JumpSolver.Plan
+## How hard a leg last touched a rail, 0..1. Set just before rail_rubbed and rail_knocked.
+var hit_strength := 0.0
 var _full_push := 0.0  ## takeoff speed this jump would have had with a timely aid
 var _jump: Dictionary = {}
 var _jump_fence: FenceView
@@ -268,7 +272,8 @@ func _take_rein(delta: float) -> void:
 
 func _update_turn(delta: float) -> void:
 	_take_rein(delta)
-	var limit := minf(tuning.max_yaw_rate, maxf(absf(speed), 0.6) / tuning.min_turn_radius(speed))
+	# A horse finding its feet cannot turn as well.
+	var limit := (1.0 - 0.6 * minf(pose.stumble, 1.0)) * minf(tuning.max_yaw_rate, maxf(absf(speed), 0.6) / tuning.min_turn_radius(speed))
 	_yaw_rate = _steer * limit
 	_turn_load = absf(_steer) if speed > tuning.trot_speed.x else 0.0
 	if approach != null and absf(_aid_steer) < 0.1 and speed > tuning.trot_speed.x:
@@ -486,6 +491,9 @@ func _take_off(margin_loss: float) -> void:
 	_jump_armed = false
 	state = State.JUMPING
 	pose.phase = TAKEOFF_PHASE
+	pose.impact = clampf(_vertical / tuning.max_takeoff_speed, 0.0, 1.0)
+	pose.hit = 0.0
+	pose.stumble = 0.0
 	took_off.emit(_jump_fence.node, quality)
 
 
@@ -512,19 +520,26 @@ func _check_rails(from: Vector3, to: Vector3, heading: Vector3) -> void:
 		var hit := {}
 		var clearance := _jump_fence.hoof_clearance(from + hoof, to + hoof, hit)
 		if clearance < tuning.knock_clearance:
-			_jump_fence.knock(hit, velocity, -clearance)
+			hit_strength = clampf(-clearance / tuning.hard_hit, 0.0, 1.0)
+			_jump_fence.knock(hit, velocity, hit_strength)
 			_jump["rail_down"] = true
-			balance = maxf(balance - 0.2, 0.0)
+			balance = maxf(balance - 0.12 - 0.2 * hit_strength, 0.0)
+			speed *= 1.0 - 0.06 * hit_strength
+			pose.hit = maxf(pose.hit, 0.25 + 0.75 * hit_strength)
 			rail_knocked.emit(_jump_fence.node)
 		elif clearance < tuning.rub_clearance:
+			hit_strength = 0.35 * (1.0 - clearance / tuning.rub_clearance)
+			_jump_fence.rattle(hit, hit_strength + 0.1)
 			rail_rubbed.emit(_jump_fence.node)
 
 
 func _land() -> void:
 	var impact := clampf(-_vertical / tuning.max_takeoff_speed, 0.0, 1.0)
 	var clumsy := clampf(absf(_plan.error) - 0.3, 0.0, 1.0)
+	pose.impact = impact
+	pose.stumble = clampf((absf(_plan.error) - 0.8) / 0.6, 0.0, 1.0) * 0.6 + maxf(pose.hit - 0.4, 0.0) * 1.3
 	_vertical = 0.0
-	speed *= lerpf(0.97, 0.85, clumsy)
+	speed *= lerpf(0.97, 0.85, clumsy) * (1.0 - tuning.stumble_speed_loss * pose.stumble)
 	balance = clampf(balance - 0.08 - 0.35 * clumsy, 0.0, 1.0)
 	state = State.RIDING
 	pose.phase = LANDING_PHASE
@@ -533,6 +548,8 @@ func _land() -> void:
 	if absf(_steer) > 0.25:
 		pose.lead = -1 if _steer > 0.0 else 1  # Lands already bending toward the next fence.
 	landed.emit(impact)
+	if pose.stumble > 0.15:
+		stumbled.emit(minf(pose.stumble, 1.0))
 	footfall.emit(&"lf", 1.0)
 	footfall.emit(&"rf", 1.0)
 	jump_finished.emit(_jump)
@@ -589,6 +606,8 @@ func _update_pose(delta: float) -> void:
 	pose.airborne = state == State.JUMPING
 	pose.jump_coming = _is_jump_coming()
 	pose.since_landing += delta
+	if not pose.airborne:
+		pose.stumble = move_toward(pose.stumble, 0.0, delta / tuning.stumble_time)
 	pose.turn = _steer
 	pose.look = lerpf(pose.look, _bearing_to_next(), 1.0 - exp(-6.0 * delta))
 	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.48

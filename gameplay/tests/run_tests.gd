@@ -42,6 +42,7 @@ func _run() -> void:
 	await _test_time_allowed()
 	await _test_horses()
 	await _test_recording()
+	await _test_body()
 	await _test_full_course()
 	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
@@ -478,6 +479,35 @@ func _test_recording() -> void:
 	_check(there < 0.5, "and rides beside the next round (%.2f m)" % there)
 	judge.restart()
 	_check(judge._ghost_horse == null, "a new start sends it away")
+
+
+## The springs move the trunk; the hooves have to stay where the clip put them.
+func _test_body() -> void:
+	await _new_world([])
+	var model := _horse._visual as ModelHorse
+	if model == null:
+		return
+	var body := BodyMotion.new()
+	body.setup(model._skeleton)
+	var pose := HorsePose.new()
+	var to_visual := model.global_transform.affine_inverse() * model._skeleton.global_transform
+	var feet: Array = BodyMotion.LEGS.map(func(leg: Array) -> int: return body._bones[leg[2]])
+	var at := func(bone: int) -> Vector3: return to_visual * model._skeleton.get_bone_global_pose(bone).origin
+	model.set_process(false)
+	var before: Array = feet.map(at)
+	var back: int = body._bones["DEF-femur.L"]
+	var hip: Vector3 = at.call(back)
+	body.land(1.0, 0.0)
+	var lowest := 0.0
+	var slid := 0.0
+	for i in 60:
+		body.apply(pose, to_visual, 1.0 / 60.0)
+		lowest = minf(lowest, at.call(back).y - hip.y)
+		for k in feet.size():
+			slid = maxf(slid, before[k].distance_to(at.call(feet[k])))
+	_check(lowest < -0.06 and lowest > -0.22, "the trunk sinks into a heavy landing (%.2f m)" % lowest)
+	_check(slid < 0.02, "and the legs keep their feet in place (%.3f m)" % slid)
+	_check(absf(at.call(back).y - hip.y) < 0.02, "and it comes back up")
 
 
 ## Rides the real arena once the level is in the project.
