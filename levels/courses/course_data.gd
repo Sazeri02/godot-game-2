@@ -1,0 +1,97 @@
+## One course: where its fences, start and finish stand, in the format of
+## grand_prix_01.gd. Career and daily courses are loaded from JSON.
+class_name CourseData
+extends RefCounted
+
+const Ashbourne := preload("res://levels/courses/grand_prix_01.gd")
+const Dubins := preload("res://levels/courses/dubins.gd")
+## Time allowed is the track at this speed (350 m/min).
+const SPEED_M_PER_S := 5.83
+const TURN_RADIUS := 9.0
+## Straight line a generated track keeps before and after each fence.
+const APPROACH := 11.0
+const LANDING := 5.0
+
+var id := "ashbourne"
+var title := Ashbourne.NAME
+var venue := "ashbourne"
+var fences: Array = Ashbourne.FENCES
+var start: Dictionary = Ashbourne.START
+var finish: Dictionary = Ashbourne.FINISH
+var spawn: Dictionary = Ashbourne.SPAWN
+
+var _track: Curve3D
+
+
+static func from_dict(data: Dictionary) -> CourseData:
+	var course := CourseData.new()
+	course.id = data.id
+	course.title = data.title
+	course.venue = data.get("venue", "ashbourne")
+	course.fences = []
+	for f: Array in data.fences:
+		course.fences.append({
+			"number": int(f[0]), "element": f[1], "type": f[2], "position": Vector3(f[3], 0, f[4]),
+			"heading": float(f[5]), "height": float(f[6]), "spread": float(f[7]),
+		})
+	course.start = _mark(data.start)
+	course.finish = _mark(data.finish)
+	course.spawn = _mark(data.spawn)
+	return course
+
+
+func to_dict() -> Dictionary:
+	var rows := []
+	for f: Dictionary in fences:
+		rows.append([f.number, f.element, f.type, snappedf(f.position.x, 0.01), snappedf(f.position.z, 0.01),
+			snappedf(f.heading, 0.1), snappedf(f.height, 0.01), snappedf(f.spread, 0.01)])
+	var data := {"id": id, "title": title, "venue": venue, "fences": rows}
+	for key: String in ["start", "finish", "spawn"]:
+		var mark: Dictionary = get(key)
+		data[key] = [snappedf(mark.position.x, 0.01), snappedf(mark.position.z, 0.01), snappedf(mark.heading, 0.1)]
+	return data
+
+
+## The number of obstacles; a combination counts once.
+func obstacle_count() -> int:
+	return fences[-1].number
+
+
+## The line a rider would take, through every fence.
+func track() -> Curve3D:
+	if _track:
+		return _track
+	if id == "ashbourne":
+		_track = Ashbourne.track()
+		return _track
+	_track = Curve3D.new()
+	var from := start
+	var stops: Array = fences.duplicate()
+	stops.append(finish)
+	for stop: Dictionary in stops:
+		var along := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(stop.heading))
+		var lead: float = minf(APPROACH, from.position.distance_to(stop.position) / 2.0)
+		var into: Vector3 = stop.position - along * lead
+		var out: Vector3 = from.position + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(from.heading)) \
+				* minf(LANDING + from.get("spread", 0.0), from.position.distance_to(stop.position) / 2.0)
+		_track.add_point(from.position)
+		# Fences in a line are ridden straight.
+		if absf(angle_difference(deg_to_rad(from.heading), deg_to_rad(stop.heading))) > 0.01 \
+				or absf(along.cross(stop.position - from.position).y) > 0.1:
+			for point in Dubins.path(out, from.heading, into, stop.heading, TURN_RADIUS):
+				_track.add_point(point)
+		from = stop
+	_track.add_point(finish.position)
+	return _track
+
+
+func length_m() -> float:
+	return track().get_baked_length()
+
+
+func time_allowed_s() -> int:
+	return ceili(length_m() / SPEED_M_PER_S)
+
+
+static func _mark(row: Array) -> Dictionary:
+	return {"position": Vector3(row[0], 0, row[1]), "heading": float(row[2])}

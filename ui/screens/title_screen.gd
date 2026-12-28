@@ -52,6 +52,9 @@ func _ready() -> void:
 		var buzz := Touch.vibration_button()
 		buzz.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		column.add_child(buzz)
+		var hands := Touch.hands_button()
+		hands.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		column.add_child(hands)
 	var credits := UIKit.button("Credits")
 	credits.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	credits.pressed.connect(func() -> void:

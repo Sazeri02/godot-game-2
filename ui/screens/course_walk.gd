@@ -26,8 +26,8 @@ func _ready() -> void:
 	var controls: Array = ["E / Q change gait.  W / S lengthen and shorten the stride.",
 		"Put a bar in the box, then press Space when it turns gold."]
 	if Touch.active():
-		controls = ["Left thumb steers.  Right thumb: slide up to lengthen,",
-			"down to shorten, tap when the box turns gold."]
+		controls = ["Drag left and right to steer.  Slide the strip up to lengthen,",
+			"down to shorten.  Tap Jump when the box turns gold."]
 	for line: String in controls:
 		column.add_child(UIKit.label(line, 19))
 	var ring := UIKit.button("Ring the bell", true)

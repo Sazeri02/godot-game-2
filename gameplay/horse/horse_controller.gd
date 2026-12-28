@@ -147,6 +147,14 @@ func respawn(at: Variant = null) -> void:
 	reset_physics_interpolation()
 
 
+## Draws one tick of a recorded round. Switch off physics processing first.
+func show_recorded(at: Transform3D, delta: float) -> void:
+	global_transform = at
+	speed = pose.speed
+	if _visual != null:
+		_visual.apply_pose(pose, delta)
+
+
 func forward() -> Vector3:
 	return -global_basis.z
 

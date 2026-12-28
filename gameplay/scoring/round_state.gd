@@ -43,6 +43,12 @@ var next_index := 0
 var result := {}
 ## Riding the shortened course against the clock.
 var jump_off := false
+## This round tick by tick, for the replay and the next ghost. Complete a moment after the finish.
+var recording: RideRecording:
+	get:
+		return _recorder.recording
+## A round to race against, or null. Its horse appears when the clock starts.
+var ghost: RideRecording
 
 var _horse: HorseController
 var _start_wait := 0.0
@@ -52,6 +58,8 @@ var _knocked: Dictionary = {}
 var _shown_time := -1.0
 var _shown_faults := -1
 var _run_out_armed := false
+var _recorder := RideRecorder.new()
+var _ghost_horse: RideGhost
 var _track := PackedVector2Array()  # where the horse has been since the last fence
 var _presenting_again := false  # after a refusal the horse may circle back to the fence
 var _refused_fence: Node3D
@@ -62,6 +70,7 @@ var _rebuild_left := 0.0
 
 func _ready() -> void:
 	add_to_group(&"round_state")
+	add_child(_recorder)
 	_connect_world.call_deferred()
 
 
@@ -73,7 +82,8 @@ func _connect_world() -> void:
 	_horse.jump_finished.connect(_on_jump_finished)
 	_horse.refused.connect(_on_refused)
 	if phase != Phase.IDLE:
-		_point_out_next()  # The bell may ring before the horse is found.
+		_recorder.start(_horse)  # The bell may ring before the horse is found.
+		_point_out_next()
 		_send_off()
 	for line in get_tree().get_nodes_in_group(&"start_line"):
 		(line as Area3D).body_entered.connect(_on_start_line)
@@ -124,6 +134,9 @@ func _start(fences: Array[Node3D]) -> void:
 	_since_refusal = INF
 	_rebuilding = null
 	_track.clear()
+	_drop_ghost()
+	if _horse != null:
+		_recorder.start(_horse)
 	_report()
 	_point_out_next()
 	_send_off()
@@ -205,7 +218,20 @@ func _begin() -> void:
 	time = 0.0
 	_since_fence = 0.0
 	_track.clear()
+	if recording != null:
+		recording.clock_from = recording.ticks()
+	if ghost != null:
+		_ghost_horse = RideGhost.new()
+		_ghost_horse.recording = ghost
+		_ghost_horse.rider = _horse
+		add_child(_ghost_horse)
 	round_started.emit()
+
+
+func _drop_ghost() -> void:
+	if is_instance_valid(_ghost_horse):
+		_ghost_horse.queue_free()
+	_ghost_horse = null
 
 
 func _on_start_line(body: Node3D) -> void:
@@ -363,6 +389,7 @@ func _finish(reason: String) -> void:
 		"clear": not eliminated and total_faults() == 0, "fences": fences,
 		"jump_off": jump_off,
 	}
+	_recorder.finish(result)
 	round_finished.emit(result)
 
 
