@@ -17,6 +17,9 @@ const LAYER_POLES := 4
 ## A pole this far from where it started has left its cups.
 const FALLEN_M := 0.08
 
+## What a horse that looks at things makes of this fence, 0 (plain) to 1.
+@export var spook_kind: StringName
+@export_range(0.0, 1.0) var spook := 0.0
 @export var number := 1
 ## Letter within a combination ("A", "B"), empty otherwise.
 @export var element := ""

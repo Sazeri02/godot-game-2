@@ -1,6 +1,7 @@
 extends Control
 
 signal free_pressed
+signal bramble_pressed
 signal career_pressed
 signal daily_pressed
 signal school_pressed
@@ -14,6 +15,7 @@ const Credits := preload("res://ui/screens/credits_screen.gd")
 const RidingHelp := preload("res://ui/riding_help.gd")
 const Touch := preload("res://ui/touch.gd")
 const Daily := preload("res://ui/daily.gd")
+const Partnership := preload("res://ui/partnership.gd")
 
 
 func _ready() -> void:
@@ -69,6 +71,12 @@ func _ready() -> void:
 			career_pressed.emit())
 	column.add_child(primary)
 	primary.grab_focus.call_deferred()
+	if Partnership.bond():
+		var hers := UIKit.button("Bramble  ·  three courses")
+		hers.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		hers.custom_minimum_size = Vector2(440, 60)
+		hers.pressed.connect(bramble_pressed.emit)
+		column.add_child(hers)
 	var menu := GridContainer.new()
 	menu.columns = 2
 	menu.add_theme_constant_override("h_separation", 12)
