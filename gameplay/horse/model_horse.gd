@@ -22,6 +22,7 @@ const RIDER_LOOK: Array[String] = ["Rider_spine_02", "Rider_spine_03", "Rider_ne
 @export var neck_bend := 0.34
 @export var rider_look := 0.7
 
+var _model: HorseModel
 var _tree := AnimationTree.new()
 var _skeleton: Skeleton3D
 var _bones: Dictionary = {}
@@ -45,9 +46,10 @@ var _body := BodyMotion.new()
 
 
 func _ready() -> void:
-	var model := (load(MODEL_PATH) as PackedScene).instantiate() as Node3D
+	_model = (load(MODEL_PATH) as PackedScene).instantiate() as HorseModel
+	var model := _model
 	add_child(model)
-	(model as HorseModel).wear(HorseRoster.chosen)
+	model.wear(HorseRoster.chosen)
 	var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	player.stop()
 	_skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -156,6 +158,7 @@ func _draw_pose(pose: HorsePose, delta: float) -> void:
 	_fit_stride(pose)
 	_body.apply(pose, global_transform.affine_inverse() * _skeleton.global_transform, delta)
 	_bend_into_turn(pose, delta)
+	_model.live(pose, delta)
 
 
 ## Swings each leg wider or narrower about its top joint, so hooves stay planted at any speed.

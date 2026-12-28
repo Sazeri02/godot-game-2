@@ -62,6 +62,8 @@ func _process(delta: float) -> void:
 			_horse.connect(&"jump_finished", _on_jump_finished)
 			if _horse.has_signal(&"stumbled"):
 				_horse.connect(&"stumbled", _on_stumbled)
+			if _horse.has_signal(&"eased"):
+				_horse.connect(&"eased", _snort.bind(-2.0))
 	if not is_instance_valid(_round):
 		_round = get_tree().get_first_node_in_group(&"round_state")
 		if _round:
@@ -118,6 +120,12 @@ func _on_footfall(_leg: StringName, strength: float) -> void:
 		_say("breath", -12.0)
 
 
+## The horse blows out, and its head goes with it.
+func _snort(level: float) -> void:
+	_say("snort_%d" % randi_range(1, 3), level)
+	get_tree().call_group(&"horse_life", &"snort")
+
+
 func _on_took_off(_fence: Node3D, _quality: StringName) -> void:
 	_say("breath", -4.0)
 	_play(_body, "takeoff", -7.0)
@@ -129,7 +137,7 @@ func _on_landed(impact: float) -> void:
 	_impact.play()
 	_play(_body, "landing_heavy", lerpf(-9.0, 2.0, clampf(impact, 0.0, 1.0)))
 	if randf() < 0.3:
-		_say("snort_%d" % randi_range(1, 3), -5.0)
+		_snort(-5.0)
 
 
 ## A clean jump gets a burst from the stands, a perfect one a bigger one.
@@ -143,7 +151,7 @@ func _on_jump_finished(jump: Dictionary) -> void:
 
 func _on_stumbled(strength: float) -> void:
 	_play(_body, "landing_heavy", lerpf(-8.0, 1.0, strength))
-	_say("snort_%d" % randi_range(1, 3), -3.0)
+	_snort(-3.0)
 	_react("gasp", lerpf(-16.0, -6.0, strength))
 
 

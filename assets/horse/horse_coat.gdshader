@@ -6,6 +6,15 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform sampler2D orm_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D hair_tex : filter_linear_mipmap_anisotropic, repeat_enable; // red: strands, green: patches
 uniform float gloss = 1.0;
+uniform float sweat : hint_range(0.0, 1.0) = 0.0;
+uniform float breath : hint_range(0.0, 1.0) = 0.0;
+varying float wet;
+
+// The model's colours are not colours: red is where sweat shows, green how far a breath moves the skin.
+void vertex() {
+	wet = smoothstep(1.0 - sweat * 0.85, 1.5 - sweat * 0.55, COLOR.r) * smoothstep(0.02, 0.2, sweat);
+	VERTEX += NORMAL * COLOR.g * breath * 0.022;
+}
 
 void fragment() {
 	vec3 a = texture(albedo_tex, UV).rgb;
@@ -18,8 +27,10 @@ void fragment() {
 	float grey = dot(a, vec3(0.3, 0.59, 0.11));
 	a = mix(vec3(grey), a, 1.02);
 	a *= 1.0 + hair * 0.35 * near + patches * 0.16;
+	float damp = clamp(wet * (1.0 + hair * 0.9 + patches * 0.5), 0.0, 1.0);
+	a *= mix(vec3(1.0), vec3(0.48, 0.43, 0.40), damp);
 	ALBEDO = a * mix(0.72, 1.0, orm.r) * (1.0 + edge * 0.15);
-	ROUGHNESS = clamp(orm.g * mix(1.0, 0.82, gloss) + 0.20 * smoothstep(0.10, 0.02, grey) + patches * 0.10 + hair * 0.22 * near, 0.28, 1.0);
+	ROUGHNESS = clamp(orm.g * mix(1.0, 0.82, gloss) + 0.20 * smoothstep(0.10, 0.02, grey) + patches * 0.10 + hair * 0.22 * near - damp * 0.16, 0.26, 1.0);
 	SPECULAR = 0.55;
 	METALLIC = 0.0;
 	AO = orm.r;

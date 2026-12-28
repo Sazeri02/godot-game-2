@@ -58,6 +58,11 @@ const PADS := {
 @onready var saddle_socket: BoneAttachment3D = $SaddleSocket
 
 
+## Ears, breath, sweat and the like. Whoever poses the skeleton calls live() after it.
+var life := HorseLife.new()
+
+var _driven := false
+var _standing := HorsePose.new()
 var _reins := HorseReins.new()
 var _horse := &"juniper"
 var _jacket := &"navy"
@@ -107,6 +112,7 @@ func _coat(from: BaseMaterial3D, change: Dictionary) -> ShaderMaterial:
 	coat.set_shader_parameter("normal_tex", from.normal_texture)
 	coat.set_shader_parameter("orm_tex", from.roughness_texture)
 	coat.set_shader_parameter("hair_tex", load("res://assets/horse/coat_hair.webp"))
+	life.wear_coat(coat)
 	return coat
 
 
@@ -157,11 +163,26 @@ func _ready() -> void:
 		part.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if part.name.ends_with("Shadow")
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_loosen_tail()
+	add_child(life)
+	life.setup(skeleton, self)
+	animation_player.mixer_applied.connect(_live_alone)
 	animation_player.play(&"idle")
 	add_child(_reins)
 	_reins.follow(skeleton)
 	_turn_out()
 	_show_rider()
+
+
+## Adds the signs of life for this frame, once the clips and the body's motion are in the skeleton.
+func live(pose: HorsePose, delta: float) -> void:
+	_driven = true
+	life.live(pose, delta)
+
+
+## With nobody riding it, in a menu or a picture, the horse still breathes and looks about.
+func _live_alone() -> void:
+	if not _driven:
+		life.live(_standing, get_process_delta_time())
 
 
 ## The dock follows the clip; the hair below it swings on its own, streams out at speed and settles after a landing.
