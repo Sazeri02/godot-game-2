@@ -5,7 +5,7 @@ extends SceneTree
 const HorseScene := preload("res://gameplay/horse/horse.tscn")
 const RoundScene := preload("res://gameplay/scoring/round_state.tscn")
 const TestFence := preload("res://gameplay/tests/test_fence.gd")
-const FAST := 40
+const FAST := 24
 
 var _failed := 0
 var _world: Node3D
@@ -18,7 +18,7 @@ func _initialize() -> void:
 	# Same 1/60 s step, run as fast as the machine allows.
 	Engine.physics_ticks_per_second = 60 * FAST
 	Engine.time_scale = FAST
-	Engine.max_physics_steps_per_frame = 400
+	Engine.max_physics_steps_per_frame = 100
 	_run.call_deferred()
 
 
@@ -30,6 +30,7 @@ func _run() -> void:
 	await _test_refusals()
 	await _test_round()
 	await _test_run_out()
+	await _test_full_course()
 	if "--report" in OS.get_cmdline_user_args():
 		await _report()
 	print("gameplay tests: %s" % ("all passed" if _failed == 0 else "%d failed" % _failed))
@@ -197,6 +198,35 @@ func _test_run_out() -> void:
 	await _ride_for(1.1, 1.0, 0.0)
 	await _ride_for(1.2, 0.0, 0.0)
 	_check(judge.refusals == 1 and judge.jumping_faults == 4, "ducking out at the last moment is a refusal (%d)" % judge.refusals)
+
+
+## Rides the real arena once the level is in the project.
+func _test_full_course() -> void:
+	const ARENA := "res://levels/arena/grand_prix_arena.tscn"
+	if not ResourceLoader.exists(ARENA):
+		return
+	await _new_world([])
+	_world.free()
+	_world = (load(ARENA) as PackedScene).instantiate()
+	root.add_child(_world)
+	_horse = HorseScene.instantiate()
+	if _world.has_method(&"spawn_transform"):
+		_horse.transform = _world.call(&"spawn_transform")
+	_world.add_child(_horse)
+	var judge := RoundScene.instantiate() as RoundState
+	_world.add_child(judge)
+	_world.add_child(AutoRider.new())
+	var log: Array[String] = []
+	judge.jump_result.connect(func(j: Dictionary) -> void:
+		log.append("%s %s %.2f%s" % [j["number"], j["quality"], j.get("error", 0.0), " DOWN" if j["rail_down"] else ""]))
+	judge.start_course()
+	for i in 60 * 90:
+		await physics_frame
+		if judge.phase == RoundState.Phase.FINISHED:
+			break
+	print("  course ride: ", ", ".join(log))
+	print("  ", judge.result.get("time"), " s of ", judge.time_allowed, ", faults ", judge.result.get("faults"), " ", judge.result.get("reason"))
+	_check(judge.phase == RoundState.Phase.FINISHED and not judge.result["eliminated"], "the auto rider gets round the grand prix course")
 
 
 # --- Helpers -----------------------------------------------------------------------------------

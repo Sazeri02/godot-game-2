@@ -5,7 +5,9 @@ extends Camera3D
 
 @export var horse_path: NodePath = ^".."
 @export var distance := 5.5
-@export var height := 3.0
+@export var height := 3.4
+## Sits a little to the right, so the ground between the horse and the fence is not hidden.
+@export var shoulder := 1.1
 @export var base_fov := 60.0
 ## Seconds to catch up with a change of direction, and with a change of height over a fence.
 @export var turn_lag := 0.32
@@ -75,12 +77,12 @@ func _place(delta: float, horse: Transform3D) -> void:
 	var back := distance + 0.5 * fast + 0.7 * _pull
 	var behind := Basis(Vector3.UP, _yaw + _look_yaw * 0.35)
 	var pivot := Vector3(horse.origin.x, _ground + 1.7, horse.origin.z)
-	var spot := pivot + behind * Vector3(0.0, height - 1.7 + 0.1 * _pull - _dip, back)
+	var spot := pivot + behind * Vector3(shoulder, height - 1.7 + 0.1 * _pull - _dip, back)
 	global_position = _clear_of_walls(pivot, spot)
 
 	# Aim well ahead of the horse so the ground before the fence stays in view.
 	var view := Basis(Vector3.UP, _yaw + _look_yaw)
-	var target := Vector3(horse.origin.x, _ground + 1.25, horse.origin.z) + view * Vector3(0, 0, -5.0)
+	var target := Vector3(horse.origin.x, _ground + 1.1, horse.origin.z) + view * Vector3(shoulder * 0.45, 0, -5.0)
 	look_at(target, Vector3.UP)
 	fov = lerpf(fov, base_fov + 7.0 * fast - 3.0 * _focus + 2.0 * _pull, _ease(0.4, delta))
 
