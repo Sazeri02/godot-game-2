@@ -6,12 +6,14 @@ signal daily_pressed
 signal school_pressed
 signal rosettes_pressed
 signal tack_pressed
+signal continue_pressed(course: CourseData)
 
 const Career := preload("res://ui/career.gd")
 const Tack := preload("res://ui/tack.gd")
 const Credits := preload("res://ui/screens/credits_screen.gd")
 const RidingHelp := preload("res://ui/riding_help.gd")
 const Touch := preload("res://ui/touch.gd")
+const Daily := preload("res://ui/daily.gd")
 
 
 func _ready() -> void:
@@ -41,22 +43,39 @@ func _ready() -> void:
 	var title := UIKit.label("Clear Round", 82, UIKit.IVORY, UIKit.SERIF)
 	column.add_child(title)
 	column.add_child(UIKit.rule(150))
-	var grand_prix := CourseData.new()
-	column.add_child(UIKit.label("%s  ·  %d fences  ·  %d m  ·  %d s allowed" % [
-		grand_prix.title, grand_prix.obstacle_count(), roundi(grand_prix.length_m()), grand_prix.time_allowed_s()], 19, UIKit.MUTED))
+	var newcomer := not Career.school_done() and Career.total_stars() == 0
+	var stars := Career.total_stars()
+	var progress := "See your stride. Jump clean. Beat the clock." if newcomer \
+		else "%d of %d stars  ·  %s" % [stars, Career.courses().size() * 3,
+			"today's course is waiting" if Daily.ranked(Daily.today()).is_empty() else "today's course ridden"]
+	column.add_child(UIKit.label(progress, 21, UIKit.MUTED))
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 34
+	gap.custom_minimum_size.y = 30
 	column.add_child(gap)
-	var career := UIKit.button("Career", true)
-	career.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	career.custom_minimum_size.x = 440
-	career.pressed.connect(career_pressed.emit)
-	column.add_child(career)
+	# One press from here to the saddle: the school for a newcomer, else the next class.
+	var next := Career.next_course()
+	var lead := "Ride your first fence" if newcomer else "Career"
+	if not newcomer and next:
+		lead = "Ride on  ·  %s" % next.title.get_slice(" · ", 1)
+	var primary := UIKit.button(lead, true)
+	primary.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	primary.custom_minimum_size = Vector2(440, 68)
+	primary.pressed.connect(func() -> void:
+		if newcomer:
+			school_pressed.emit()
+		elif next:
+			continue_pressed.emit(next)
+		else:
+			career_pressed.emit())
+	column.add_child(primary)
+	primary.grab_focus.call_deferred()
 	var menu := GridContainer.new()
 	menu.columns = 2
 	menu.add_theme_constant_override("h_separation", 12)
 	menu.add_theme_constant_override("v_separation", 12)
 	column.add_child(menu)
+	if newcomer or next:
+		_entry(menu, UIKit.button("Career")).pressed.connect(career_pressed.emit)
 	var daily := _entry(menu, UIKit.button("Daily course"))
 	daily.pressed.connect(daily_pressed.emit)
 	var school := _entry(menu, UIKit.button("Riding school"))
@@ -67,8 +86,6 @@ func _ready() -> void:
 	rosettes.pressed.connect(rosettes_pressed.emit)
 	if Tack.available():
 		_entry(menu, UIKit.button("Tack room")).pressed.connect(tack_pressed.emit)
-	# A newcomer starts at the school.
-	(school if not Career.school_done() and Career.total_stars() == 0 else career).grab_focus.call_deferred()
 	_entry(menu, RidingHelp.button())
 	if Touch.active():
 		_entry(menu, Touch.vibration_button())
