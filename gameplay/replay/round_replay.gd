@@ -110,8 +110,9 @@ func _physics_process(delta: float) -> void:
 ## Fewer ticks a second, each still 1/60 s of riding.
 func _run_at(pace: float) -> void:
 	_pace = pace
-	Engine.time_scale = _full_speed * pace
-	Engine.physics_ticks_per_second = maxi(roundi(_full_ticks * pace), 1)
+	var ticks := maxi(roundi(_full_ticks * pace), 1)
+	Engine.time_scale = _full_speed * ticks / _full_ticks
+	Engine.physics_ticks_per_second = ticks
 
 
 func _show_tick(delta: float) -> void:

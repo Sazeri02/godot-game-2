@@ -5,7 +5,8 @@ extends RefCounted
 
 const FIELDS: Array[StringName] = [&"gait", &"phase", &"lead", &"speed", &"stride_length", &"lean",
 	&"turn", &"look", &"balance", &"gather", &"refusing", &"jump_coming", &"airborne", &"flight", &"airtime",
-	&"pitch", &"since_landing", &"surge"]
+	&"pitch", &"since_landing", &"surge", &"impact",
+	&"stumble", &"hit"]
 
 enum Gait { REIN_BACK, HALT, WALK, TROT, CANTER, GALLOP }
 
@@ -26,6 +27,9 @@ var flight := 0.0  ## 0..1 from takeoff to landing
 var airtime := 0.0
 var pitch := 0.0  ## radians along the flight path, positive is nose up
 var since_landing := 99.0
+var impact := 0.0  ## 0..1, the power of this takeoff, then the weight of the landing
+var stumble := 0.0  ## 0..1, how badly the horse pecked on landing; fades as it recovers
+var hit := 0.0  ## 0..1, how hard a leg hit a rail in this jump
 var surge := 0.0  ## forward acceleration in m/s2, smoothed
 
 

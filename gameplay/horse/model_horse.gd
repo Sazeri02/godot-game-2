@@ -40,6 +40,7 @@ var _idle_time := 0.0
 var _stop_time := 0.0
 var _shuffle := 0.0
 var _landing_done := true
+var _body := BodyMotion.new()
 
 
 func _ready() -> void:
@@ -50,6 +51,7 @@ func _ready() -> void:
 	player.stop()
 	_skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	_find_bones()
+	_body.setup(_skeleton)
 	_read_meta()
 	_build_tree(player)
 
@@ -104,13 +106,16 @@ func _find_bones() -> void:
 				_bones[each] = i
 
 
-func apply_pose(pose: HorsePose, delta: float) -> void:
+func apply_pose(pose: HorsePose, _delta: float) -> void:
 	_from.copy_from(_to)
 	_to.copy_from(pose)
 	rotation.z = pose.lean
-	# Sits back when it slows and digs in when it goes.
-	var tilt := 0.0 if pose.airborne else -clampf(pose.surge * 0.012, -0.05, 0.035)
-	rotation.x = lerpf(rotation.x, tilt, 1.0 - exp(-8.0 * delta))
+	if _to.airborne and not _from.airborne:
+		_body.push_off(pose.impact)
+	elif _from.airborne and not _to.airborne:
+		_body.land(pose.impact, pose.stumble)
+	if _to.hit > _from.hit:
+		_body.knock(_to.hit)
 
 
 func _process(delta: float) -> void:
@@ -145,6 +150,7 @@ func _draw_pose(pose: HorsePose, delta: float) -> void:
 			_tree.set("parameters/%s_seek/seek_request" % each, _time_in(each, pose))
 	_tree.advance(0.0)
 	_fit_stride(pose)
+	_body.apply(pose, global_transform.affine_inverse() * _skeleton.global_transform, delta)
 	_bend_into_turn(pose, delta)
 
 

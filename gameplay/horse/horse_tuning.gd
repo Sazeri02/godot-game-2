@@ -63,6 +63,11 @@ extends Resource
 ## Clearance under which a hoof touches the rail, and under which the rail falls.
 @export var rub_clearance := 0.05
 @export var knock_clearance := 0.0
+## A leg this far below the top of the rail hits it as hard as it can, in metres.
+@export var hard_hit := 0.2
+## Share of pace a full stumble costs, and seconds until the horse has found its feet.
+@export var stumble_speed_loss := 0.18
+@export var stumble_time := 0.7
 ## Furthest ahead of the ideal spot the horse will leave the ground.
 @export var max_long := 1.4
 ## Closest the forefeet can come to the first rail and still leave the ground.
