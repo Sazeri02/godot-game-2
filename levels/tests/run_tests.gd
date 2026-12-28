@@ -43,6 +43,12 @@ func _initialize() -> void:
 			inside = inside and absf(at.x) < 40.0 and absf(at.z) < 30.0
 		check(inside, course.id + " stays in the arena")
 		check(course.fences.all(func(f: Dictionary) -> bool: return f.spread <= 1.7), course.id + " spreads")
+		var career_rules: Script = load("res://ui/career.gd")
+		if career_rules.has_jump_off(course.id):
+			var out: Array = career_rules.dropped(course.id)
+			var short := course.without(out)
+			check(short.fences.size() < course.fences.size() and short.fences.all(
+				func(f: Dictionary) -> bool: return not f.number in out), course.id + " jump-off is shorter")
 	var store: Script = load("res://ui/career.gd")
 	store.set("save_path", "user://test_progress.cfg")
 	DirAccess.remove_absolute("user://test_progress.cfg")
@@ -54,6 +60,10 @@ func _initialize() -> void:
 	for i in [1, 2]:
 		store.record("show1-%d" % (i + 1), {"faults": 0, "time": 59.0}, 60.0)
 	check(store.is_open(4), "six stars open the next show")
+	_rosettes_and_daily(store)
+	DirAccess.remove_absolute("user://test_progress.cfg")
+	await _school()
+	await _jump_off_flow()
 	DirAccess.remove_absolute("user://test_progress.cfg")
 	store.set("save_path", store.SAVE_PATH)
 	# The browser has no system fonts, so ours must hold every character shown.
@@ -87,6 +97,95 @@ func _initialize() -> void:
 			check(source in credits, "credits screen names " + source)
 	print("levels: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	quit(mini(_failed, 1))
+
+
+func _rosettes_and_daily(store: Script) -> void:
+	var table := [{"you": false, "eliminated": false}, {"you": true, "eliminated": false}]
+	store.record_rosettes("show1-1", table, true)
+	table.reverse()
+	store.record_rosettes("show1-2", table, false)
+	check(store.best_place("show1-1") == 2 and store.best_place("show1-2") == 1 and store.went_clear("show1-1"),
+		"rosettes keep placings and clears")
+	var daily: Script = load("res://ui/daily.gd")
+	# 28 December 2026 is a Monday.
+	var monday := int(Time.get_unix_time_from_datetime_string("2026-12-28")) / 86400
+	check(daily.weekday(monday) == 0 and daily.weekday(monday + 6) == 6 and daily.week(monday + 6) == daily.week(monday),
+		"weeks run Monday to Sunday")
+	var pool: Array = JSON.parse_string(FileAccess.get_file_as_string("res://levels/courses/daily.json"))
+	check(pool.size() >= 365, "a year of daily courses, got %d" % pool.size())
+	for row: Dictionary in pool:
+		var course := CourseData.from_dict(row)
+		var line := course.track()
+		var inside := true
+		for i in int(line.get_baked_length()):
+			var at := line.sample_baked(i)
+			inside = inside and absf(at.x) < 40.0 and absf(at.z) < 30.0
+		check(inside, course.id + " stays in the arena")
+	check(daily.course(monday).id == "daily-%d" % monday, "today has a course")
+	check(daily.record(monday, {"faults": 4, "time": 50.0}) and not daily.record(monday, {"faults": 0, "time": 40.0})
+		and daily.ranked(monday).faults == 4, "only the first round of a day counts")
+	check(daily.week_rosettes() == 0, "no week rosette after one day")
+	daily.record(monday + 1, {})
+	daily.record(monday + 6, {})
+	check(daily.days_ridden(daily.week(monday)) == 3 and daily.week_rosettes() == 1, "three days earn the week")
+
+
+## A jump-off takes the dropped fences away and allows time for the track that
+## is left, and the replay can be watched more than once.
+func _jump_off_flow() -> void:
+	var career: Script = load("res://ui/career.gd")
+	var game: Node = load("res://ui/main_menu.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game.course = career.courses()[7]
+	game.start_round(true)
+	for i in 5:
+		await physics_frame
+	var numbers: Array = game.arena.fences.map(func(f: Node) -> int: return f.number)
+	check(not 3 in numbers and not 6 in numbers, "dropped fences leave the ring")
+	var state: RoundState = game.arena.find_children("*", "RoundState", false, false)[0]
+	check(state.time_allowed == game.course.without(career.dropped(game.course.id)).time_allowed_s(),
+		"the jump-off allows %d s" % state.time_allowed)
+	var card := {"result": {"faults": 0, "time": 1.0, "eliminated": false}, "standings": [], "stars": -1,
+		"jump_off": false, "replay": true}
+	for watch in 2:
+		game._watch(state, card)
+		for i in 10:
+			await physics_frame
+		for child in game.arena.get_children():
+			if child is RoundReplay:
+				child.skip()
+		await process_frame
+		await process_frame
+		var screens: Array = game._ui.get_children().filter(func(c: Node) -> bool:
+			return c.get_script() == load("res://ui/screens/result_screen.gd"))
+		check(screens.size() == 1 and screens[0]._replay.visible, "the replay is offered again, watch %d" % (watch + 1))
+	root.remove_child(game)
+	game.free()
+
+
+## Every lesson of the riding school can be ridden through to its round.
+func _school() -> void:
+	var school: Script = load("res://levels/courses/school.gd")
+	var game: Node = load("res://ui/main_menu.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game.show_lesson(0)
+	var rider: Node
+	var ridden := -1
+	var clock := 0
+	while game.course.id != "school-round" and clock < 60 * 200:
+		var lesson := int(game.course.id.get_slice("-", 1)) - 1
+		if lesson != ridden:
+			ridden = lesson
+			rider = load("res://levels/tools/course_rider.gd").new()
+			rider.track = game.course.track()
+			game.arena.add_child(rider)
+		clock += 1
+		await physics_frame
+	check(game.course.id == "school-round", "the school's lessons are passable, stuck at " + game.course.id)
+	root.remove_child(game)
+	game.free()
 
 
 func _distance(a: int, b: int, strides: int, spread: float) -> void:

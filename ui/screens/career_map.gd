@@ -48,7 +48,8 @@ func _ready() -> void:
 	horse.custom_minimum_size.x = 440
 	var name_horse := func() -> void:
 		var about: Dictionary = HorseRoster.ABOUT[Career.horse()]
-		horse.text = ("Horse: %s%s" % [about.name, "  ›" if Career.horses().size() > 1 else ""]).to_upper()
+		var more := "  ›" if Career.horses().size() > 1 else "  ·  more join later"
+		horse.text = ("Horse: %s%s" % [about.name, more]).to_upper()
 		horse.tooltip_text = about.character
 	name_horse.call()
 	horse.pressed.connect(func() -> void:
@@ -81,6 +82,12 @@ func _ready() -> void:
 	(next if next else back).grab_focus.call_deferred()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		back_pressed.emit()
+
+
 func _card(course: CourseData, open: bool) -> Button:
 	var height := 0.0
 	for fence: Dictionary in course.fences:
@@ -102,6 +109,6 @@ func _card(course: CourseData, open: bool) -> Button:
 	locked.bg_color = Color(UIKit.NAVY, 0.4)
 	locked.content_margin_left = 28
 	card.add_theme_stylebox_override("disabled", locked)
-	card.add_theme_color_override("font_disabled_color", Color(UIKit.IVORY, 0.3))
+	card.add_theme_color_override("font_disabled_color", Color(UIKit.IVORY, 0.6))
 	card.pressed.connect(course_chosen.emit.bind(course))
 	return card

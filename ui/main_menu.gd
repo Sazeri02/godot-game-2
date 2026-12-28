@@ -14,6 +14,12 @@ const RidingHelp := preload("res://ui/riding_help.gd")
 const Touch := preload("res://ui/touch.gd")
 const PauseButton := preload("res://ui/screens/pause_button.gd")
 const Rivals := preload("res://ui/rivals.gd")
+const Daily := preload("res://ui/daily.gd")
+const School := preload("res://levels/courses/school.gd")
+const SchoolLesson := preload("res://ui/screens/school_lesson.gd")
+const RosetteWall := preload("res://ui/screens/rosette_wall.gd")
+const Rosette := preload("res://ui/rosette.gd")
+const TakeoffGuide := preload("res://gameplay/assist/takeoff_guide.gd")
 ## Gameplay's scenes. Until they exist, the round is a view of the course.
 const HORSE_PATH := "res://gameplay/horse/horse.tscn"
 const ROUND_STATE_PATH := "res://gameplay/scoring/round_state.tscn"
@@ -55,6 +61,9 @@ func show_title() -> void:
 	var title := TitleScreen.new()
 	title.ride_pressed.connect(show_course_walk)
 	title.career_pressed.connect(show_career)
+	title.daily_pressed.connect(show_daily)
+	title.school_pressed.connect(show_lesson.bind(0))
+	title.rosettes_pressed.connect(show_rosettes)
 	_ui.add_child(title)
 
 
@@ -66,6 +75,74 @@ func show_career() -> void:
 		show_course_walk())
 	map.back_pressed.connect(show_title)
 	_ui.add_child(map)
+
+
+func show_rosettes() -> void:
+	_load_arena()
+	var wall := RosetteWall.new()
+	wall.back_pressed.connect(show_title)
+	_ui.add_child(wall)
+
+
+func show_daily() -> void:
+	course = Daily.course(Daily.today())
+	show_course_walk()
+
+
+## The riding school: its lessons, then a first round with the clock.
+func show_lesson(index: int) -> void:
+	if index >= School.LESSONS.size():
+		course = School.round_course()
+		start_round()
+		return
+	course = School.lesson(index)
+	_load_arena()
+	HorseRoster.chosen = HorseRoster.JUNIPER
+	TakeoffGuide.help = TakeoffGuide.Help.ZONE_AND_STRIDES
+	var horse := _spawn_horse()
+	var lesson := SchoolLesson.new()
+	lesson.index = index
+	lesson.arena = arena
+	lesson.horse = horse
+	lesson.passed.connect(show_lesson.bind(index + 1), CONNECT_DEFERRED)
+	var gauge := StrideGauge.new()
+	gauge.setup(horse)
+	_ui.add_child(gauge)
+	_ui.add_child(lesson)
+	_add_pause(show_lesson.bind(index), show_title)
+
+
+func _spawn_horse() -> Node3D:
+	var horse := (load(HORSE_PATH) as PackedScene).instantiate() as Node3D
+	horse.transform = arena.spawn_transform()
+	arena.add_child(horse)
+	return horse
+
+
+func _add_pause(retry: Callable, leave: Callable) -> void:
+	var pause := PauseMenu.new()
+	pause.retry_pressed.connect(retry)
+	pause.title_pressed.connect(leave)
+	var tap := PauseButton.new()
+	tap.pressed.connect(pause.toggle)
+	_ui.add_child(tap)
+	_ui.add_child(pause)
+
+
+func _is_daily() -> bool:
+	return course.id.begins_with("daily-")
+
+
+func _daily_day() -> int:
+	return int(course.id.get_slice("-", 1))
+
+
+func _daily_note() -> String:
+	var ranked := Daily.ranked(_daily_day())
+	if ranked.is_empty():
+		return "Your first round today is the one that counts. Riding help: box only."
+	var score := "eliminated" if ranked.eliminated else "%d penalties, %s s" % [ranked.faults, UIKit.clock(ranked.time)]
+	return "Today's counting round: %s. Ride on for practice." % score
 
 
 func _in_career() -> bool:
@@ -86,6 +163,8 @@ func show_course_walk() -> void:
 	_draw_track()
 	var walk := CourseWalk.new()
 	walk.course = course
+	if _is_daily():
+		walk.note = _daily_note()
 	walk.bell_pressed.connect(start_round)
 	walk.back_pressed.connect(_leave)
 	_ui.add_child(walk)
@@ -94,22 +173,24 @@ func show_course_walk() -> void:
 func start_round(jump_off := false) -> void:
 	_load_arena()
 	HorseRoster.chosen = Career.horse() if _in_career() else HorseRoster.JUNIPER
+	RidingHelp.apply()
+	if jump_off:
+		# The obstacles left out leave the ring, so there is no doubt which they are.
+		for fence in arena.fences.duplicate():
+			if fence.number in Career.dropped(course.id):
+				arena.fences.erase(fence)
+				fence.get_parent().remove_child(fence)
+				fence.queue_free()
+	if _is_daily():
+		TakeoffGuide.help = TakeoffGuide.Help.ZONE
 	var horse: Node3D
 	if ResourceLoader.exists(HORSE_PATH):
-		horse = (load(HORSE_PATH) as PackedScene).instantiate() as Node3D
-		horse.transform = arena.spawn_transform()
-		arena.add_child(horse)
+		horse = _spawn_horse()
 	var state: RoundState
 	if ResourceLoader.exists(ROUND_STATE_PATH):
 		state = (load(ROUND_STATE_PATH) as PackedScene).instantiate()
 		arena.add_child(state)
-	var pause := PauseMenu.new()
-	pause.retry_pressed.connect(start_round.bind(jump_off))
-	pause.title_pressed.connect(_leave)
-	var tap := PauseButton.new()
-	tap.pressed.connect(pause.toggle)
-	_ui.add_child(tap)
-	_ui.add_child(pause)
+	_add_pause(start_round.bind(jump_off), _leave)
 	# Deferred so that the judge has found the horse when the bell goes.
 	_ring.call_deferred(state, horse, jump_off)
 
@@ -118,11 +199,11 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 	if state and jump_off:
 		state.ghost = RideRecording.load_from(_ghost_path())
 		var fences: Array[Node3D] = []
-		for fence in arena.fences:
-			if not fence.number in Career.DROPPED:
-				fences.append(fence)
-		state.start_jump_off(fences)
+		fences.assign(arena.fences)
+		state.start_jump_off(fences, course.without(Career.dropped(course.id)).time_allowed_s())
 	elif state:
+		if _is_daily():
+			state.ghost = RideRecording.load_from(_ghost_path())
 		state.start_course()
 	var hud := Hud.new()
 	hud.setup(state, state.time_allowed if state else arena.time_allowed_s, course.obstacle_count())
@@ -133,6 +214,8 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 		gauge.setup(horse)
 		_ui.add_child(gauge)
 		_ui.move_child(gauge, 1)
+	if jump_off:
+		hud.flash("Jump-off. Fences %s are out, against the clock" % " and ".join(Career.dropped(course.id).map(str)))
 	if state:
 		state.round_finished.connect(_on_finished.bind(state))
 		# The arena art carries the sound; the bell is the one thing it cannot hear.
@@ -145,23 +228,34 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 func _on_finished(result: Dictionary, state: RoundState) -> void:
 	var jump_off: bool = result.get("jump_off", false)
 	var allowed: float = result.get("time_allowed", arena.time_allowed_s)
-	var card := {"result": result, "stars": -1, "jump_off": false, "replay": false}
+	if course.id == "school-round":
+		_finish_school(result)
+		return
+	var card := {"result": result, "stars": -1, "jump_off": false, "replay": false, "note": ""}
 	card.standings = Rivals.jump_off(result, allowed) if jump_off else Rivals.standings(result, allowed)
 	if _in_career():
 		if jump_off:
 			# The third star is for winning.
 			var won: bool = card.standings[0].you and not result.eliminated
-			card.stars = Career.record(course.id, {"faults": 0, "time": 0.0 if won else INF}, allowed)
+			Career.record(course.id, {"faults": 0, "time": 0.0 if won else INF}, allowed)
+			# A lost jump-off takes nothing from the first round's stars.
+			card.stars = Career.stars(course.id)
 		elif Career.has_jump_off(course.id):
 			card.stars = Career.record(course.id, result, allowed, 2)
 			card.jump_off = result.get("clear", false)
 		else:
 			card.stars = Career.record(course.id, result, allowed)
+		Career.record_rosettes(course.id, card.standings, result.get("clear", false))
+		card.note = Career.next_reward()
+	elif _is_daily():
+		# Nobody else's rounds are known without a server.
+		card.standings = []
+		card.note = "That one counts for today." if Daily.record(_daily_day(), result) else _daily_note()
 	var screen := show_result(card)
 	await get_tree().create_timer(RECORDING_S).timeout
 	if not is_instance_valid(state) or not is_instance_valid(screen):
 		return
-	if jump_off:
+	if jump_off or _is_daily():
 		_keep_ghost(state.recording)
 	card.replay = true
 	screen.offer_replay()
@@ -174,6 +268,7 @@ func show_result(card: Dictionary) -> ResultScreen:
 	screen.setup(card.result, card.standings)
 	screen.stars = card.stars
 	screen.has_jump_off = card.jump_off
+	screen.note = card.get("note", "")
 	screen.retry_pressed.connect(start_round)
 	screen.jump_off_pressed.connect(start_round.bind(true))
 	screen.title_pressed.connect(_leave)
@@ -187,6 +282,36 @@ func show_result(card: Dictionary) -> ResultScreen:
 	return screen
 
 
+## The school's round ends with its rosette and no leaderboard.
+func _finish_school(result: Dictionary) -> void:
+	_clear_ui()
+	var won: bool = not result.eliminated
+	if won:
+		Career.finish_school()
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UIKit.panel(0.96))
+	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	card.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	card.add_child(column)
+	column.add_child(UIKit.caption("Riding school"))
+	column.add_child(UIKit.label("You are ready" if won else "Nearly there", 54, UIKit.IVORY, UIKit.SERIF))
+	if won:
+		var rosette := Rosette.make(Rosette.CLEAR, "✓", 110.0)
+		rosette.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(rosette)
+	var next := UIKit.button("Start the career" if won else "Ride it again", true)
+	next.pressed.connect(show_career if won else start_round)
+	column.add_child(next)
+	var back := UIKit.button("Main menu")
+	back.pressed.connect(show_title)
+	column.add_child(back)
+	_ui.add_child(card)
+	next.grab_focus.call_deferred()
+
+
 ## TV cameras take over the arena, then a fresh one comes back with the card.
 func _watch(state: RoundState, card: Dictionary) -> void:
 	_clear_ui()
@@ -196,9 +321,13 @@ func _watch(state: RoundState, card: Dictionary) -> void:
 	skip.position = Vector2(36, 36)
 	skip.pressed.connect(replay.skip)
 	_ui.add_child(skip)
+	# The arena and the judge stay, so that the round can be watched again.
 	replay.finished.connect(func() -> void:
-		_load_arena()
-		show_result(card), CONNECT_DEFERRED)
+		replay.queue_free()
+		_camera.make_current()
+		var screen := show_result(card)
+		screen.offer_replay()
+		screen.replay_pressed.connect(_watch.bind(state, card)), CONNECT_DEFERRED)
 	replay.play(state)
 
 
@@ -219,7 +348,7 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is TitleScreen or c is CareerMap):
+			func(c: Node) -> bool: return c is TitleScreen or c is CareerMap or c is RosetteWall):
 		get_viewport().set_input_as_handled()
 		start_round()
 

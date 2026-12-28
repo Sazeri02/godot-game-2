@@ -1,5 +1,5 @@
 ## Sends gameplay's automatic rider round every career course and reports how it
-## got on. Name courses after "--" to check only those.
+## got on, then round the jump-offs. Name courses after "--" to check only those.
 ##   godot --headless --fixed-fps 60 --path . --script res://levels/tools/check_courses.gd -- show1-1
 extends SceneTree
 
@@ -14,13 +14,20 @@ func _initialize() -> void:
 		if not only.is_empty() and not row.id in only:
 			continue
 		var course := CourseData.from_dict(row)
-		var result := await ride(course)
-		var ok: bool = not result.is_empty() and not result.eliminated and result.faults == 0
-		failed += 0 if ok else 1
-		print("%s %s: %.1f s of %d, %s faults %s" % [course.id, "clear" if ok else "NOT CLEAR",
-			result.get("time", 0.0), course.time_allowed_s(), result.get("faults", "?"), result.get("reason", "did not finish")])
+		failed += await _report(course)
+		var career := preload("res://ui/career.gd")
+		if career.has_jump_off(course.id):
+			failed += await _report(course.without(career.dropped(course.id)))
 	print("%d not clear" % failed)
 	quit(mini(failed, 1))
+
+
+func _report(course: CourseData) -> int:
+	var result := await ride(course)
+	var ok: bool = not result.is_empty() and not result.eliminated and result.faults == 0
+	print("%s %s: %.1f s of %d, %s faults %s" % [course.id, "clear" if ok else "NOT CLEAR",
+		result.get("time", 0.0), course.time_allowed_s(), result.get("faults", "?"), result.get("reason", "did not finish")])
+	return 0 if ok else 1
 
 
 func ride(course: CourseData) -> Dictionary:

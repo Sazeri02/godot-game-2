@@ -52,6 +52,14 @@ func to_dict() -> Dictionary:
 	return data
 
 
+## The shortened course of a jump-off, without the `dropped` obstacle numbers.
+func without(dropped: Array) -> CourseData:
+	var short := CourseData.from_dict(to_dict())
+	short.id = id + "-jumpoff"
+	short.fences = short.fences.filter(func(f: Dictionary) -> bool: return not f.number in dropped)
+	return short
+
+
 ## The number of obstacles; a combination counts once.
 func obstacle_count() -> int:
 	return fences[-1].number

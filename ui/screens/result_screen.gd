@@ -10,6 +10,8 @@ signal replay_pressed
 var stars := -1
 var has_next := false
 var has_jump_off := false
+## A line under the buttons: the nearest reward, or how the daily counts.
+var note := ""
 
 var _replay: Button
 
@@ -58,6 +60,8 @@ func _ready() -> void:
 	column.add_child(UIKit.rule(120))
 	if stars >= 0:
 		column.add_child(Stars.make(stars, 3, 18.0))
+		if _result.get("jump_off", false):
+			column.add_child(UIKit.label("Your stars for this class", 18, UIKit.MUTED))
 	if out:
 		column.add_child(UIKit.label(REASONS.get(_result.get("reason", ""), "Round over"), 22, UIKit.MUTED))
 	else:
@@ -87,8 +91,13 @@ func _ready() -> void:
 	_replay.pressed.connect(replay_pressed.emit)
 	_replay.visible = false
 	column.add_child(_replay)
+	if not note.is_empty():
+		var line := UIKit.label(note, 18, UIKit.BRASS)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(line)
 	(next if next else again).grab_focus.call_deferred()
-	_build_leaderboard(cards)
+	if not _standings.is_empty():
+		_build_leaderboard(cards)
 
 
 ## The recording is finished a moment after the result.
