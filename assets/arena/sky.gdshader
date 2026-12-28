@@ -1,18 +1,24 @@
 shader_type sky;
-// 8-bit panorama stored as sqrt(radiance / 4), so clouds near the sun keep detail.
+// 8-bit panorama stored as sqrt(radiance / 3.2), so clouds near the sun keep detail.
 uniform sampler2D panorama : filter_linear, repeat_enable, hint_default_black;
-uniform float turn = 0.0;
-uniform float energy = 1.0;
-uniform float backdrop = 1.15; // the visible sky, without changing the light it gives
-uniform vec3 haze : source_color = vec3(0.62, 0.55, 0.47);
+uniform float energy = 1.0; // light given to the scene
+uniform float backdrop = 1.7; // brightness of the visible sky
+uniform vec3 haze : source_color = vec3(0.86, 0.80, 0.70);
+uniform vec3 ground : source_color = vec3(0.30, 0.34, 0.18);
 
 void sky() {
-	vec2 uv = vec2(atan(EYEDIR.x, -EYEDIR.z) / TAU + 0.5 + turn, acos(clamp(EYEDIR.y, -1.0, 1.0)) / PI);
+	vec2 uv = vec2(atan(EYEDIR.x, -EYEDIR.z) / TAU + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) / PI);
 	// The file holds only the half above the horizon.
 	uv.y = min(uv.y * 2.0, 0.994);
 	vec3 c = textureLod(panorama, uv, 0.0).rgb;
-	c = c * c * 4.0 * energy;
-	c = mix(c, haze * energy, smoothstep(0.03, -0.03, EYEDIR.y));
-	vec3 seen = c / (1.0 + max(c.r, max(c.g, c.b)) * 0.30); // keep colour near the sun
-	COLOR = AT_CUBEMAP_PASS ? c : mix(seen, vec3(dot(seen, vec3(0.33))), 0.10) * backdrop + vec3(0.050, 0.055, 0.065);
+	c = c * c * 3.2;
+	if (AT_CUBEMAP_PASS) {
+		COLOR = mix(c, ground, smoothstep(0.02, -0.04, EYEDIR.y)) * energy;
+	} else {
+		c *= backdrop;
+		float grey = dot(c, vec3(0.25, 0.60, 0.15));
+		c = mix(vec3(grey), c, 0.82) * vec3(1.02, 1.02, 0.97) + vec3(0.02, 0.05, 0.09);
+		float low = exp(-max(EYEDIR.y, 0.0) * 7.0);
+		COLOR = mix(c, haze, low * 0.62);
+	}
 }

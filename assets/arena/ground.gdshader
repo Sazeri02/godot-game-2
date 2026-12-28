@@ -1,16 +1,17 @@
 shader_type spatial;
 render_mode diffuse_burley;
-// World-space ground, tiled at two scales so repeats do not show.
+// World-space ground, tiled at two scales so repeats do not show, with offline-rendered shade from trees and stands.
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D macro_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D shade_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D wear_tex : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform vec3 tint : source_color = vec3(1.0);
+uniform vec3 worn : source_color = vec3(0.40, 0.36, 0.20);
 uniform float tile = 0.45;
 uniform float normal_strength = 1.0;
 uniform float macro_amount = 0.35;
-uniform float saturation = 1.0;
-uniform float harrow = 0.0; // raked lines, for sand
-uniform float mown = 0.0; // light and dark mower stripes, for turf
+uniform float mown = 0.0; // light and dark mower stripes
 varying vec3 world;
 
 void vertex() {
@@ -27,16 +28,23 @@ void fragment() {
 	float pick = smoothstep(0.42, 0.58, m2);
 	vec3 a = mix(texture(albedo_tex, p * tile).rgb, texture(albedo_tex, r * p * tile * 0.61).rgb, pick);
 	vec3 n = mix(texture(normal_tex, p * tile).rgb, texture(normal_tex, r * p * tile * 0.61).rgb, pick);
-	float fade = 1.0 - smoothstep(14.0, 60.0, length(VERTEX));
-	float line = sin((p.y + sin(p.x * 0.11) * 0.7) * 34.0);
-	n.y += line * harrow * 0.10 * fade * smoothstep(0.3, 0.6, m);
-	a *= 1.0 + line * harrow * 0.035 * fade;
-	a = mix(vec3(dot(a, vec3(0.3, 0.59, 0.11))), a, saturation) * tint;
+	float grain = dot(a, vec3(0.3, 0.59, 0.11));
+	a *= tint;
 	a *= 1.0 + (m - 0.5) * macro_amount * 2.0 + (m2 - 0.5) * macro_amount;
-	a *= 1.0 + mown * sign(sin(p.x * 0.785)) * 0.10;
-	ALBEDO = a;
-	ROUGHNESS = 0.94;
-	SPECULAR = 0.25;
+	// Rolled one way and then the other, so stripes catch the light.
+	float along = smoothstep(-0.12, 0.12, sin(p.x * 0.6283));
+	float cross_way = smoothstep(-0.12, 0.12, sin(p.y * 0.6283));
+	a *= 1.0 + mown * ((along - 0.5) * 0.30 + (cross_way - 0.5) * 0.14);
+	a = mix(a, a * vec3(1.18, 1.05, 0.62), mown * smoothstep(0.52, 0.75, m) * 0.5);
+	float wear = texture(wear_tex, p / vec2(80.0, 60.0) + 0.5).r * step(abs(p.x), 40.0) * step(abs(p.y), 30.0);
+	wear = smoothstep(0.18, 0.80, wear + (m2 - 0.5) * 0.55 + (grain - 0.18) * 0.9 * step(0.02, wear)) * step(0.01, wear);
+	a = mix(a, worn * (0.55 + grain * 2.2), wear * 0.5);
+	vec2 spot = (p + vec2(100.0, 100.0)) / vec2(200.0, 160.0);
+	float inside = step(abs(spot.x - 0.5), 0.499) * step(abs(spot.y - 0.5), 0.499);
+	vec3 shade = mix(vec3(0.62, 0.66, 0.70), texture(shade_tex, spot).rgb * 1.15, inside);
+	ALBEDO = a * shade;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.2 * shade.g;
 	NORMAL_MAP = n;
-	NORMAL_MAP_DEPTH = normal_strength * mix(0.35, 1.0, fade);
+	NORMAL_MAP_DEPTH = normal_strength * mix(0.35, 1.0, 1.0 - smoothstep(14.0, 60.0, length(VERTEX)));
 }
