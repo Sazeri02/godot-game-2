@@ -25,6 +25,7 @@ var _clods: Array[CPUParticles3D] = []
 var _puffs: Array[CPUParticles3D] = []
 var _next := 0
 var _cannons: Array[CPUParticles3D] = []
+var _chips: CPUParticles3D
 var _prints: MultiMesh
 var _next_print := 0
 var _skeleton: Skeleton3D
@@ -39,6 +40,7 @@ func _ready() -> void:
 		_puffs.append(_make_puffs(noise))
 	_make_prints(noise)
 	_make_cannons()
+	_chips = _make_chips()
 	_make_seeds()
 	if garden:
 		_make_fountain()
@@ -52,7 +54,8 @@ func _process(delta: float) -> void:
 			_horse.connect(&"took_off", func(_fence: Node3D, _quality: StringName) -> void: _burst(_horse.global_position - _forward() * 0.9, 1.25))
 			_horse.connect(&"landed", _on_landed)
 			_find_hooves()
-			_horse.connect(&"rail_knocked", func(_fence: Node3D) -> void: _stir(0.0, 0.0))
+			_horse.connect(&"rail_knocked", _on_rail_knocked)
+			_horse.connect(&"refused", _on_refused)
 	if not is_instance_valid(_round):
 		_round = get_tree().get_first_node_in_group(&"round_state")
 		if _round:
@@ -85,6 +88,28 @@ func _on_round_finished(result: Dictionary) -> void:
 		_stir(1.6, 0.9 if result.get("clear", false) else 0.12)
 		if result.get("clear", false):
 			_fire_cannons()
+
+
+## Sliding to a stop ploughs up the ground under the hind feet.
+func _on_refused(_fence: Node3D, _reason: StringName) -> void:
+	for i in 6:
+		if not is_instance_valid(_horse) or not _horse.is_inside_tree():
+			return
+		var leg: StringName = [&"lh", &"rh"][i % 2]
+		_leave_print(_hoof(leg), 1.0)
+		_burst(_hoof(leg), 1.5)
+		await get_tree().create_timer(0.09, false).timeout
+
+
+## Dust and flakes of paint where the hoof met the pole.
+func _on_rail_knocked(fence: Node3D) -> void:
+	_stir(0.0, 0.0)
+	if not fence:
+		return
+	var at := _horse.global_position + _forward() * 0.4
+	at.y = fence.global_position.y + float(fence.get("height_m") if "height_m" in fence else 1.2)
+	_chips.global_transform = Transform3D(_horse.global_basis.orthonormalized(), at)
+	_chips.restart()
 
 
 func _fire_cannons() -> void:
@@ -254,6 +279,34 @@ func _make_cannons() -> void:
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(p)
 		_cannons.append(p)
+
+
+func _make_chips() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	var flake := BoxMesh.new()
+	flake.size = Vector3(0.035, 0.006, 0.014)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.92, 0.91, 0.87)
+	flake.material = paint
+	p.mesh = flake
+	p.amount = 34
+	p.lifetime = 1.1
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.emitting = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.35, 0.04, 0.05)
+	p.direction = Vector3(0, 0.6, -1)
+	p.spread = 55.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 4.5
+	p.angle_max = 360.0
+	p.angular_velocity_max = 900.0
+	p.scale_amount_min = 0.4
+	p.scale_amount_max = 1.5
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	return p
 
 
 ## Dust that hangs behind for a moment and drifts off.

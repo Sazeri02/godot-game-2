@@ -23,7 +23,7 @@ void fragment() {
 		float start = fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453);
 		vec3 sum = c;
 		for (int i = 0; i < 6; i++) {
-			sum += texture(screen, uv - out_way * pull * 0.075 * (float(i) + start) / 6.0).rgb;
+			sum += texture(screen, uv - out_way * pull * 0.04 * (float(i) + start) / 6.0).rgb;
 		}
 		c = sum / 7.0;
 	} else {
