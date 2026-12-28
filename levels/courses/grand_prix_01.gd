@@ -4,8 +4,8 @@
 extends RefCounted
 
 const NAME := "Grand Prix of Ashbourne"
-## Working-canter speed used to derive the time allowed.
-const SPEED_M_PER_S := 6.25
+## 350 m/min, so a tidy round at working canter can go clear.
+const SPEED_M_PER_S := 5.83
 
 const START := {"position": Vector3(-24, 0, 20), "heading": -90.0}
 const FINISH := {"position": Vector3(19.4, 0, -17.4), "heading": -45.0}
