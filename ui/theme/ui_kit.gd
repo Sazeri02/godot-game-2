@@ -71,6 +71,10 @@ static func button(text: String, primary := false) -> Button:
 		node.add_theme_color_override("font_color", NAVY if primary else IVORY))
 	node.focus_entered.connect(func() -> void: node.add_theme_color_override("font_color", NAVY))
 	node.mouse_entered.connect(node.grab_focus)
+	# A small tick on every press. On the root, so it outlives the screen.
+	node.pressed.connect(func() -> void:
+		if node.is_inside_tree():
+			preload("res://ui/chime.gd").play(node.get_tree().root, [1318.5], -18.0))
 	return node
 
 

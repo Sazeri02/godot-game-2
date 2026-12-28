@@ -65,6 +65,14 @@ static func is_open(index: int) -> bool:
 	return stars(courses()[index - 1].id) > 0
 
 
+## The first open class with no star yet, or null when there is none.
+static func next_course() -> CourseData:
+	for i in courses().size():
+		if is_open(i) and stars(courses()[i].id) == 0:
+			return courses()[i]
+	return null
+
+
 ## 1 for finishing on 8 faults or fewer, 2 for a clear, 3 for a clear within
 ## 92% of the time allowed.
 static func stars_for(result: Dictionary, time_allowed: float) -> int:

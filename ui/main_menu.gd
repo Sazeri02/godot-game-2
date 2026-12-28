@@ -47,6 +47,7 @@ func _ready() -> void:
 	Touch.apply()
 	_ui = CanvasLayer.new()
 	add_child(_ui)
+	_ui.child_entered_tree.connect(_fade_in)
 	show_title()
 
 
@@ -61,12 +62,23 @@ func _process(delta: float) -> void:
 			_camera.look_at(Vector3(sin(_orbit + 1.3) * 10.0, 1.0, 0))
 
 
+## Screens ease in rather than snapping.
+func _fade_in(node: Node) -> void:
+	var control := node as Control
+	if control:
+		control.modulate.a = 0.0
+		control.create_tween().tween_property(control, "modulate:a", 1.0, 0.22)
+
+
 func show_title() -> void:
 	course = CourseData.new()
 	_load_arena()
 	var title := TitleScreen.new()
 	title.ride_pressed.connect(show_course_walk)
 	title.career_pressed.connect(show_career)
+	title.continue_pressed.connect(func(chosen: CourseData) -> void:
+		course = chosen
+		show_course_walk())
 	title.daily_pressed.connect(show_daily)
 	title.school_pressed.connect(show_lesson.bind(0))
 	title.rosettes_pressed.connect(show_rosettes)
