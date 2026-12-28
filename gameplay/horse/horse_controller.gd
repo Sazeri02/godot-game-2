@@ -17,20 +17,23 @@ signal refused(fence: Node3D, reason: StringName)
 
 enum State { RIDING, JUMPING, REFUSING }
 
-const TAKEOFF_PHASE := 0.86  ## Suspension, just after the leading foreleg lifts.
+## Where in the stride the hind legs finish their push, and where the forelegs land again.
+const TAKEOFF_PHASE := 0.15
+const LANDING_PHASE := 0.3
+const REFUSAL_TIME := 1.2
 ## Footfall times within one stride for each gait, in the order they land.
 const FOOTFALLS := {
 	HorsePose.Gait.REIN_BACK: {&"lh": 0.0, &"rf": 0.02, &"rh": 0.5, &"lf": 0.52},
 	HorsePose.Gait.WALK: {&"lh": 0.0, &"lf": 0.25, &"rh": 0.5, &"rf": 0.75},
 	HorsePose.Gait.TROT: {&"lh": 0.0, &"rf": 0.01, &"rh": 0.5, &"lf": 0.51},
 	HorsePose.Gait.CANTER: {&"lh": 0.0, &"rh": 0.2, &"lf": 0.22, &"rf": 0.42},
-	HorsePose.Gait.GALLOP: {&"lh": 0.0, &"rh": 0.12, &"lf": 0.3, &"rf": 0.44},
+	HorsePose.Gait.GALLOP: {&"lh": 0.0, &"rh": 0.12, &"lf": 0.32, &"rf": 0.45},
 }
+const LEFT_CANTER_FOOTFALLS := {&"rh": 0.8, &"lh": 0.0, &"rf": 0.02, &"lf": 0.22}
 
 @export var tuning: HorseTuning
 ## Off while a menu, countdown or cutscene owns the horse.
 @export var accepts_input := true
-@export var visual_path: NodePath = ^"Visual"
 
 var state := State.RIDING
 var speed := 0.0
@@ -51,6 +54,7 @@ var _vertical := 0.0
 var _jump_armed := false
 var _pushed_off := false
 var _held := 0.0
+var _lead_wish := 0.0  ## seconds spent bending against the current lead
 var _air_time := 0.0
 var _plan: JumpSolver.Plan
 var _jump: Dictionary = {}
@@ -73,7 +77,8 @@ func _ready() -> void:
 		tuning = HorseTuning.new()
 	_spawn = global_transform
 	floor_snap_length = 0.35
-	_visual = get_node_or_null(visual_path) as HorseVisual
+	_visual = HorseVisual.create()
+	add_child(_visual)
 
 
 ## Drives the horse from code. steer and pace are -1..1, positive steer is left. gait steps the
@@ -267,13 +272,25 @@ func _advance_stride(delta: float) -> void:
 	pose.stride_length = length
 	var step := pace * delta / length
 	pose.phase = fposmod(pose.phase + (step if speed > 0.0 else -step), 1.0)
+	_update_lead(delta, pose.phase < before)
 	if speed > 0.0:
 		_pushed_off = fposmod(TAKEOFF_PHASE - before, 1.0) < step
 		_emit_footfalls(before, step, clampf(pace / 8.0, 0.2, 1.0))
 
 
+## The horse changes lead by itself, between two strides, when it has bent the other way for a while.
+func _update_lead(delta: float, new_stride: bool) -> void:
+	var against := _steer * pose.lead > 0.25  # Positive steer is left, positive lead is right.
+	_lead_wish = _lead_wish + delta if against else 0.0
+	if _lead_wish > 0.25 and new_stride and distance_to_takeoff > pose.stride_length * 1.5:
+		pose.lead = -pose.lead
+		_lead_wish = 0.0
+
+
 func _emit_footfalls(before: float, step: float, strength: float) -> void:
 	var beats: Dictionary = FOOTFALLS.get(pose.gait, {})
+	if pose.gait == HorsePose.Gait.CANTER and pose.lead < 0:
+		beats = LEFT_CANTER_FOOTFALLS
 	for leg: StringName in beats:
 		if fposmod(beats[leg] - before, 1.0) < step:
 			footfall.emit(leg, strength)
@@ -363,6 +380,16 @@ func _consider_jump() -> bool:
 	return false
 
 
+## Will this stride end in a takeoff? Lets the model start its last push in time.
+func _is_jump_coming() -> bool:
+	if approach == null or state != State.RIDING or pose.gait < HorsePose.Gait.CANTER:
+		return false
+	var to_push := fposmod(TAKEOFF_PHASE - pose.phase, 1.0) * pose.stride_length
+	var room_after := approach.distance - to_push - pose.stride_length - tuning.min_takeoff_distance()
+	return to_push < 0.5 * pose.stride_length and distance_to_takeoff - to_push <= tuning.max_long \
+			and (_jump_armed or room_after < 0.0) and _reason_to_refuse() == &""
+
+
 func _reason_to_refuse() -> StringName:
 	if approach.cos_angle < cos(deg_to_rad(tuning.max_jump_angle_deg)):
 		return &"angle"
@@ -435,8 +462,10 @@ func _land() -> void:
 	speed *= lerpf(0.97, 0.85, clumsy)
 	balance = clampf(balance - 0.08 - 0.35 * clumsy, 0.0, 1.0)
 	state = State.RIDING
-	pose.phase = 0.0
+	pose.phase = LANDING_PHASE
 	pose.since_landing = 0.0
+	if absf(_steer) > 0.25:
+		pose.lead = -1 if _steer > 0.0 else 1  # Lands already bending toward the next fence.
 	landed.emit(impact)
 	footfall.emit(&"lf", 1.0)
 	footfall.emit(&"rf", 1.0)
@@ -458,7 +487,7 @@ func _refuse(delta: float) -> void:
 	balance = move_toward(balance, 0.3, delta)
 	_yaw_rate = 0.0
 	_move(delta)
-	if speed == 0.0 and _refusal_time > 0.9:
+	if speed == 0.0 and _refusal_time > REFUSAL_TIME:
 		state = State.RIDING
 
 
@@ -469,6 +498,7 @@ func _update_pose(delta: float) -> void:
 	pose.balance = balance
 	pose.refusing = state == State.REFUSING
 	pose.airborne = state == State.JUMPING
+	pose.jump_coming = _is_jump_coming()
 	pose.since_landing += delta
 	pose.turn = _steer
 	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.55

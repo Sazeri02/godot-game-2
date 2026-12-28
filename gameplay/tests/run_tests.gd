@@ -127,7 +127,7 @@ func _test_hopeless_takeoff() -> void:
 	_canter()
 	# Stand the horse right in front of the fence at canter: only a short, deep takeoff is left.
 	_horse.global_position.z = -17.0
-	_horse.pose.phase = 0.9
+	_horse.pose.phase = HorseController.TAKEOFF_PHASE + 0.04
 	await _ride_for(3.0, 0.0, 0.0)
 	_check(_jumps.size() == 1 and _jumps[0]["quality"] == &"deep" and _jumps[0]["rail_down"],
 			"getting too deep takes the rail down %s" % [_brief()])
