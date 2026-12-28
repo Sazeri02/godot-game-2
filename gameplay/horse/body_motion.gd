@@ -114,11 +114,13 @@ func _follow(pose: HorsePose) -> void:
 	pitch.target = 0.05 * braking + 0.015 * driving + 0.055 * sitting
 	rider.target = 0.10 * driving - 0.12 * braking
 	neck.target = 0.06 * driving - 0.05 * braking
-	# Backing off: weight behind, head up, and the rider sits up with it.
-	heave.target -= 0.08 * pose.doubt
-	pitch.target += 0.12 * pose.doubt
-	neck.target -= pose.doubt * (0.85 + 0.35 * sin(pose.phase * TAU))
-	rider.target -= 0.08 * pose.doubt
+	# Backing off: weight behind, head up, and the rider sits up with it. A horse that has made up its mind
+	# to go lets the neck out again, and the jump raises the head by itself.
+	var unsure := pose.doubt * (0.25 if pose.jump_coming else 1.0)
+	heave.target -= 0.08 * unsure
+	pitch.target += 0.12 * unsure
+	neck.target -= unsure * (0.85 + 0.35 * sin(pose.phase * TAU))
+	rider.target -= 0.08 * unsure
 	# Wound up: a higher, shorter neck.
 	neck.target -= 0.16 * maxf(pose.tension - 0.25, 0.0)
 	# A pat takes the rider's shoulders down over the neck for a moment.
