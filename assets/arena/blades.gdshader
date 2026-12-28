@@ -5,7 +5,7 @@ uniform sampler2D macro_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D shade_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D wear_tex : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform float patch_size = 26.0;
-uniform vec3 tint : source_color = vec3(0.275, 0.35, 0.15);
+uniform vec3 tint : source_color = vec3(0.285, 0.342, 0.158);
 varying vec3 tone;
 
 void vertex() {

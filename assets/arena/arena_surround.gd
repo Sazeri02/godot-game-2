@@ -89,8 +89,8 @@ func _light() -> void:
 	sun.shadow_blur = 1.2
 	sun.shadow_normal_bias = 1.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 60.0
-	sun.directional_shadow_split_1 = 0.18
+	sun.directional_shadow_max_distance = 48.0
+	sun.directional_shadow_split_1 = 0.22
 	# Light bounced back from the pale house front, so the side away from the sun keeps its shape.
 	var bounce := DirectionalLight3D.new()
 	bounce.name = "Bounce"
@@ -125,13 +125,18 @@ func _buildings() -> void:
 					if old.albedo_texture:
 						material.set_shader_parameter("albedo_tex", old.albedo_texture)
 					material.set_shader_parameter("light_tex", load(DIR + lights[title]))
+					if old.resource_name == "Concrete":
+						material.set_shader_parameter("grey", 0.8)
+						material.set_shader_parameter("albedo", Color(1.75, 1.70, 1.60))
+					elif title == "Grandstand" and old.resource_name in ["WhitePaint", "LightSteel"]:
+						material.set_shader_parameter("steady", 0.85)
 					node.set_surface_override_material(s, material)
 
 
 func _ground() -> void:
-	var turf := {"tint": Color(0.56, 0.655, 0.46), "tile": 0.55, "macro_amount": 0.18}
+	var turf := {"tint": Color(0.585, 0.645, 0.465), "tile": 0.55, "macro_amount": 0.18}
 	_plane(Vector2(80, 60), 0.0, _ground_material("turf", turf.merged({"mown": 1.0, "wear_tex": load(DIR + "ring_wear.jpg")})))
-	_plane(Vector2(1600, 1600), -0.05, _ground_material("turf", turf.merged({"tint": Color(0.50, 0.62, 0.42), "macro_amount": 0.3}, true)))
+	_plane(Vector2(1600, 1600), -0.05, _ground_material("turf", turf.merged({"tint": Color(0.525, 0.605, 0.42), "macro_amount": 0.3}, true)))
 	# Gravel walk between the ring and the stand and tents.
 	var gravel := _ground_material("sand", {"tint": Color(1.05, 0.95, 0.80), "tile": 0.9, "macro_amount": 0.2})
 	_plane(Vector2(88, 3.2), -0.02, gravel, Vector3(0, 0, 32.1))
@@ -178,7 +183,7 @@ func _blades() -> void:
 			tool.set_normal(Vector3.UP)
 			tool.add_vertex(corner[0])
 	var spots: Array = []
-	for i in 11000:
+	for i in 7500:
 		var turn := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.35))
 		spots.append(Transform3D(turn, Vector3(_rng.randf() * PATCH, 0, _rng.randf() * PATCH)))
 	var material := ShaderMaterial.new()
@@ -259,6 +264,7 @@ func _people(spots: Array, picks: Array[Color]) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load(DIR + "people.gdshader")
 	material.set_shader_parameter("sheet", load(DIR + "people.webp"))
+	material.set_shader_parameter("dye", load(DIR + "people_dye.webp"))
 	_crowd.append(material)
 	_scatter(_card(), spots, material, picks)
 

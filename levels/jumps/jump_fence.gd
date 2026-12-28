@@ -41,6 +41,7 @@ func _ready() -> void:
 		add_child(FenceKit.wall(width_m, height_m - 0.22, accent))
 	_build_clear_zone()
 	_build_dressing()
+	FenceKit.gather(self)
 
 
 ## Each entry is (z offset, top pole height), approach side first.
