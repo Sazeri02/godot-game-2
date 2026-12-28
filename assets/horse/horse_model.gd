@@ -7,6 +7,8 @@ const LOOPS: Array[StringName] = [&"idle", &"walk", &"trot", &"canter_r", &"cant
 const META_PATH := "res://assets/horse/horse_meta.json"
 ## How often the weave repeats across the jacket's own picture layout.
 const CLOTH_REPEATS := 85.0
+## How much of the horse's own speed the tail does not feel.
+const TAIL_SHELTER := 0.5
 
 ## How each horse is turned out. "hair" tints the pale hair picture; without it the hair stays black.
 const LOOKS := {
@@ -61,6 +63,8 @@ var _horse := &"juniper"
 var _jacket := &"navy"
 var _tack := &"havana"
 var _pad := &""
+var _air := Node3D.new()
+var _was := Vector3.ZERO
 
 
 ## Gives the horse the coat, mane, tail and saddle pad of one of the horses in LOOKS.
@@ -170,10 +174,23 @@ func _loosen_tail() -> void:
 	swing.set_end_bone_name(0, _bone("DEF-tail_hair_04"))
 	swing.set_extend_end_bone(0, true)
 	swing.set_end_bone_length(0, 0.3)
-	swing.set_stiffness(0, 1.1)
-	swing.set_drag(0, 0.42)
-	swing.set_gravity(0, 1.4)
+	swing.set_stiffness(0, 1.9)
+	swing.set_drag(0, 0.34)
+	swing.set_gravity(0, 0.9)
 	swing.set_radius(0, 0.03)
+	# In plain world space the tail would stand out like a board at a canter: hair is heavier than that.
+	_air.top_level = true
+	add_child(_air)
+	swing.set_center_from(0, SpringBoneSimulator3D.CENTER_FROM_NODE)
+	swing.set_center_node(0, swing.get_path_to(_air))
+	_was = global_position
+
+
+## Moves the air the tail hangs in most of the way with the horse, so only the rest of the speed pulls at it.
+func _process(_delta: float) -> void:
+	var moved := global_position - _was
+	_was = global_position
+	_air.position += Vector3(moved.x, moved.y * 0.55, moved.z) * Vector3(TAIL_SHELTER, 1.0, TAIL_SHELTER)
 
 
 func _bone(start: String) -> String:
