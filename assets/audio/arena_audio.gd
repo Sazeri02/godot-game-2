@@ -16,6 +16,9 @@ var _next_hoof := 0
 var _last_hoof := -1
 var _steps := 0
 var _voice: AudioStreamPlayer3D
+var _tack: AudioStreamPlayer3D
+var _body: AudioStreamPlayer3D
+var _swell := 0.0
 var _impact: AudioStreamPlayer3D
 var _crowd: AudioStreamPlayer
 var _reaction: AudioStreamPlayer
@@ -29,7 +32,10 @@ var _bell: AudioStreamPlayer
 func _ready() -> void:
 	for i in 5:
 		_hooves.append(_at_horse(14.0))
+	add_to_group(&"arena_life")
 	_voice = _at_horse(9.0)
+	_tack = _at_horse(7.0)
+	_body = _at_horse(26.0)
 	_impact = _at_horse(24.0)
 	_crowd = _flat("crowd_loop", ambience_db, true)
 	_crowd.play()
@@ -53,6 +59,9 @@ func _process(delta: float) -> void:
 			_horse.connect(&"rail_rubbed", _on_rail.bind(false))
 			_horse.connect(&"rail_knocked", _on_rail.bind(true))
 			_horse.connect(&"refused", _on_refused)
+			_horse.connect(&"jump_finished", _on_jump_finished)
+			if _horse.has_signal(&"stumbled"):
+				_horse.connect(&"stumbled", _on_stumbled)
 	if not is_instance_valid(_round):
 		_round = get_tree().get_first_node_in_group(&"round_state")
 		if _round:
@@ -63,6 +72,8 @@ func _process(delta: float) -> void:
 			player.global_position = here
 		_voice.global_position = here + Vector3.UP
 		_impact.global_position = here
+		_body.global_position = here
+		_tack.global_position = here + Vector3.UP * 0.7
 		_follow_ride(delta)
 
 
@@ -73,7 +84,14 @@ func _follow_ride(delta: float) -> void:
 	_wind.pitch_scale = lerpf(0.8, 1.15, pace)
 	var near: bool = _horse.get("strides_to_takeoff") < 3.5 and pace > 0.2
 	_hush = move_toward(_hush, 1.0 if near else 0.0, delta * (1.6 if near else 0.7))
-	_crowd.volume_db = ambience_db - 7.0 * _hush
+	_swell = move_toward(_swell, 0.0, delta * 0.16)
+	_crowd.volume_db = ambience_db - 7.0 * _hush + 9.0 * _swell
+
+
+## Lifts the stands for a moment, 0 to 1. Reached through the group "arena_life", as in ArenaLife.
+func excite(amount: float) -> void:
+	_swell = maxf(_swell, amount)
+	_react("cheer_short_%d" % randi_range(1, 2), lerpf(-15.0, -3.0, clampf(amount, 0.0, 1.0)))
 
 
 ## Call when the starting bell goes.
@@ -94,26 +112,49 @@ func _on_footfall(_leg: StringName, strength: float) -> void:
 	player.play()
 	# A working horse breathes out once a stride.
 	_steps += 1
+	if strength > 0.35 and _steps % 4 == 1:
+		_play(_tack, "tack_%d" % randi_range(1, 3), -15.0 + 5.0 * strength)
 	if strength > 0.55 and _steps % 4 == 0 and not _voice.playing:
 		_say("breath", -12.0)
 
 
 func _on_took_off(_fence: Node3D, _quality: StringName) -> void:
 	_say("breath", -4.0)
+	_play(_body, "takeoff", -7.0)
 
 
 func _on_landed(impact: float) -> void:
 	_impact.stream = _sound("landing")
 	_impact.volume_db = lerpf(-6.0, 3.0, clampf(impact, 0.0, 1.0))
 	_impact.play()
+	_play(_body, "landing_heavy", lerpf(-9.0, 2.0, clampf(impact, 0.0, 1.0)))
 	if randf() < 0.3:
 		_say("snort_%d" % randi_range(1, 3), -5.0)
+
+
+## A clean jump gets a burst from the stands, a perfect one a bigger one.
+func _on_jump_finished(jump: Dictionary) -> void:
+	if jump.get("rail_down", false):
+		return
+	var perfect: bool = jump.get("quality", &"") == &"perfect"
+	_swell = maxf(_swell, 0.45 if perfect else 0.2)
+	_react("cheer_short_%d" % randi_range(1, 2), -10.0 if perfect else -17.0)
+
+
+func _on_stumbled(strength: float) -> void:
+	_play(_body, "landing_heavy", lerpf(-8.0, 1.0, strength))
+	_say("snort_%d" % randi_range(1, 3), -3.0)
+	_react("gasp", lerpf(-16.0, -6.0, strength))
 
 
 func _on_rail(fence: Node3D, fell: bool) -> void:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = _sound("pole_fall_%d" % randi_range(1, 2) if fell else "pole_rattle")
 	player.unit_size = 18.0
+	# A brush ticks, a clout cracks.
+	var hit: float = _horse.get("hit_strength") if "hit_strength" in _horse else 0.6
+	player.volume_db = lerpf(-9.0, 3.0, hit)
+	player.pitch_scale = lerpf(1.14, 0.90, hit) * randf_range(0.97, 1.03)
 	player.finished.connect(player.queue_free)
 	add_child(player)
 	player.global_position = fence.global_position + Vector3.UP if fence else _horse.global_position
@@ -140,6 +181,13 @@ func _on_round_finished(result: Dictionary) -> void:
 	tween.tween_interval(7.0 if clear else 2.5)
 	tween.tween_property(_applause, "volume_db", -50.0, 3.0)
 	tween.tween_callback(_applause.stop)
+
+
+func _play(player: AudioStreamPlayer3D, sound: String, volume: float) -> void:
+	player.stream = _sound(sound)
+	player.volume_db = volume + randf_range(-1.0, 1.0)
+	player.pitch_scale = randf_range(0.94, 1.06)
+	player.play()
 
 
 func _say(sound: String, volume: float) -> void:
