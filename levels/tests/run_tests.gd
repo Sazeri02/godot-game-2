@@ -32,6 +32,12 @@ func _initialize() -> void:
 	check(knocks[0] == 1, "a knocked fence reports once, got %d" % knocks[0])
 	first.reset()
 	check(not first.knocked, "reset rebuilds")
+	# Every CC BY source in the asset list is credited in the game.
+	var credits: String = load("res://ui/screens/credits_screen.gd").text()
+	for line in FileAccess.get_file_as_string("res://assets/CREDITS.md").split("\n"):
+		if "[CC BY" in line:
+			var source := line.split("|")[3].get_slice("](", 1).get_slice(")", 0)
+			check(source in credits, "credits screen names " + source)
 	print("levels: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	quit(mini(_failed, 1))
 
