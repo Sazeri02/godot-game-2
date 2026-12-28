@@ -343,6 +343,7 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 	if not result.eliminated and not _is_daily():
 		card.tag = "%s of %d%s" % [_ordinal(place), card.standings.size(),
 			"" if card.tag.is_empty() else "   ·   " + card.tag]
+	card.hook = _near_miss(result, card.standings, place)
 	var banner := _banner(result, card, place, jump_off)
 	await banner.done
 	if not is_instance_valid(state) or not is_instance_valid(banner):
@@ -358,6 +359,21 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 	card.replay = true
 	screen.offer_replay()
 	screen.replay_pressed.connect(_watch.bind(state, card))
+
+
+## How close it was, to send the rider straight back out.
+func _near_miss(result: Dictionary, standings: Array, place: int) -> String:
+	if result.eliminated:
+		return ""
+	if result.faults > 0:
+		if result.faults == 4 and result.get("time_faults", 0) == 0:
+			return "One fence from a clear round"
+		if result.get("jumping_faults", 0) == 0:
+			return "%.2f s over the time from a clear round" % (result.time - result.time_allowed)
+	elif place > 1:
+		var ahead: Dictionary = standings[place - 2]
+		return "%.2f s behind %s" % [result.time - ahead.time, ahead.name]
+	return ""
 
 
 func _banner(result: Dictionary, card: Dictionary, place: int, jump_off: bool) -> FinishBanner:
@@ -399,6 +415,7 @@ func show_result(card: Dictionary) -> ResultScreen:
 	screen.has_jump_off = card.jump_off
 	screen.note = card.get("note", "")
 	screen.tag = card.get("tag", "")
+	screen.hook = card.get("hook", "")
 	screen.retry_pressed.connect(start_round)
 	screen.jump_off_pressed.connect(start_round.bind(true))
 	screen.title_pressed.connect(_leave)

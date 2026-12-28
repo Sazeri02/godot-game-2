@@ -14,6 +14,8 @@ var has_jump_off := false
 var note := ""
 ## The placing and any new best, over the headline.
 var tag := ""
+## How near a clear round or the next place was.
+var hook := ""
 
 var _replay: Button
 
@@ -62,6 +64,8 @@ func _ready() -> void:
 	column.add_child(UIKit.rule(120))
 	if not tag.is_empty():
 		column.add_child(UIKit.label(tag, 26, UIKit.BRASS, UIKit.SANS_BOLD))
+	if not hook.is_empty():
+		column.add_child(UIKit.label(hook, 20, UIKit.IVORY))
 	if stars >= 0:
 		var row := Stars.make(stars, 3, 18.0)
 		column.add_child(row)
