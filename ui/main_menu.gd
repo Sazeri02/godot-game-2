@@ -37,6 +37,9 @@ var _ui: CanvasLayer
 var _track: MultiMeshInstance3D
 var _orbit := 0.6
 var _walking := false
+## On the title screen a horse and rider stand before the house.
+var _portrait := false
+var _drift := 0.0
 ## The other riders in the round being ridden.
 var _field: Array = []
 ## The course being ridden.
@@ -55,7 +58,13 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _camera and _camera.current:
 		_orbit += delta * 0.035
-		if _walking:
+		if _portrait:
+			# A slow drift, a few metres across and back.
+			_drift += delta
+			var aside := Vector3(sin(_drift * 0.07) * 1.5, 0, 0)
+			_camera.position = Vector3(-3.6, 1.35, 20.6) + aside
+			_camera.look_at(Vector3(-4.0, 1.62, 14) + aside)
+		elif _walking:
 			_camera.position = Vector3(sin(_orbit * 0.6) * 10.0, 62.0, 33.0)
 			_camera.look_at(Vector3(0, 0, 2))
 		else:
@@ -74,6 +83,7 @@ func _fade_in(node: Node) -> void:
 func show_title() -> void:
 	course = CourseData.new()
 	_load_arena()
+	_stand_horse()
 	var title := TitleScreen.new()
 	title.ride_pressed.connect(show_course_walk)
 	title.career_pressed.connect(show_career)
@@ -102,6 +112,18 @@ func show_rosettes() -> void:
 	var wall := RosetteWall.new()
 	wall.back_pressed.connect(show_title)
 	_ui.add_child(wall)
+
+
+## The player's horse, in the player's outfit, behind the menu.
+func _stand_horse() -> void:
+	var model := (load(MODEL_PATH) as PackedScene).instantiate() as HorseModel
+	model.position = Vector3(-2.6, 0, 14)
+	model.rotation_degrees.y = -68
+	arena.add_child(model)
+	model.wear(Career.horse())
+	Tack.dress(arena)
+	_portrait = true
+	_camera.fov = 33
 
 
 ## A horse stands by the grandstand to be dressed.
@@ -510,6 +532,7 @@ func _clear_ui() -> void:
 func _load_arena() -> void:
 	_clear_ui()
 	_walking = false
+	_portrait = false
 	if arena:
 		# Out of the tree at once, so group lookups only find the new one.
 		remove_child(arena)
@@ -523,6 +546,7 @@ func _load_arena() -> void:
 		_camera.fov = 55
 		_camera.far = 500
 		add_child(_camera)
+	_camera.fov = 55
 	_camera.make_current()
 
 
