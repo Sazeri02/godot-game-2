@@ -158,13 +158,18 @@ func _test_thumbs() -> void:
 	_check(absf(_horse.rotation.y - settled) < 0.02, "and lifting it rides straight on")
 	_horse.global_position = Vector3(0, 0, -45)
 	_horse.rotation.y = 0.0
+	var pressed := false
 	var armed := false
 	for i in 60 * 6:
 		var offs := _horse.coming_push_offs()
-		if not armed and not offs.is_empty() and absf(offs[0]) < 0.6:
+		# Where the strides fall depends on the ride so far, so press for whichever comes closest.
+		if not pressed and not offs.is_empty() and offs[0] < 2.0 \
+				and (offs.size() == 1 or absf(offs[0]) <= absf(offs[1])):
+			pressed = true
 			_thumb(1, pads._jump_centre(), true)
-			await process_frame
-			armed = _horse._jump_armed
+			for frame in 3:
+				await process_frame
+				armed = armed or _horse._jump_armed
 			_thumb(1, pads._jump_centre(), false)
 		await physics_frame
 	_check(armed and _jumps.size() == 1, "the Jump button jumps")
