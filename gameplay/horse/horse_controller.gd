@@ -30,6 +30,8 @@ enum State { RIDING, JUMPING, REFUSING }
 const TAKEOFF_PHASE := 0.15
 const LANDING_PHASE := 0.3
 const REFUSAL_TIME := 1.2
+## After a stop the horse has to get this far from the fence before coming again counts, in metres.
+const FRESH_START := 6.0
 ## Footfall times within one stride for each gait, in the order they land.
 const FOOTFALLS := {
 	HorsePose.Gait.REIN_BACK: {&"lh": 0.0, &"rf": 0.02, &"rh": 0.5, &"lf": 0.52},
@@ -83,6 +85,7 @@ var _just_landed := false
 var _combination: FenceView  ## the next part of a double, seen on landing from the one before
 var _refusal_time := 0.0
 var _refusal_braking := 0.0
+var _stood_at: FenceView  ## the fence it stopped at and is still standing in front of
 var _slides_into: FenceView  ## the fence a late refusal is about to take down
 var _fences: Dictionary = {}
 var _spawn: Transform3D
@@ -161,6 +164,7 @@ func respawn(at: Variant = null) -> void:
 	_held = 0.0
 	_jump_fence = null
 	_slides_into = null
+	_stood_at = null
 	approach = null
 	if bond != null:
 		bond.begin_round()
@@ -416,6 +420,9 @@ func _look_for_fence() -> void:
 	worry_ahead = null
 	distance_to_takeoff = INF
 	strides_to_takeoff = INF
+	if _stood_at != null and (not is_instance_valid(_stood_at.node)
+			or _stood_at.node.global_position.distance_to(global_position) > FRESH_START):
+		_stood_at = null
 	if state != State.RIDING:
 		return
 	var ahead := forward()
@@ -476,6 +483,13 @@ func _consider_jump() -> bool:
 	var closest := tuning.min_takeoff_distance()
 	var stop_at := tuning.refusal_stop_distance + speed * speed / (2.0 * tuning.refusal_braking)
 	var no := _reason_to_refuse()
+	if no != &"" and approach.fence == _stood_at:
+		# Still the same stop. It will not go on from here, only turn away or step back.
+		speed = move_toward(speed, 0.0, tuning.refusal_braking * get_physics_process_delta_time())
+		if approach.distance <= tuning.refusal_stop_distance + 0.3:
+			speed = 0.0
+			asked_gait = mini(asked_gait, HorsePose.Gait.HALT) as HorsePose.Gait
+		return false
 	if no != &"":
 		if approach.distance <= stop_at + 0.1:
 			_start_refusal(no)
@@ -632,6 +646,7 @@ func _land() -> void:
 
 func _start_refusal(reason: StringName) -> void:
 	state = State.REFUSING
+	_stood_at = approach.fence
 	_refusal_time = 0.0
 	_jump_armed = false
 	_refusal_braking = tuning.refusal_braking
