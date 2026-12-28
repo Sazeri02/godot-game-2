@@ -2,6 +2,12 @@ class_name ArenaLife
 extends Node3D
 ## Things that move because of the round: the crowd's mood, turf kicked up by hooves, drifting seeds, the fountain.
 
+## Colours of what the hooves throw up.
+@export var footing_dark := Color(0.10, 0.06, 0.03)
+@export var footing_light := Color(0.14, 0.20, 0.05)
+## Seeds on the air and a playing fountain, for shows on the lawn.
+@export var garden := true
+
 @onready var _surround: ArenaSurround = get_parent()
 var _horse: Node3D
 var _round: Node
@@ -15,7 +21,8 @@ func _ready() -> void:
 	for i in 6:
 		_clods.append(_make_clods())
 	_make_seeds()
-	_make_fountain()
+	if garden:
+		_make_fountain()
 
 
 func _process(delta: float) -> void:
@@ -88,19 +95,19 @@ func _make_clods() -> CPUParticles3D:
 	p.scale_amount_min = 0.4
 	p.scale_amount_max = 1.5
 	var colours := Gradient.new()
-	colours.set_color(0, Color(0.10, 0.06, 0.03))
-	colours.set_color(1, Color(0.14, 0.20, 0.05))
+	colours.set_color(0, footing_dark)
+	colours.set_color(1, footing_light)
 	p.color_initial_ramp = colours
 	add_child(p)
 	return p
 
 
-## Seeds and midges that catch the low sun.
+## Seeds and midges that catch the low sun, or dust in the floodlights.
 func _make_seeds() -> void:
 	var p := CPUParticles3D.new()
 	var dot := QuadMesh.new()
 	dot.size = Vector2(0.022, 0.022)
-	dot.material = _soft(Color(1.0, 0.93, 0.74, 0.75), true)
+	dot.material = _soft(Color(1.0, 0.93, 0.74, 0.75) if garden else Color(0.80, 0.88, 1.0, 0.30), true)
 	p.mesh = dot
 	p.amount = 260
 	p.lifetime = 14.0

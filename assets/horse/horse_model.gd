@@ -6,6 +6,14 @@ extends Node3D
 const LOOPS: Array[StringName] = [&"idle", &"walk", &"trot", &"canter_r", &"canter_l", &"gallop"]
 const META_PATH := "res://assets/horse/horse_meta.json"
 
+## How each horse is turned out. "hair" tints the pale hair picture; without it the hair stays black.
+const LOOKS := {
+	&"juniper": {},
+	&"comet": {"coat": "coat_comet", "hair": Color(0.60, 0.60, 0.62), "pad": Color(0.06, 0.09, 0.22), "trim": Color(0.80, 0.80, 0.80)},
+	&"bramble": {"coat": "coat_bramble", "hair": Color(0.52, 0.27, 0.13), "pad": Color(0.05, 0.17, 0.10), "trim": Color(0.75, 0.62, 0.32)},
+	&"atlas": {"coat": "coat_atlas", "pad": Color(0.42, 0.04, 0.08), "trim": Color(0.85, 0.83, 0.78)},
+}
+
 ## Turn off to see the horse alone.
 @export var rider_visible := true:
 	set(value):
@@ -16,6 +24,34 @@ const META_PATH := "res://assets/horse/horse_meta.json"
 @onready var animation_player: AnimationPlayer = $Model/AnimationPlayer
 @onready var skeleton: Skeleton3D = find_child("Skeleton3D", true, false)
 @onready var saddle_socket: BoneAttachment3D = $SaddleSocket
+
+
+## Gives the horse the coat, mane, tail and saddle pad of one of the horses in LOOKS.
+func wear(horse: StringName) -> void:
+	var look: Dictionary = LOOKS.get(horse, {})
+	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		for s in part.mesh.get_surface_count():
+			part.set_surface_override_material(s, _turned_out(part.mesh.surface_get_material(s) as BaseMaterial3D, look))
+
+
+## A changed copy of `material`, or null when this look leaves it alone.
+func _turned_out(material: BaseMaterial3D, look: Dictionary) -> BaseMaterial3D:
+	var changed := material.duplicate() as BaseMaterial3D
+	match material.resource_name:
+		"HorseBody" when look.has("coat"):
+			changed.albedo_texture = load("res://assets/horse/%s.webp" % look.coat)
+		"Horse_Hair_Mat" when look.has("hair"):
+			changed.albedo_texture = load("res://assets/horse/hair_pale.webp")
+			changed.albedo_color = look.hair
+		"HorseBraids" when look.has("hair"):
+			changed.albedo_color = (look.hair as Color).darkened(0.3)
+		"SaddlePad" when look.has("pad"):
+			changed.albedo_color = look.pad
+		"PadTrim" when look.has("trim"):
+			changed.albedo_color = look.trim
+		_:
+			return null
+	return changed
 
 
 static func load_meta() -> Dictionary:

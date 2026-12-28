@@ -22,14 +22,7 @@ var _crowd: Array[ShaderMaterial] = []
 
 func _ready() -> void:
 	_rng.seed = 11
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.012
-	noise.fractal_octaves = 4
-	_macro = NoiseTexture2D.new()
-	_macro.width = 256
-	_macro.height = 256
-	_macro.seamless = true
-	_macro.noise = noise
+	_make_macro()
 	_light()
 	_buildings()
 	_ground()
@@ -39,6 +32,18 @@ func _ready() -> void:
 	_standing()
 	_flags()
 	_hedges()
+
+
+## Soft, large blotches that break up every ground.
+func _make_macro() -> void:
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.012
+	noise.fractal_octaves = 4
+	_macro = NoiseTexture2D.new()
+	_macro.width = 256
+	_macro.height = 256
+	_macro.seamless = true
+	_macro.noise = noise
 
 
 ## How lively the spectators are: the share clapping, and the share on their feet cheering.
@@ -87,7 +92,7 @@ func _light() -> void:
 	sun.light_angular_distance = 0.6
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.2
-	sun.shadow_normal_bias = 1.0
+	sun.shadow_normal_bias = 2.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 48.0
 	sun.directional_shadow_split_1 = 0.22
@@ -260,11 +265,12 @@ func _standing() -> void:
 	_people(spots, picks)
 
 
-func _people(spots: Array, picks: Array[Color]) -> void:
+func _people(spots: Array, picks: Array[Color], light := Vector3.ONE) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load(DIR + "people.gdshader")
 	material.set_shader_parameter("sheet", load(DIR + "people.webp"))
 	material.set_shader_parameter("dye", load(DIR + "people_dye.webp"))
+	material.set_shader_parameter("light", light)
 	_crowd.append(material)
 	_scatter(_card(), spots, material, picks)
 

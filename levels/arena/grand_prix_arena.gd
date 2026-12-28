@@ -5,7 +5,11 @@ class_name GrandPrixArena
 extends Node3D
 
 const FenceScene := preload("res://levels/jumps/jump_fence.tscn")
-const SurroundScene := preload("res://assets/arena/arena_surround.tscn")
+## What is around the ring at each venue. Loaded when needed, so only one is ever in memory.
+const SURROUNDS := {
+	"ashbourne": "res://assets/arena/arena_surround.tscn",
+	"floodlit": "res://assets/arena/night/night_surround.tscn",
+}
 const HALF_X := 40.0
 const HALF_Z := 30.0
 
@@ -25,7 +29,7 @@ func _ready() -> void:
 	if time_allowed_s <= 0.0:
 		time_allowed_s = data.time_allowed_s()
 	if scenery:
-		var surround := SurroundScene.instantiate()
+		var surround := (load(SURROUNDS.get(data.venue, SURROUNDS.ashbourne)) as PackedScene).instantiate()
 		surround.name = "Surround"
 		add_child(surround)
 	_build_collision()

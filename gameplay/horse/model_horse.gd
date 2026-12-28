@@ -45,6 +45,7 @@ var _landing_done := true
 func _ready() -> void:
 	var model := (load(MODEL_PATH) as PackedScene).instantiate() as Node3D
 	add_child(model)
+	(model as HorseModel).wear(HorseRoster.chosen)
 	var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	player.stop()
 	_skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D

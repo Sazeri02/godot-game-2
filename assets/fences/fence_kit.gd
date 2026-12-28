@@ -87,7 +87,7 @@ static func hedge(width: float, style := 0) -> Node3D:
 
 ## Origin at the foot of the flag stick; the cloth flies toward +X.
 static func flag(is_red: bool) -> Node3D:
-	return _part("FlagPart", Color(0.62, 0.02, 0.03) if is_red else Color(0.72, 0.71, 0.68))
+	return _part("FlagPart", Color(0.62, 0.02, 0.03) if is_red else Color(0.94, 0.93, 0.89))
 
 
 ## Faces +Z, toward the rider.

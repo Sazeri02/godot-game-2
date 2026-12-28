@@ -7,6 +7,7 @@ const HOOVES := 6
 
 ## Overall level of the crowd and birds, in dB.
 @export var ambience_db := -8.0
+@export var birds := true
 
 var _horse: Node3D
 var _round: Node
@@ -32,7 +33,8 @@ func _ready() -> void:
 	_impact = _at_horse(24.0)
 	_crowd = _flat("crowd_loop", ambience_db, true)
 	_crowd.play()
-	_flat("birds_loop", ambience_db - 3.0, true).play()
+	if birds:
+		_flat("birds_loop", ambience_db - 3.0, true).play()
 	_applause = _flat("applause_loop", -60.0, true)
 	_cheer = _flat("cheer", 0.0)
 	_wind = _flat("wind_loop", -60.0, true)
