@@ -12,6 +12,8 @@ var has_next := false
 var has_jump_off := false
 ## A line under the buttons: the nearest reward, or how the daily counts.
 var note := ""
+## The placing and any new best, over the headline.
+var tag := ""
 
 var _replay: Button
 
@@ -58,8 +60,12 @@ func _ready() -> void:
 	var headline := "Eliminated" if out else ("Clear round" if _result.faults == 0 else "%d penalties" % _result.faults)
 	column.add_child(UIKit.label(headline, 62, UIKit.IVORY, UIKit.SERIF))
 	column.add_child(UIKit.rule(120))
+	if not tag.is_empty():
+		column.add_child(UIKit.label(tag, 26, UIKit.BRASS, UIKit.SANS_BOLD))
 	if stars >= 0:
-		column.add_child(Stars.make(stars, 3, 18.0))
+		var row := Stars.make(stars, 3, 18.0)
+		column.add_child(row)
+		_pop_in(row)
 		if _result.get("jump_off", false):
 			column.add_child(UIKit.label("Your stars for this class", 18, UIKit.MUTED))
 	if out:
@@ -98,6 +104,16 @@ func _ready() -> void:
 	(next if next else again).grab_focus.call_deferred()
 	if not _standings.is_empty():
 		_build_leaderboard(cards)
+
+
+func _pop_in(node: Control) -> void:
+	node.pivot_offset = node.custom_minimum_size / 2.0
+	node.scale = Vector2.ONE * 2.2
+	node.modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_interval(0.25)
+	tween.tween_property(node, "modulate:a", 1.0, 0.1)
+	tween.parallel().tween_property(node, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## The recording is finished a moment after the result.

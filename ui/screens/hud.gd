@@ -1,53 +1,98 @@
 extends Control
 
 const Touch := preload("res://ui/touch.gd")
+const Chime := preload("res://ui/chime.gd")
 
 ## Gameplay's RoundState. Null until there is a horse to ride.
 var _state: Node
 const REASONS := {"circle": "crossed your track", "run_out": "ran out", "angle": "too crooked",
 	"line": "off your line", "pace": "too slow", "balance": "unbalanced", "distance": "bad distance"}
+const WORDS := {"perfect": "Perfect", "good": "Good", "long": "A little long", "deep": "A little deep"}
+const AHEAD := Color(0.45, 0.85, 0.5)
 var _allowed := 0
 var _fences := 0
+## The time to beat, and how far along the track each obstacle stands (0 to 1).
+var _leader := 0.0
+var _marks: Array[float] = []
 var _time: Label
 var _faults: Label
 var _fence: Label
 var _notice: Label
+var _verdict: VBoxContainer
+var _word: Label
+var _detail: Label
+var _pips: Array[Panel] = []
+var _streak := 0
+var _last_number := 0
+var _shown_faults := 0
 var _tween: Tween
+var _pop: Tween
 
 
-func setup(state: Node, time_allowed_s: float, fences: int) -> void:
+func setup(state: Node, time_allowed_s: float, fences: int, leader := 0.0, marks: Array[float] = []) -> void:
 	_state = state
 	_allowed = ceili(time_allowed_s)
 	_fences = fences
+	_leader = leader
+	_marks = marks
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	var top := VBoxContainer.new()
+	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	top.offset_top = 24 + Touch.insets(get_viewport()).y
+	top.add_theme_constant_override("separation", 8)
+	add_child(top)
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", UIKit.panel())
-	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	bar.offset_top = 24 + Touch.insets(get_viewport()).y
-	add_child(bar)
+	top.add_child(bar)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 44)
+	row.add_theme_constant_override("separation", 40)
 	bar.add_child(row)
 	_time = _cell(row, "Time", "0.00", 130)
-	_cell(row, "Allowed", str(_allowed), 80).add_theme_color_override("font_color", UIKit.MUTED)
+	_cell(row, "Allowed", str(_allowed), 70).add_theme_color_override("font_color", UIKit.MUTED)
+	if _leader > 0.0:
+		_cell(row, "To beat", UIKit.clock(_leader), 110).add_theme_color_override("font_color", UIKit.BRASS)
 	_faults = _cell(row, "Penalties", "0", 80)
-	_fence = _cell(row, "Next fence", "1", 110)
+	_fence = _cell(row, "Next fence", "1", 100)
 
-	_notice = UIKit.label("", 46, UIKit.IVORY, UIKit.SERIF)
+	# One pip for each obstacle: empty, cleared or faulted.
+	var pips := HBoxContainer.new()
+	pips.alignment = BoxContainer.ALIGNMENT_CENTER
+	pips.add_theme_constant_override("separation", 6)
+	top.add_child(pips)
+	for i in _fences:
+		var pip := Panel.new()
+		pip.custom_minimum_size = Vector2(26, 8)
+		pips.add_child(pip)
+		_pips.append(pip)
+		_paint(i + 1, Color(UIKit.NAVY, 0.6))
+
+	_notice = UIKit.label("", 40, UIKit.IVORY, UIKit.SERIF)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_notice.offset_top = 150
-	_notice.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
-	_notice.add_theme_color_override("font_outline_color", Color(UIKit.NAVY, 0.9))
-	_notice.add_theme_constant_override("outline_size", 10)
+	_notice.offset_top = 160
+	_outline(_notice)
 	_notice.modulate.a = 0
 	add_child(_notice)
+
+	_verdict = VBoxContainer.new()
+	_verdict.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_verdict.offset_top = 205
+	_verdict.add_theme_constant_override("separation", -4)
+	_verdict.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_verdict.modulate.a = 0
+	add_child(_verdict)
+	_word = UIKit.label("", 68, UIKit.IVORY, UIKit.SERIF)
+	_detail = UIKit.label("", 30, UIKit.IVORY, UIKit.SANS_BOLD)
+	for node: Label in [_word, _detail]:
+		node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_outline(node)
+		_verdict.add_child(node)
 
 	if not _state:
 		return
@@ -60,8 +105,10 @@ func _ready() -> void:
 		_state.rebuild_started.connect(func(_f: Node3D) -> void: flash("Clock stopped while the fence is rebuilt"))
 		_state.rebuild_finished.connect(func(_f: Node3D) -> void: flash("6 seconds added"))
 	if _state.has_signal("round_started"):
-		_state.round_started.connect(flash.bind("Round started"))
-	flash("The bell. 45 seconds to cross the start")
+		_state.round_started.connect(func() -> void:
+			flash("Go")
+			Chime.play(self, [783.99, 1046.5]))
+	flash("The bell")
 
 
 func flash(text: String) -> void:
@@ -74,6 +121,23 @@ func flash(text: String) -> void:
 	_tween.tween_property(_notice, "modulate:a", 0.0, 0.6)
 
 
+## The big word after a fence, with a smaller line under it.
+func _shout(word: String, detail: String, colour: Color, detail_colour := UIKit.IVORY) -> void:
+	_word.text = word
+	_word.add_theme_color_override("font_color", colour)
+	_detail.text = detail
+	_detail.add_theme_color_override("font_color", detail_colour)
+	_verdict.pivot_offset = Vector2(_verdict.size.x / 2.0, 50)
+	_verdict.scale = Vector2.ONE * 1.35
+	_verdict.modulate.a = 1.0
+	if _pop:
+		_pop.kill()
+	_pop = create_tween()
+	_pop.tween_property(_verdict, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_pop.tween_interval(1.1)
+	_pop.tween_property(_verdict, "modulate:a", 0.0, 0.35)
+
+
 func _on_time(seconds: float) -> void:
 	_time.text = UIKit.clock(seconds)
 	_time.add_theme_color_override("font_color", UIKit.FAULT if seconds > _allowed else UIKit.IVORY)
@@ -82,22 +146,72 @@ func _on_time(seconds: float) -> void:
 func _on_faults(total: int) -> void:
 	_faults.text = str(total)
 	_faults.add_theme_color_override("font_color", UIKit.FAULT if total > 0 else UIKit.IVORY)
+	if total > _shown_faults:
+		_streak = 0
+		_paint(_last_number, UIKit.FAULT)
+		Chime.play(self, [220.0, 164.81])
+	_shown_faults = total
 
 
 func _on_next_fence(number: int) -> void:
 	_fence.text = str(number) if number > 0 and number <= _fences else "Finish"
+	if number == 0 and _fences > 0:
+		flash("Gallop for the finish")
 
 
 func _on_jump(result: Dictionary) -> void:
 	var quality: String = result.get("quality", "")
+	_last_number = int(result.get("number", 0))
 	if quality == "refused":
 		var why: String = REASONS.get(String(result.get("reason", "")), "")
-		flash("Refusal" if why.is_empty() else "Refusal: " + why)
+		_streak = 0
+		_paint(_last_number, UIKit.FAULT)
+		_shout("Refusal", why.capitalize() + ("   ·   " if not why.is_empty() else "") + "R to start again", UIKit.FAULT)
 	elif result.get("rail_down", false):
-		flash("Fence down")
+		_streak = 0
+		_paint(_last_number, UIKit.FAULT)
+		_shout("Fence down", "R to start again", UIKit.FAULT)
 	else:
-		var words := {"perfect": "Perfect", "good": "Good", "long": "A little long", "deep": "A little deep"}
-		flash(words.get(quality, ""))
+		_streak += 1
+		_paint(_last_number, UIKit.BRASS)
+		# The stand joins in for a run of clear fences, and at the last one.
+		if _streak == 3:
+			get_tree().call_group("arena_life", "excite", 0.35)
+		if _last_number == _fences and _shown_faults == 0:
+			get_tree().call_group("arena_life", "excite", 0.6)
+		var split := _split(_last_number)
+		var detail := "%d in a row" % _streak if _streak > 1 else ""
+		var colour := UIKit.IVORY
+		if not is_nan(split):
+			detail += "%s%s %.2f s" % ["   ·   " if not detail.is_empty() else "",
+				"Ahead by" if split <= 0.0 else "Behind by", absf(split)]
+			colour = AHEAD if split <= 0.0 else UIKit.FAULT
+		_shout(WORDS.get(quality, "Clear"), detail, UIKit.BRASS if quality == "perfect" else UIKit.IVORY, colour)
+		# The bell climbs with the run of clear fences.
+		var pitch := 659.25 * pow(2.0, mini(_streak - 1, 8) / 12.0)
+		Chime.play(self, [pitch, pitch * 1.5] if quality == "perfect" else [pitch])
+
+
+## Seconds behind the time to beat (negative is ahead) at obstacle `number`.
+func _split(number: int) -> float:
+	if _leader <= 0.0 or number < 1 or number > _marks.size() or not _state or _state.time <= 0.0:
+		return NAN
+	return _state.time - _leader * _marks[number - 1]
+
+
+func _paint(number: int, colour: Color) -> void:
+	if number < 1 or number > _pips.size():
+		return
+	var box := StyleBoxFlat.new()
+	box.bg_color = colour
+	box.border_color = Color(UIKit.IVORY, 0.7)
+	box.set_border_width_all(1)
+	_pips[number - 1].add_theme_stylebox_override("panel", box)
+
+
+func _outline(node: Label) -> void:
+	node.add_theme_color_override("font_outline_color", Color(UIKit.NAVY, 0.9))
+	node.add_theme_constant_override("outline_size", 12)
 
 
 func _cell(row: HBoxContainer, title: String, value: String, width: float) -> Label:
