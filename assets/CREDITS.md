@@ -22,7 +22,8 @@ Every third-party asset in `assets/`, with creator, source and licence. CC-BY en
 | `audio/`: Gasp | ShangusBurger | [Freesound 763875](https://freesound.org/s/763875/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Gasp (big) | RadioCounseling | [Freesound 635110](https://freesound.org/s/635110/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Applause | Valerie-Vivegnis | [Freesound 862957](https://freesound.org/s/862957/) | CC0 | Trimmed, filtered or layered |
+| `audio/`: Cheer | AlaskaRobotics | [Freesound 221568](https://freesound.org/s/221568/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Crowd murmur | brunoboselli | [Freesound 634880](https://freesound.org/s/634880/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Birds | nick121087 | [Freesound 234315](https://freesound.org/s/234315/) | CC0 | Trimmed, filtered or layered |
 
-The low thud in the hoofbeats is synthesised. The country house, grandstand, tents, boards, towers and fences are our own Blender models. All sponsor names are invented.
+The low thud and the grass in the hoofbeats and the rushing air are synthesised. The country house, grandstand, tents, boards, towers and fences are our own Blender models. All sponsor names are invented.
