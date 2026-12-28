@@ -46,7 +46,7 @@ func follow(skeleton: Skeleton3D) -> void:
 
 
 func _draw_reins() -> void:
-	if not is_visible_in_tree():
+	if not is_inside_tree() or not _skeleton.is_inside_tree() or not is_visible_in_tree():
 		return
 	var to_here := global_transform.affine_inverse() * _skeleton.global_transform
 	var neck: Array[Vector3] = []
