@@ -18,8 +18,8 @@ const REFUSAL_FAULTS := 4
 const REFUSALS_ALLOWED := 1
 const START_LIMIT := 45.0
 const NEXT_FENCE_LIMIT := 45.0
-## Used for the time allowed when the arena does not give one: 375 m/min.
-const COURSE_SPEED := 6.25
+## Used for the time allowed when the arena does not give one: 350 m/min.
+const COURSE_SPEED := 5.83
 
 @export var time_allowed := 0.0
 ## A jump-off is ridden against the clock over whichever fences are left in `course`.
