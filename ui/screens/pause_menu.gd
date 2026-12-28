@@ -1,5 +1,6 @@
 extends Control
 
+const Touch := preload("res://ui/touch.gd")
 const RidingHelp := preload("res://ui/riding_help.gd")
 
 signal retry_pressed
@@ -32,6 +33,8 @@ func _ready() -> void:
 		retry_pressed.emit())
 	column.add_child(again)
 	column.add_child(RidingHelp.button())
+	if Touch.active():
+		column.add_child(Touch.vibration_button())
 	var back := UIKit.button("Main menu")
 	back.pressed.connect(func() -> void:
 		toggle()

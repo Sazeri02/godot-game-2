@@ -2,6 +2,7 @@
 ## Reads gameplay's HorseController without depending on its class.
 extends Control
 
+const Touch := preload("res://ui/touch.gd")
 const SHORTEST := 3.1
 const LONGEST := 4.2
 const WORKING := 3.6
@@ -20,8 +21,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	offset_left = -SIZE.x / 2.0
 	offset_right = SIZE.x / 2.0
-	offset_top = -SIZE.y - 30.0
-	offset_bottom = -30.0
+	offset_bottom = -30.0 - Touch.insets(get_viewport()).w
+	offset_top = offset_bottom - SIZE.y
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _horse and _horse.has_signal("footfall"):
 		_horse.footfall.connect(_on_footfall)

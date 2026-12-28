@@ -10,6 +10,8 @@ const StrideGauge := preload("res://ui/screens/stride_gauge.gd")
 const ResultScreen := preload("res://ui/screens/result_screen.gd")
 const PauseMenu := preload("res://ui/screens/pause_menu.gd")
 const RidingHelp := preload("res://ui/riding_help.gd")
+const Touch := preload("res://ui/touch.gd")
+const PauseButton := preload("res://ui/screens/pause_button.gd")
 const Rivals := preload("res://ui/rivals.gd")
 ## Gameplay's scenes. Until they exist, the round is a view of the course.
 const HORSE_PATH := "res://gameplay/horse/horse.tscn"
@@ -25,6 +27,7 @@ var _walking := false
 
 func _ready() -> void:
 	RidingHelp.apply()
+	Touch.apply()
 	_ui = CanvasLayer.new()
 	add_child(_ui)
 	show_title()
@@ -78,6 +81,9 @@ func start_round() -> void:
 	var pause := PauseMenu.new()
 	pause.retry_pressed.connect(start_round)
 	pause.title_pressed.connect(show_title)
+	var tap := PauseButton.new()
+	tap.pressed.connect(pause.toggle)
+	_ui.add_child(tap)
 	_ui.add_child(pause)
 	if state:
 		state.round_finished.connect(show_result)

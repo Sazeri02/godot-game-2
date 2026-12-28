@@ -4,6 +4,7 @@ signal ride_pressed
 
 const Credits := preload("res://ui/screens/credits_screen.gd")
 const RidingHelp := preload("res://ui/riding_help.gd")
+const Touch := preload("res://ui/touch.gd")
 const Course := preload("res://levels/courses/grand_prix_01.gd")
 
 
@@ -23,8 +24,9 @@ func _ready() -> void:
 
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	column.offset_left = 84
-	column.offset_right = 640
+	var notch := Touch.insets(get_viewport()).x
+	column.offset_left = 84 + notch
+	column.offset_right = 640 + notch
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 12)
 	add_child(column)
@@ -46,6 +48,10 @@ func _ready() -> void:
 	var help := RidingHelp.button()
 	help.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(help)
+	if Touch.active():
+		var buzz := Touch.vibration_button()
+		buzz.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		column.add_child(buzz)
 	var credits := UIKit.button("Credits")
 	credits.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	credits.pressed.connect(func() -> void:
