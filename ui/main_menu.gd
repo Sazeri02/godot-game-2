@@ -6,6 +6,7 @@ const ArenaScene := preload("res://levels/arena/grand_prix_arena.tscn")
 const TitleScreen := preload("res://ui/screens/title_screen.gd")
 const CourseWalk := preload("res://ui/screens/course_walk.gd")
 const Hud := preload("res://ui/screens/hud.gd")
+const StrideGauge := preload("res://ui/screens/stride_gauge.gd")
 const ResultScreen := preload("res://ui/screens/result_screen.gd")
 const PauseMenu := preload("res://ui/screens/pause_menu.gd")
 const Rivals := preload("res://ui/rivals.gd")
@@ -56,8 +57,9 @@ func show_course_walk() -> void:
 
 func start_round() -> void:
 	_load_arena()
+	var horse: Node3D
 	if ResourceLoader.exists(HORSE_PATH):
-		var horse := (load(HORSE_PATH) as PackedScene).instantiate() as Node3D
+		horse = (load(HORSE_PATH) as PackedScene).instantiate() as Node3D
 		horse.transform = arena.spawn_transform()
 		arena.add_child(horse)
 	var state: Node
@@ -67,6 +69,10 @@ func start_round() -> void:
 	var hud := Hud.new()
 	hud.setup(state, arena.time_allowed_s, Course.obstacle_count())
 	_ui.add_child(hud)
+	if horse:
+		var gauge := StrideGauge.new()
+		gauge.setup(horse)
+		_ui.add_child(gauge)
 	var pause := PauseMenu.new()
 	pause.retry_pressed.connect(start_round)
 	pause.title_pressed.connect(show_title)
