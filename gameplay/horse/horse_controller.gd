@@ -60,6 +60,7 @@ var _turn_load := 0.0  ## 0..1, how close to its tightest circle the horse is
 var _vertical := 0.0
 var _jump_armed := false
 var _pushed_off := false
+var _opened := 0.0  ## seconds the rider has been asking for more than a canter
 var _held := 0.0
 var _lead_wish := 0.0  ## seconds spent bending against the current lead
 var _air_time := 0.0
@@ -217,6 +218,7 @@ func _update_pace(delta: float) -> void:
 		target = lerpf(range.y, range.z, pace)
 	elif pace < 0.0:
 		target = lerpf(range.y, range.x, -pace)
+	target += tuning.gallop_extra * _open_up(pace, delta)
 	target *= 1.0 - tuning.turn_speed_loss * _turn_load * _turn_load
 
 	var rate := tuning.stride_acceleration
@@ -229,6 +231,16 @@ func _update_pace(delta: float) -> void:
 	# Softens on arrival, like a horse taking up the contact, instead of stopping dead on a number.
 	rate *= clampf(absf(target - speed) / 0.5, 0.2, 1.0)
 	speed = move_toward(speed, target, rate * delta)
+
+
+## 0..1, how far the horse has opened up into a gallop.
+func _open_up(pace: float, delta: float) -> float:
+	var room := asked_gait == HorsePose.Gait.CANTER and distance_to_takeoff > tuning.gallop_until
+	if pace > 0.9 and room and _turn_load < 0.5 and speed > tuning.canter_speed.y:
+		_opened += delta
+	else:
+		_opened = 0.0
+	return clampf((_opened - tuning.gallop_ask) / 0.6, 0.0, 1.0)
 
 
 ## Gaits change one step at a time, with the gait aids or by holding leg or rein.
@@ -413,7 +425,10 @@ func ask_to_jump() -> void:
 
 ## The rider was a blink late and the horse had already gone alone: give the lost push back.
 func _accept_late_aid() -> void:
-	if _full_push <= _plan.takeoff_speed or _air_time > tuning.late_aid_grace:
+	if _air_time > tuning.late_aid_grace:
+		return
+	_jump.asked = true
+	if _full_push <= _plan.takeoff_speed:
 		return
 	_vertical += _full_push - _plan.takeoff_speed
 	_plan.takeoff_speed = _full_push
@@ -484,6 +499,7 @@ func _take_off(margin_loss: float) -> void:
 	_jump = {
 		"fence": _jump_fence.node, "number": _jump_fence.number, "quality": quality,
 		"error": _plan.error, "rail_down": false, "backwards": approach.backwards,
+		"asked": _jump_armed,
 	}
 	_vertical = _plan.takeoff_speed
 	speed = _plan.ground_speed
@@ -610,7 +626,7 @@ func _update_pose(delta: float) -> void:
 		pose.stumble = move_toward(pose.stumble, 0.0, delta / tuning.stumble_time)
 	pose.turn = _steer
 	pose.look = lerpf(pose.look, _bearing_to_next(), 1.0 - exp(-6.0 * delta))
-	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.48
+	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.6
 	pose.lean = lerpf(pose.lean, 0.0 if pose.airborne else lean, 1.0 - exp(-7.0 * delta))
 	if pose.airborne:
 		pose.airtime = _plan.airtime

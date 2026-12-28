@@ -25,7 +25,7 @@ extends Camera3D
 ## How far the view leans toward the fence ahead, 0..1.
 @export var fence_interest := 0.45
 ## Lean of the horizon in the tightest turn, in radians, and rise and fall with the canter, in m.
-@export var bank := 0.03
+@export var bank := 0.05
 @export var stride_sway := 0.045
 ## Drop and shake of the view at the heaviest landing, in metres, and the turf-level rush of a
 ## forward canter.
@@ -117,7 +117,7 @@ func _place(delta: float, horse: Transform3D) -> void:
 	_look_yaw = lerpf(_look_yaw, wanted, _ease(0.22, delta))
 	_focus = lerpf(_focus, near, _ease(0.35, delta))
 
-	var fast := clampf((pose.speed - 5.0) / 3.5, 0.0, 1.0)
+	var fast := clampf((pose.speed - 5.0) / 3.5, 0.0, 1.35)
 	_roll = lerpf(_roll, pose.turn * bank, _ease(0.3, delta))
 	var riding := pose.gait >= HorsePose.Gait.CANTER and not pose.airborne
 	_sway = lerpf(_sway, sin(pose.phase * TAU - 2.6) * stride_sway if riding else 0.0, _ease(0.05, delta))

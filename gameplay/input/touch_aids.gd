@@ -185,8 +185,12 @@ func _press(action: StringName, strength: float) -> void:
 
 
 func _buzz(milliseconds: int, strength: float) -> void:
-	if in_use and vibration:
+	if not vibration:
+		return
+	if in_use:
 		Input.vibrate_handheld(milliseconds, clampf(strength, 0.0, 1.0))
+	for pad in Input.get_connected_joypads():
+		Input.start_joy_vibration(pad, strength * 0.5, strength, maxf(milliseconds / 1000.0, 0.08) * 1.6)
 
 
 func _buzz_twice() -> void:
