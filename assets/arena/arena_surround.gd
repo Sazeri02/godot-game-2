@@ -64,31 +64,32 @@ func _light() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.7
+	env.ambient_light_energy = 1.6
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 0.95
 	env.tonemap_white = 3.2
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.86, 0.80, 0.68)
-	env.fog_density = 0.0016
+	env.fog_light_color = Color(0.80, 0.80, 0.78)
+	env.fog_density = 0.0009
 	env.fog_sky_affect = 0.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.35
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 1.1
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
+	env.adjustment_contrast = 1.03
 	env.adjustment_saturation = 1.0
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
+	_film(TO_SUN, {"saturation": 0.97})
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	add_child(sun)
 	sun.look_at_from_position(TO_SUN * 10.0, Vector3.ZERO)
-	sun.light_color = Color(1.0, 0.922, 0.81)
-	sun.light_energy = 2.0
+	sun.light_color = Color(1.0, 0.90, 0.75)
+	sun.light_energy = 2.35
 	sun.light_angular_distance = 0.6
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.2
@@ -104,6 +105,16 @@ func _light() -> void:
 	bounce.light_color = Color(0.93, 0.95, 1.0)
 	bounce.light_energy = 0.55
 	bounce.light_specular = 0.3
+
+
+func _film(to_sun: Vector3, look: Dictionary) -> void:
+	if Engine.is_editor_hint():
+		return
+	var film := ArenaFilm.new()
+	film.name = "Film"
+	film.to_sun = to_sun
+	film.look = look
+	add_child(film)
 
 
 ## Gives each building the light that was rendered for it. Shade on the ground is in the ground's own picture.
@@ -139,9 +150,9 @@ func _buildings() -> void:
 
 
 func _ground() -> void:
-	var turf := {"tint": Color(0.585, 0.645, 0.465), "tile": 0.55, "macro_amount": 0.18}
+	var turf := {"tint": Color(0.47, 0.60, 0.40), "tile": 0.55, "macro_amount": 0.18}
 	_plane(Vector2(80, 60), 0.0, _ground_material("turf", turf.merged({"mown": 1.0, "wear_tex": load(DIR + "ring_wear.jpg")})))
-	_plane(Vector2(1600, 1600), -0.05, _ground_material("turf", turf.merged({"tint": Color(0.525, 0.605, 0.42), "macro_amount": 0.3}, true)))
+	_plane(Vector2(1600, 1600), -0.05, _ground_material("turf", turf.merged({"tint": Color(0.44, 0.57, 0.37), "macro_amount": 0.3}, true)))
 	# Gravel walk between the ring and the stand and tents.
 	var gravel := _ground_material("sand", {"tint": Color(1.05, 0.95, 0.80), "tile": 0.9, "macro_amount": 0.2})
 	_plane(Vector2(88, 3.2), -0.02, gravel, Vector3(0, 0, 32.1))
@@ -178,17 +189,17 @@ func _blades() -> void:
 	const PATCH := 26.0
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 7:
-		var foot := Vector3(_rng.randf_range(-0.09, 0.09), 0, _rng.randf_range(-0.09, 0.09))
+	for i in 8:
+		var foot := Vector3(_rng.randf_range(-0.10, 0.10), 0, _rng.randf_range(-0.10, 0.10))
 		var turn := _rng.randf() * TAU
-		var side := Vector3(cos(turn), 0, sin(turn)) * 0.0045
-		var tip := foot + Vector3(_rng.randf_range(-0.03, 0.03), _rng.randf_range(0.035, 0.065), _rng.randf_range(-0.03, 0.03))
+		var side := Vector3(cos(turn), 0, sin(turn)) * _rng.randf_range(0.005, 0.0085)
+		var tip := foot + Vector3(_rng.randf_range(-0.05, 0.05), _rng.randf_range(0.05, 0.105), _rng.randf_range(-0.05, 0.05))
 		for corner: Array in [[foot - side, 0.0], [foot + side, 0.0], [tip, 1.0]]:
 			tool.set_color(Color(corner[1], 0, 0))
 			tool.set_normal(Vector3.UP)
 			tool.add_vertex(corner[0])
 	var spots: Array = []
-	for i in 7500:
+	for i in 11000:
 		var turn := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.35))
 		spots.append(Transform3D(turn, Vector3(_rng.randf() * PATCH, 0, _rng.randf() * PATCH)))
 	var material := ShaderMaterial.new()

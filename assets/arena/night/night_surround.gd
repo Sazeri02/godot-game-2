@@ -61,6 +61,7 @@ func _night_light() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
+	_film(Vector3.ZERO, {"shade_tint": Vector3(0.93, 0.99, 1.10), "light_tint": Vector3(1.015, 1.0, 0.985), "contrast": 0.22, "saturation": 1.04, "vignette": 0.36})
 	# Lamps on every side: two strong enough to throw a shadow, two that shape the far side of the horse.
 	_lamp("Key", Vector3(-0.50, 0.70, 0.52), 1.08, Color(0.95, 0.97, 1.0), true)
 	_lamp("Cross", Vector3(0.62, 0.62, -0.48), 0.60, Color(0.93, 0.96, 1.0), true)

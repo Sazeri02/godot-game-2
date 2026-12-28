@@ -5,7 +5,7 @@ uniform sampler2D macro_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D shade_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D wear_tex : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform float patch_size = 26.0;
-uniform vec3 tint : source_color = vec3(0.285, 0.342, 0.158);
+uniform vec3 tint : source_color = vec3(0.235, 0.335, 0.125);
 varying vec3 tone;
 
 void vertex() {
@@ -26,8 +26,11 @@ void vertex() {
 	float along = smoothstep(-0.12, 0.12, sin(at.x * 0.6283));
 	float cross_way = smoothstep(-0.12, 0.12, sin(at.y * 0.6283));
 	vec3 shade = textureLod(shade_tex, (at + vec2(100.0, 100.0)) / vec2(200.0, 160.0), 0.0).rgb * 1.15;
+	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - vec3(at.x, 0.0, at.y));
+	float through = pow(max(dot(-to_eye, normalize(vec3(-0.72, 0.2, 0.43))), 0.0), 3.0) * COLOR.r;
 	float m = textureLod(macro_tex, at * 0.021, 0.0).r;
 	tone = tint * mix(0.45, 1.25, COLOR.r) * (1.0 + (along - 0.5) * 0.30 + (cross_way - 0.5) * 0.14) * (0.8 + m * 0.4) * (0.85 + 0.3 * fract(root.x * 7.13)) * shade;
+	tone += vec3(0.30, 0.36, 0.05) * through * shade;
 }
 
 void fragment() {
