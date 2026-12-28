@@ -82,6 +82,10 @@ func start_round() -> void:
 	if state:
 		state.round_finished.connect(show_result)
 		state.start_course()
+		# The arena art carries the sound; the bell is the one thing it cannot hear.
+		var audio := arena.find_child("Audio", true, false)
+		if audio and audio.has_method("ring_bell"):
+			audio.ring_bell()
 
 
 func show_result(result: Dictionary) -> void:
