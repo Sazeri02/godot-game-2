@@ -31,6 +31,13 @@ const SMALLEST_CIRCLE := 8.0
 const TRACK_STEP := 0.75
 ## Used for the time allowed when the arena does not give one: 350 m/min.
 const COURSE_SPEED := 5.83
+## The line that time is measured on, as in levels/courses/course_data.gd.
+const Dubins := preload("res://levels/courses/dubins.gd")
+const TRACK_RADIUS := 9.0
+const STRAIGHT_BEFORE := 11.0
+const STRAIGHT_AFTER := 5.0
+## Allowed for in an arena that has no start or finish line.
+const NO_LINE_DISTANCE := 12.0
 
 @export var time_allowed := 0.0
 @export var course: Array[Node3D] = []
@@ -442,9 +449,38 @@ func _find_time_allowed() -> float:
 	return _estimate_time_allowed()
 
 
+## Measures the line a tidy rider takes from the start, over the fences in `course`, to the finish.
 func _estimate_time_allowed() -> float:
-	# Straight lines between fences, plus a share for the turns.
-	var length := 24.0
-	for i in range(1, course.size()):
-		length += course[i].global_position.distance_to(course[i - 1].global_position) * 1.12
+	var stops: Array[Node3D] = course.duplicate()
+	var start := get_tree().get_first_node_in_group(&"start_line") as Node3D
+	var finish := get_tree().get_first_node_in_group(&"finish_line") as Node3D
+	var length := 0.0
+	if start != null:
+		stops.push_front(start)
+	else:
+		length += NO_LINE_DISTANCE
+	if finish != null:
+		stops.append(finish)
+	else:
+		length += NO_LINE_DISTANCE
+	for i in range(1, stops.size()):
+		length += _ridden_distance(stops[i - 1], stops[i])
 	return ceilf(length / COURSE_SPEED)
+
+
+## Straight away from one stop, a turn a horse can canter, and straight into the next.
+func _ridden_distance(from: Node3D, to: Node3D) -> float:
+	var direct := from.global_position.distance_to(to.global_position)
+	var ahead := -from.global_basis.z
+	var into := -to.global_basis.z
+	if ahead.dot(into) > 0.999 and into.cross(to.global_position - from.global_position).length() < 0.2:
+		return direct  # Fences in a line.
+	var spread: Variant = from.get(&"spread_m")
+	var away := minf(STRAIGHT_AFTER + (0.0 if spread == null else float(spread)), direct * 0.5)
+	var before := minf(STRAIGHT_BEFORE, direct * 0.5)
+	var turn := Dubins.path(from.global_position + ahead * away, from.global_rotation_degrees.y,
+			to.global_position - into * before, to.global_rotation_degrees.y, TRACK_RADIUS)
+	var length := away + before
+	for i in range(1, turn.size()):
+		length += turn[i].distance_to(turn[i - 1])
+	return length
