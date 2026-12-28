@@ -180,10 +180,10 @@ func _fit_stride(pose: HorsePose) -> void:
 func _bend_into_turn(pose: HorsePose, delta: float) -> void:
 	_bend = lerpf(_bend, pose.turn, 1.0 - exp(-7.0 * delta))
 	_look = pose.look
-	# The neck also turns to what worries the horse, even when that is straight ahead of the rider.
+	# The base of the neck turns to what worries the horse, even when that is straight ahead of the rider.
 	_attend = lerpf(_attend, pose.attention, 1.0 - exp(-5.0 * delta))
 	for bone in NECK:
-		_turn_bone(_bones[bone], global_basis.y, (_bend * neck_bend + _attend * 0.6) / NECK.size())
+		_turn_bone(_bones[bone], global_basis.y, (_bend * neck_bend + _attend * 0.35) / NECK.size())
 	for bone in RIDER_LOOK:
 		_turn_bone(_bones[bone], global_basis.y, _look * rider_look / RIDER_LOOK.size())
 
