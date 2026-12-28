@@ -1,9 +1,9 @@
-# Game design, version 1
+# Game design, version 2
 
 Working title: **Clear Round** (placeholder, easy to change).
-A realistic show jumping game for the browser. You ride one horse round one grand prix arena, go clear, and beat the clock in the jump-off.
+A realistic show jumping game for **iPhone and iPad**, held sideways, with a browser demo. You learn to see a stride, work up a 24-course career from 1.00 m to 1.60 m, and come back for the daily course.
 
-All numbers are **starting values**. Keep them in one tuning resource so they can be changed without touching logic.
+All numbers are **starting values**. Keep them in tuning resources so they can be changed without touching logic.
 Units: metres, seconds, m/s.
 
 ## 1. What makes it feel solid
@@ -11,42 +11,56 @@ Units: metres, seconds, m/s.
 1. **The stride is the skill.** You do not react to a prompt. You shape the canter so the last footfall lands in the right place, then ask for the jump.
 2. **The horse has weight.** It takes turns in arcs, changes stride gradually and never slides or snaps.
 3. **You can hear the rhythm.** Hoofbeats are in time with the animation and are the main timing cue.
-4. **It looks like a broadcast.** Golden afternoon light, a dressed arena, and a TV-camera replay of every round.
+4. **It looks like a broadcast.** Late afternoon sun or floodlights, a dressed arena, and a TV-camera replay of every round.
 
-## 2. Loop (first milestone)
+## 2. Loop
 
-Title → course walk (orbiting overview, numbered fences, track line, time allowed) → bell → 45 s to cross the start → round → result and leaderboard → jump-off if clear → final placing → replay or ride again.
+**Yard** (home screen) → Career, Daily course, Riding school or Tack room → course walk → bell → round → result, rosette and progress to the next reward → jump-off if the class has one → ride again or next course.
 
-- The leaderboard holds 11 computer rivals with generated faults and times, about 4 of them clear.
-- One round should take under a minute. Restart is instant.
+- Three taps or fewer from launch to riding. "Ride again" is one tap.
+- A round takes 30 to 75 seconds, so a session can be two minutes.
+- Career classes are placed against 11 computer riders.
+- Everything works offline with no account. Progress saves after every round.
 
 ## 3. Controls
+
+### Touch (the main way to play)
+Landscape only. Controls keep clear of the notch and home bar, and fade while not touched.
+
+| Thumb | Control | Behaviour |
+|---|---|---|
+| Left | **Steer** | Touch anywhere in the left third and drag sideways. Analogue: distance sets how tight the turn is. Lift to ride straight. |
+| Right | **Stride strip** | Drag up to lengthen, down to shorten. It **stays where you leave it** and returns to working after the next landing, so the thumb is free to jump. |
+| Right | **Jump** | Large button (at least 88 pt) below the strip. Acts on touch down, never on lift. |
+
+- A round starts in canter. There are no gait buttons: after a refusal, push the strip up to move off again.
+- Vibration: light on takeoff, firm on landing, double on a knocked pole, a tick on a perfect takeoff. It can be turned off.
+- Settings can swap the hands. Leaving the app pauses the round.
+- **Test:** a first-time player clears a fence within 60 seconds.
+
+### Keyboard and gamepad (browser demo)
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
 | Steer | A / D or ← / → | Left stick |
-| Lengthen stride (hold) | W or ↑ | RT |
-| Shorten stride (hold) | S or ↓ | LT |
+| Lengthen / shorten (hold) | W / S or ↑ / ↓ | RT / LT |
 | Gait up / down | E / Q | RB / LB |
 | Jump | Space | A |
-| Camera | C | Y |
-| Course map | Tab | Back |
-| Restart round | R | Start menu |
+| Camera, map, restart | C, Tab, R | Y, Back, Start menu |
 
 ## 4. Gaits
 
-| Gait | Speed | Stride length | Min turn radius | Use |
-|---|---|---|---|---|
-| Halt | 0 | – | – | Before the start |
-| Walk | 1.7 | 1.8 | 3 | Entry |
-| Trot | 3.7 | 2.6 | 5 | Entry, circling in |
-| Canter, collected | 5.0 | 3.2 | 7 | Tight turns, adding a stride |
-| Canter, working | 6.25 | 3.6 | 9 | Default (375 m/min) |
-| Canter, forward | 7.5 | 4.0 | 13 | Jump-off, leaving a stride out |
+| Gait | Speed | Stride length | Min turn radius |
+|---|---|---|---|
+| Walk | 1.7 | 1.8 | 2.4 |
+| Trot | 3.7 | 2.6 | 4.6 |
+| Canter, collected | 4.7 | 3.1 | 4.9 |
+| Canter, working | 6.25 | 3.6 | 6.8 |
+| Canter, forward | 8.0 | 4.2 | 10.5 |
 
-- Canter is continuous between collected and forward. Holding W or S changes stride length by at most 0.3 m per stride. Releasing returns to 3.6 over about two strides.
-- Stride rate is speed ÷ stride length (about 1.6 to 1.9 per second). Animation and audio follow it exactly.
-- The horse changes canter lead by itself on a change of direction.
+- Canter is continuous between collected and forward, and the stride changes gradually.
+- Animation, hoofbeats and vibration follow the stride exactly.
+- `gameplay/horse/horse_tuning.gd` holds the live values.
 
 ## 5. Jumping
 
@@ -64,12 +78,20 @@ Title → course walk (orbiting overview, numbered fences, track line, time allo
 - **Fall**: not in version 1. A very bad jump knocks the fence down or is refused.
 - The rider can ask for a slight turn in the air.
 
-### Assists
-| Level | Shown |
+### Riding help
+| Setting | Shown |
 |---|---|
-| Schooling | Coming footfalls on the sand and the takeoff zone |
-| Amateur (default) | Takeoff zone only, plus a subtle beat marker |
-| Grand Prix | Nothing |
+| Full (default) | Takeoff box and a bar for each coming stride |
+| Box only | Takeoff box |
+| Off | Nothing |
+
+### Difficulty
+A beginner should clear low fences and 1.60 m should stay hard. Height does most of the work. The horse also helps more in low classes (`stride_adjust`). Check with the automatic rider, clear rate per fence:
+
+| Rider | 1.00 m | 1.30 m | 1.60 m |
+|---|---|---|---|
+| Never adjusts the stride | 95% | 80% | 55% |
+| Skilled | 99% | 97% | 92% |
 
 ## 6. Rules and scoring
 
@@ -95,9 +117,12 @@ Based on FEI Jumping Rules, Table A ([rulebook](https://inside.fei.org/sites/def
 - Ride between the flags, red on the right and white on the left.
 - **Jump-off:** clear riders only. Shortened course, against the clock. Fewest penalties wins, then fastest time.
 
-## 7. First course
+## 7. Ashbourne grand prix (built)
 
-Arena **80 × 60 m** sand (x from -40 to 40, z from -30 to 30), grandstand on the south side (+z).
+This is the browser demo course and the pattern for course data.
+
+
+Arena **80 × 60 m** (x from -40 to 40, z from -30 to 30), grandstand on the south side (+z).
 Positions are the centre of the front (takeoff side) rail. Direction is the way the horse travels: E = +x, N = -z.
 
 | # | Type | Height / spread | x, z | Direction |
@@ -120,34 +145,92 @@ Positions are the centre of the front (takeoff side) rail. Direction is the way 
 
 Distance rule for new courses: `front rail to front rail = 3.6 × (strides + 1) + spread of the first fence`.
 
-## 8. Camera
+## 8. Riding school (about 3 minutes)
 
-- **Ride (default):** 5.5 m behind, 3.0 m up, 60° FOV, eased follow, looks slightly toward the next fence. It must keep the fence and the ground before it visible on approach.
+One idea at a time, one line of text each, no way to fail. A missed fence circles the horse back by itself. It can be skipped, and replayed from the yard.
+
+| Step | Time | The player | On screen |
+|---|---|---|---|
+| 1. First jump | 20 s | Starts already in canter, straight at a 0.60 m cross-pole, full help | "Tap Jump when the box turns gold." |
+| 2. Steer | 30 s | Rides through three pairs of flags to a second small fence | "Drag left and right to steer." |
+| 3. Lengthen | 35 s | Meets a 0.80 m fence set so the stride arrives short | "Slide up. Put a bar in the box." |
+| 4. Shorten | 35 s | The same, arriving long | "Slide down to wait." |
+| 5. A line | 30 s | Two 0.90 m fences, four strides apart | "Hold your rhythm between them." |
+| 6. First round | 45 s | Four fences with bell and clock | A clear round rosette for finishing |
+
+Afterwards the school is a practice arena with single fences, lines and combinations.
+
+## 9. Career: 24 courses
+
+Six shows of four classes. The fourth class of each show is the feature, with a jump-off from show 2 on. Shows alternate between Ashbourne by day (odd) and a floodlit night arena (even).
+
+| Show | Heights, classes 1 to 4 | Obstacles | What it teaches |
+|---|---|---|---|
+| 1 | 1.00, 1.00, 1.05, 1.10 | 6, 7, 7, 8 | Verticals, straight approaches, wide turns |
+| 2 | 1.10, 1.15, 1.15, 1.20 | 8, 8, 9, 9 | Oxers, lines of five and six strides, the jump-off |
+| 3 | 1.20, 1.25, 1.25, 1.30 | 9, 9, 10, 10 | Doubles, four-stride lines, walls and planks |
+| 4 | 1.30, 1.35, 1.35, 1.40 | 10, 10, 11, 11 | Short and long lines, roll-back turns, triple bar |
+| 5 | 1.40, 1.45, 1.45, 1.50 | 11, 11, 12, 12 | Trebles, bending lines, angled jump-off turns |
+| 6 | 1.50, 1.50, 1.55, 1.60 | 12, 12, 12, 13 | Everything, ending in the 1.60 m grand prix |
+
+**Stars per course:** 1 for finishing on 8 faults or fewer, 2 for a clear, 3 for a clear within 92% of the time allowed (in a jump-off class, for winning it).
+One star opens the next course. Six of a show's twelve stars open the next show. 72 stars in all.
+
+**Course building rules**
+- Same data format as `levels/courses/grand_prix_01.gd`.
+- Spread is about equal to height, never over 1.70. Turns at least 9 m radius. At least 11 m straight before a fence.
+- Related distances use the rule in section 7. Shows 4 to 6 may shorten or lengthen a line by up to 0.8 m.
+- Every course: the skilled automatic rider goes clear inside the time allowed before it ships.
+
+### Horses
+Four horses that ride differently. Names are placeholders.
+
+| Horse | Character | What changes | Joins |
+|---|---|---|---|
+| Juniper | Honest and steady | The base values | Start |
+| Comet | Quick and nimble, less careful | Faster canter, tighter turns, smaller margin | Show 3 |
+| Bramble | Careful but cautious | Bigger margin, needs a straighter approach and more pace | Show 4 |
+| Atlas | Huge stride and power, wide turner | Longer stride, more takeoff power, wider turns | Show 6 |
+
+Differences must be felt within one round, and every horse must be able to clear every course.
+
+## 10. Daily course
+
+- A new course each day, the same for everyone, changing at midnight UTC.
+- The date picks from a shipped pool of at least 365 courses, each checked by the automatic rider. No server.
+- Height by weekday: Monday 1.10, rising by about 0.05 a day to 1.40 on Sunday.
+- Same horse (Juniper) and riding help (Box only) for all.
+- The **first round of the day** is the ranked one, on a Game Center daily leaderboard: fewest faults, then time.
+
+## 11. Rewards
+
+Everything is earned by riding. No coins, no random prizes, no timers, and nothing is ever taken away.
+
+| Reward | How | Why it brings players back |
+|---|---|---|
+| Rosettes | Each class, by placing, plus a clear round rosette | A wall in the yard that fills up |
+| Stars | Section 9 | Opens courses, shows and horses; old courses are worth replaying |
+| Tack room | A new coat marking, saddle pad, jacket or plait every 6 stars | Always something a few rounds away |
+| Partnership | Rounds ridden on a horse raise its bond through 5 levels: looks and small mannerisms | A horse that feels like yours. No riding advantage |
+| Ghost | Ride against your own best round in jump-offs and the daily | A rival that is always just beatable |
+| Week rosette | Ride the daily on any 3 days of a week | A habit without a streak to lose |
+
+The result screen always shows the nearest reward ("2 stars to the green saddle pad"). One optional daily reminder, off unless the player turns it on.
+
+## 12. Camera and display
+
+- **Ride:** 5.5 m behind, 3.0 m up, eased follow, looking slightly toward the next fence. The fence and the ground before it stay visible between the two thumbs.
 - **Jump:** slight pull-out and dip, no cut.
-- **Replay:** three fixed long-lens TV cameras with automatic cuts, plus one low fence-side shot. Slow motion on the last fence or a knockdown.
+- **Replay:** fixed long-lens TV cameras with automatic cuts, slow motion on the last fence or a knockdown, and a button to save or share the video with the game's name on it.
+- **HUD:** time, faults and next fence across the top, stride gauge above the strip. Text readable on a small iPhone. Nothing covers the approach.
 
-## 9. HUD
+## 13. Needed from other roles
 
-Top: time against time allowed, penalties, next fence number. Bottom: stride length gauge and beat marker. Messages are short ("Clear", "4 faults", "Refusal"). Nothing covers the approach.
+- **Gameplay:** touch controls and vibration, latched stride strip, difficulty targets, horse traits, circling penalty, 6 s rebuild, jump-off, ghost, recorded replay.
+- **Levels and UI:** yard, career map, riding school, tack room, phone layout, 24 courses, daily pool, saved progress, share and privacy screens. Every course, horse and look has an id, and one access table in the data decides what is open.
+- **Art and sound:** floodlit night arena, three more coats, tack and jacket looks, rosettes, lighter phone version of Ashbourne. Every asset needs its licence and credit recorded.
+- **Tech:** iPhone build; 60 fps on a recent iPhone and 30 on an older one without heat; pick the renderer on a real device; Game Center and saves.
 
-## 10. Needed from other roles
+## 14. Not in the first release
 
-**Art and sound**
-- Horse: idle, walk, trot, canter, refusal stop; jump split into takeoff, flight and landing so it can stretch to any arc. Footfall timing marked on each gait.
-- Rider: seated per gait, two-point over the fence, visible rein contact.
-- Poles that fall as physics bodies; wings, cups, wall, planks, flags, start and finish markers.
-- Arena: sand with hoof prints, fence dressing and flowers, grandstand with crowd, sponsor boards with **made-up brands**, trees, evening sky.
-- Sound: hoofbeats per beat on sand, breathing and snorts, pole rattle and fall, bell, crowd murmur, gasp and applause.
-- Every downloaded asset needs its licence and credit recorded.
-
-**Levels and gameplay, shared data per fence:** number, element letter, type, height, spread, front rail position, direction. Levels place fences; gameplay reads them.
-
-**Tech (targets to confirm):** 60 fps at 1080p on a mid-range laptop; download under 100 MB. The browser uses Godot's Compatibility renderer: no volumetric fog, TAA, depth of field or screen-space reflections ([Godot renderer comparison](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html)). Engine is Godot 4.8, so decals (hoof prints) work on the web.
-
-**Lighting:** do not rely on baked lightmaps, which the tech lead cannot bake on our machines. Use real-time sun shadows and sky ambient light, with shadows or ambient occlusion baked into textures in Blender where needed.
-
-## 11. Not in version 1
-
-Cross country, several horses or riders, career and money, multiplayer, rider's-eye camera, weather, touch controls, water jump, falls, voiced announcer.
-
-**Next milestone, cross country:** solid fences on a rolling course, gallop, horse stamina and an optimum time. It gets its own design when the arena is good.
+Cross country (the first big update: solid fences, gallop, stamina, optimum time, with its own design), stable care, breeding, multiplayer, rider's-eye camera, weather, water jump, falls, voiced announcer.
