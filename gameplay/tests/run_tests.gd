@@ -43,6 +43,7 @@ func _run() -> void:
 	await _test_horses()
 	await _test_recording()
 	await _test_body()
+	await _test_gallop()
 	await _test_full_course()
 	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
@@ -99,7 +100,8 @@ func _test_gaits() -> void:
 	var falls := [0]
 	_horse.gait_changed.connect(func(g: HorsePose.Gait) -> void: gaits.append(g))
 	await _ride_for(8.0, 0.0, 1.0)
-	_check(gaits == [HorsePose.Gait.WALK, HorsePose.Gait.TROT, HorsePose.Gait.CANTER], "holding leg goes walk, trot, canter")
+	_check(gaits == [HorsePose.Gait.WALK, HorsePose.Gait.TROT, HorsePose.Gait.CANTER,
+			HorsePose.Gait.GALLOP], "holding leg goes walk, trot, canter, gallop")
 	await _ride_for(3.0, 0.0, 0.0)
 	_check(absf(_horse.speed - 6.25) < 0.1, "letting go settles at the working canter (%.2f)" % _horse.speed)
 	_horse.footfall.connect(func(_l: StringName, _s: float) -> void: falls[0] += 1)
@@ -140,8 +142,8 @@ func _test_thumbs() -> void:
 	await _drag(1, strip, strip + Vector2(0, -400))
 	for i in 60 * 4:
 		await physics_frame
-	_check(_horse.pose.gait == HorsePose.Gait.CANTER and _horse.speed > 7.5,
-			"strip up moves off and stays up (%.1f m/s)" % _horse.speed)
+	_check(_horse.pose.gait == HorsePose.Gait.GALLOP and _horse.speed > 9.0,
+			"strip up moves off and opens up between fences (%.1f m/s)" % _horse.speed)
 	await _drag(1, strip, strip + Vector2(0, 900))
 	for i in 60 * 3:
 		await physics_frame
@@ -166,7 +168,6 @@ func _test_thumbs() -> void:
 	_horse.global_position = Vector3(0, 0, -45)
 	_horse.rotation.y = 0.0
 	var pressed := false
-	var armed := false
 	for i in 60 * 6:
 		var offs := _horse.coming_push_offs()
 		# Where the strides fall depends on the ride so far, so press for whichever comes closest.
@@ -176,10 +177,9 @@ func _test_thumbs() -> void:
 			_thumb(1, pads._jump_centre(), true)
 			for frame in 3:
 				await process_frame
-				armed = armed or _horse._jump_armed
 			_thumb(1, pads._jump_centre(), false)
 		await physics_frame
-	_check(armed and _jumps.size() == 1, "the Jump button jumps")
+	_check(_jumps.size() == 1 and _jumps[0].asked, "the Jump button jumps")
 	_check(is_zero_approx(pads.stride), "and the strip goes back to working after the landing")
 	TouchAids.in_use = false
 	_run_at(FAST)
@@ -479,6 +479,24 @@ func _test_recording() -> void:
 	_check(there < 0.5, "and rides beside the next round (%.2f m)" % there)
 	judge.restart()
 	_check(judge._ghost_horse == null, "a new start sends it away")
+
+
+func _test_gallop() -> void:
+	await _new_world([_fence(1, Vector3(0, 0, -110), 1.3)])
+	_canter()
+	await _ride_for(4.0, 0.0, 1.0)
+	_check(_horse.pose.gait == HorsePose.Gait.GALLOP and _horse.speed > 9.3,
+			"kept going forward in the open, the canter becomes a gallop (%.1f m/s)" % _horse.speed)
+	await _ride_for(0.7, 1.0, 1.0)
+	_check(_horse.speed < 8.6, "a tight turn takes the gallop away (%.1f m/s)" % _horse.speed)
+	await _new_world([_fence(1, Vector3(0, 0, -70), 1.3)])
+	_canter()
+	for i in 60 * 15:
+		_horse.ride(0.0, 1.0, false)
+		await physics_frame
+		if _horse.distance_to_takeoff < 6.0:
+			break
+	_check(_horse.speed < 8.4, "and the horse comes back to a canter for a fence (%.1f m/s)" % _horse.speed)
 
 
 ## The springs move the trunk; the hooves have to stay where the clip put them.

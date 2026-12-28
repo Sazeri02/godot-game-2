@@ -10,6 +10,12 @@ extends Resource
 @export var canter_speed := Vector3(4.7, 6.25, 8.0)
 @export var gallop_speed := Vector3(8.8, 9.8, 11.0)
 @export var rein_back_speed := 0.9
+## Between fences a horse kept going forward opens up into a hand gallop: this much faster than its
+## longest canter, after this many seconds of asking. It comes back by itself at gallop_until metres
+## from the takeoff, and a real turn takes it away.
+@export var gallop_extra := 1.7
+@export var gallop_ask := 0.35
+@export var gallop_until := 15.0
 ## Length of a canter stride: x metres, plus y for every m/s. At 6.25 m/s that is 3.6 m.
 @export var canter_stride := Vector2(1.6, 0.32)
 ## The arena only needs a canter. Cross country can open the gallop.

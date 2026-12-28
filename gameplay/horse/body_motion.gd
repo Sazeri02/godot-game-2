@@ -112,8 +112,10 @@ func _follow(pose: HorsePose) -> void:
 		var swing := remap(clampf(pose.speed, 4.5, 8.0), 4.5, 8.0, 0.034, 0.016)
 		pitch.target += swing * cos((pose.phase - 0.34) * TAU)
 		heave.target += 0.012 * cos((pose.phase - 0.58) * TAU)
-		# A forward canter is ridden off the horse's back.
-		rider.target += 0.13 * clampf((pose.speed - 6.0) / 2.0, 0.0, 1.0)
+		# A forward canter is ridden off the horse's back, a gallop folded over a stretched neck.
+		var forward := clampf((pose.speed - 6.0) / 3.5, 0.0, 1.0)
+		rider.target += 0.42 * forward
+		neck.target += 0.18 * forward * forward
 
 
 func _move_trunk(to_visual: Transform3D) -> void:
