@@ -8,7 +8,10 @@ var _state: Node
 const REASONS := {"circle": "crossed your track", "run_out": "ran out", "angle": "too crooked",
 	"line": "off your line", "pace": "too slow", "balance": "unbalanced", "distance": "bad distance"}
 const WORDS := {"perfect": "Perfect", "good": "Good", "long": "A little long", "deep": "A little deep"}
-const AHEAD := Color(0.45, 0.85, 0.5)
+# Brighter than the menu colours: these are read at a glance over sky and trees.
+const AHEAD := Color(0.52, 1.0, 0.6)
+const BEHIND := Color(1.0, 0.62, 0.52)
+const GOLD := Color(1.0, 0.85, 0.45)
 var _allowed := 0
 var _fences := 0
 ## The time to beat, and how far along the track each obstacle stands (0 to 1).
@@ -18,7 +21,7 @@ var _time: Label
 var _faults: Label
 var _fence: Label
 var _notice: Label
-var _verdict: VBoxContainer
+var _verdict: PanelContainer
 var _word: Label
 var _detail: Label
 var _pips: Array[Panel] = []
@@ -80,19 +83,24 @@ func _ready() -> void:
 	_notice.modulate.a = 0
 	add_child(_notice)
 
-	_verdict = VBoxContainer.new()
-	_verdict.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_verdict.offset_top = 205
-	_verdict.add_theme_constant_override("separation", -4)
+	# The verdict sits on its own dark plate, sized to its words.
+	_verdict = PanelContainer.new()
+	_verdict.add_theme_stylebox_override("panel", UIKit.panel(0.86))
+	_verdict.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_verdict.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_verdict.offset_top = 150 + Touch.insets(get_viewport()).y
 	_verdict.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_verdict.modulate.a = 0
 	add_child(_verdict)
-	_word = UIKit.label("", 68, UIKit.IVORY, UIKit.SERIF)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", -6)
+	_verdict.add_child(lines)
+	_word = UIKit.label("", 64, UIKit.IVORY, UIKit.SERIF)
 	_detail = UIKit.label("", 30, UIKit.IVORY, UIKit.SANS_BOLD)
 	for node: Label in [_word, _detail]:
 		node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_outline(node)
-		_verdict.add_child(node)
+		lines.add_child(node)
 
 	if not _state:
 		return
@@ -127,7 +135,9 @@ func _shout(word: String, detail: String, colour: Color, detail_colour := UIKit.
 	_word.add_theme_color_override("font_color", colour)
 	_detail.text = detail
 	_detail.add_theme_color_override("font_color", detail_colour)
-	_verdict.pivot_offset = Vector2(_verdict.size.x / 2.0, 50)
+	_detail.visible = not detail.is_empty()
+	_verdict.reset_size()
+	_verdict.pivot_offset = _verdict.get_combined_minimum_size() / 2.0
 	_verdict.scale = Vector2.ONE * 1.35
 	_verdict.modulate.a = 1.0
 	if _pop:
@@ -166,11 +176,11 @@ func _on_jump(result: Dictionary) -> void:
 		var why: String = REASONS.get(String(result.get("reason", "")), "")
 		_streak = 0
 		_paint(_last_number, UIKit.FAULT)
-		_shout("Refusal", why.capitalize() + ("   ·   " if not why.is_empty() else "") + "R to start again", UIKit.FAULT)
+		_shout("Refusal", why.capitalize() + ("   ·   " if not why.is_empty() else "") + "R to start again", BEHIND)
 	elif result.get("rail_down", false):
 		_streak = 0
 		_paint(_last_number, UIKit.FAULT)
-		_shout("Fence down", "R to start again", UIKit.FAULT)
+		_shout("Fence down", "R to start again", BEHIND)
 	else:
 		_streak += 1
 		_paint(_last_number, UIKit.BRASS)
@@ -185,8 +195,8 @@ func _on_jump(result: Dictionary) -> void:
 		if not is_nan(split):
 			detail += "%s%s %.2f s" % ["   ·   " if not detail.is_empty() else "",
 				"Ahead by" if split <= 0.0 else "Behind by", absf(split)]
-			colour = AHEAD if split <= 0.0 else UIKit.FAULT
-		_shout(WORDS.get(quality, "Clear"), detail, UIKit.BRASS if quality == "perfect" else UIKit.IVORY, colour)
+			colour = AHEAD if split <= 0.0 else BEHIND
+		_shout(WORDS.get(quality, "Clear"), detail, GOLD if quality == "perfect" else UIKit.IVORY, colour)
 		# The bell climbs with the run of clear fences.
 		var pitch := 659.25 * pow(2.0, mini(_streak - 1, 8) / 12.0)
 		Chime.play(self, [pitch, pitch * 1.5] if quality == "perfect" else [pitch])

@@ -14,6 +14,7 @@ const RidingHelp := preload("res://ui/riding_help.gd")
 const Touch := preload("res://ui/touch.gd")
 const PauseButton := preload("res://ui/screens/pause_button.gd")
 const Rivals := preload("res://ui/rivals.gd")
+const NextMarker := preload("res://ui/screens/next_marker.gd")
 const FinishBanner := preload("res://ui/screens/finish_banner.gd")
 const Daily := preload("res://ui/daily.gd")
 const School := preload("res://levels/courses/school.gd")
@@ -267,6 +268,10 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 		gauge.setup(horse)
 		_ui.add_child(gauge)
 		_ui.move_child(gauge, 1)
+		var marker := NextMarker.new()
+		marker.horse = horse as HorseController
+		_ui.add_child(marker)
+		_ui.move_child(marker, 0)
 	if jump_off:
 		hud.flash("Jump-off. Fences %s are out, against the clock" % " and ".join(Career.dropped(course.id).map(str)))
 	# Away at the bell: nobody should have to find the gait keys to begin.
@@ -338,6 +343,7 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 	if not result.eliminated and not _is_daily():
 		card.tag = "%s of %d%s" % [_ordinal(place), card.standings.size(),
 			"" if card.tag.is_empty() else "   ·   " + card.tag]
+	card.hook = _near_miss(result, card.standings, place)
 	var banner := _banner(result, card, place, jump_off)
 	await banner.done
 	if not is_instance_valid(state) or not is_instance_valid(banner):
@@ -355,11 +361,28 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 	screen.replay_pressed.connect(_watch.bind(state, card))
 
 
+## How close it was, to send the rider straight back out.
+func _near_miss(result: Dictionary, standings: Array, place: int) -> String:
+	if result.eliminated:
+		return ""
+	if result.faults > 0:
+		if result.faults == 4 and result.get("time_faults", 0) == 0:
+			return "One fence from a clear round"
+		if result.get("jumping_faults", 0) == 0:
+			return "%.2f s over the time from a clear round" % (result.time - result.time_allowed)
+	elif place > 1:
+		var ahead: Dictionary = standings[place - 2]
+		return "%.2f s behind %s" % [result.time - ahead.time, ahead.name]
+	return ""
+
+
 func _banner(result: Dictionary, card: Dictionary, place: int, jump_off: bool) -> FinishBanner:
 	for child in _ui.get_children():
 		# The gauge shows itself again each frame, so fade these out instead of hiding them.
-		if child is Hud or child is StrideGauge or child is PauseButton:
+		if child is Hud or child is StrideGauge or child is PauseButton or child is NextMarker:
 			child.modulate.a = 0.0
+		if child is NextMarker:
+			child.queue_free()
 	var banner := FinishBanner.new()
 	banner.happy = result.get("clear", false)
 	if result.eliminated:
@@ -392,6 +415,7 @@ func show_result(card: Dictionary) -> ResultScreen:
 	screen.has_jump_off = card.jump_off
 	screen.note = card.get("note", "")
 	screen.tag = card.get("tag", "")
+	screen.hook = card.get("hook", "")
 	screen.retry_pressed.connect(start_round)
 	screen.jump_off_pressed.connect(start_round.bind(true))
 	screen.title_pressed.connect(_leave)
