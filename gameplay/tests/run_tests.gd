@@ -39,6 +39,7 @@ func _run() -> void:
 	await _test_circle()
 	await _test_rebuild()
 	await _test_jump_off()
+	await _test_time_allowed()
 	await _test_horses()
 	await _test_recording()
 	await _test_full_course()
@@ -373,6 +374,40 @@ func _test_jump_off() -> void:
 	await _approach(true)
 	_check(done.size() == 1 and done[0]["jump_off"] and done[0]["time_allowed"] == 30.0
 			and done[0]["fences"].size() == 1, "a jump-off runs over the fences that are left")
+
+
+## Without a time from the level, the judge measures the same line the course builder does.
+func _test_time_allowed() -> void:
+	const CAREER := "res://levels/courses/career.json"
+	if not FileAccess.file_exists(CAREER):
+		return
+	var worst := 0.0
+	var where := ""
+	for data: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(CAREER)):
+		for dropped: Array in [[], [3, 6]]:
+			var course := CourseData.from_dict(data)
+			course.fences = course.fences.filter(func(f: Dictionary) -> bool: return f.number not in dropped)
+			var fences: Array[Node3D] = []
+			for f: Dictionary in course.fences:
+				var fence := _fence(f.number, f.position, f.height, f.spread)
+				fence.rotation_degrees.y = f.heading
+				fences.append(fence)
+			var lines: Array[Node3D] = []
+			for mark: Array in [[course.start, &"start_line"], [course.finish, &"finish_line"]]:
+				var line := Area3D.new()
+				line.position = mark[0].position
+				line.rotation_degrees.y = mark[0].heading
+				line.add_to_group(mark[1])
+				lines.append(line)
+			await _new_world(fences + lines)
+			var judge := RoundScene.instantiate() as RoundState
+			_world.add_child(judge)
+			judge.start_jump_off(fences)
+			var off := absf(judge.time_allowed - course.time_allowed_s())
+			if off >= worst:
+				worst = off
+				where = "%s without %s: %d s, course says %d" % [course.id, dropped, judge.time_allowed, course.time_allowed_s()]
+	_check(worst <= 1.0, "time allowed follows the ridden line (worst %s)" % where)
 
 
 ## Each horse has to feel different and still get round everything.
