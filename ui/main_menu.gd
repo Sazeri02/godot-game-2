@@ -137,3 +137,16 @@ func _draw_track() -> void:
 	_track = MultiMeshInstance3D.new()
 	_track.multimesh = multi
 	arena.add_child(_track)
+	for fence in arena.fences:
+		var label := Label3D.new()
+		label.text = str(fence.number) + fence.element
+		label.font = UIKit.SANS_BOLD
+		label.font_size = 96
+		label.pixel_size = 0.022
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.modulate = UIKit.NAVY
+		label.outline_modulate = UIKit.IVORY
+		label.outline_size = 24
+		label.position = fence.position + Vector3(0, 3.6, 0)
+		arena.add_child(label)
