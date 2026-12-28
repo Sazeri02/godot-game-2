@@ -6,7 +6,8 @@ extends RefCounted
 const FIELDS: Array[StringName] = [&"gait", &"phase", &"lead", &"speed", &"stride_length", &"lean",
 	&"turn", &"look", &"balance", &"gather", &"refusing", &"jump_coming", &"airborne", &"flight", &"airtime",
 	&"pitch", &"since_landing", &"surge", &"impact",
-	&"stumble", &"hit"]
+	&"stumble", &"hit",
+	&"ears", &"attention", &"doubt", &"tension", &"effort", &"pat"]
 
 enum Gait { REIN_BACK, HALT, WALK, TROT, CANTER, GALLOP }
 
@@ -31,6 +32,13 @@ var impact := 0.0  ## 0..1, the power of this takeoff, then the weight of the la
 var stumble := 0.0  ## 0..1, how badly the horse pecked on landing; fades as it recovers
 var hit := 0.0  ## 0..1, how hard a leg hit a rail in this jump
 var surge := 0.0  ## forward acceleration in m/s2, smoothed
+# What a horse with a Bond is thinking. All 0 without one.
+var ears := 0.0  ## -1 pinned back, 0 soft, 1 pricked
+var attention := 0.0  ## where the horse is looking, radians left of straight ahead
+var doubt := 0.0  ## 0..1, backing off from what it sees
+var tension := 0.0  ## 0..1, how wound up it is
+var effort := 0.0  ## 0..1, how hard it is breathing
+var pat := 0.0  ## 1 as the rider reaches down to pat the neck, fading to 0
 
 
 func copy_from(other: HorsePose) -> void:

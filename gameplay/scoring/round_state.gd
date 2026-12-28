@@ -397,6 +397,8 @@ func _finish(reason: String) -> void:
 		"jump_off": jump_off,
 	}
 	_recorder.finish(result)
+	if Bond.current != null:
+		Bond.current.finished(result.clear)
 	round_finished.emit(result)
 
 

@@ -30,6 +30,15 @@ static func ideal(t: HorseTuning, height: float, spread: float, speed: float) ->
 	return out
 
 
+## Takeoff speed at which the hooves pass `margin` above the rails, for a jump that was planned.
+static func push_to_clear(t: HorseTuning, jump: Plan, distance: float, height: float, spread: float,
+		margin: float) -> float:
+	var need := height - t.tuck_height + margin
+	var t_fore := maxf(distance - t.hoof_reach, 0.05) / jump.ground_speed
+	var t_hind := (distance + spread + t.hoof_reach) / jump.ground_speed
+	return maxf(need / t_fore + 0.5 * t.gravity * t_fore, need / t_hind + 0.5 * t.gravity * t_hind)
+
+
 static func plan(t: HorseTuning, distance: float, height: float, spread: float, speed: float,
 		balance: float, margin_loss := 0.0) -> Plan:
 	var best := ideal(t, height, spread, speed)
@@ -38,10 +47,8 @@ static func plan(t: HorseTuning, distance: float, height: float, spread: float, 
 	# A horse that is too close shortens over the fence, one that is too far off reaches for it.
 	var reach := clampf(out.error / best.distance, -t.bascule_adjust, t.bascule_adjust)
 	out.ground_speed = speed * (1.0 + reach * balance)
-	var need := height - t.tuck_height + lerpf(t.margin_unbalanced, t.margin_balanced, balance) - margin_loss
-	var t_fore := maxf(distance - t.hoof_reach, 0.05) / out.ground_speed
-	var t_hind := (distance + spread + t.hoof_reach) / out.ground_speed
-	var wanted := maxf(need / t_fore + 0.5 * t.gravity * t_fore, need / t_hind + 0.5 * t.gravity * t_hind)
+	var margin := lerpf(t.margin_unbalanced, t.margin_balanced, balance) - margin_loss
+	var wanted := push_to_clear(t, out, distance, height, spread, margin)
 	var push := 1.0 + t.scope_reserve * balance - t.long_power_loss * maxf(out.error - 0.2, 0.0)
 	var limit := minf(best.takeoff_speed * push,
 			t.max_takeoff_speed * lerpf(0.8, 1.0, balance))

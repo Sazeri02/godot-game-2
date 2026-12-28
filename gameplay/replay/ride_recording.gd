@@ -93,12 +93,24 @@ static func load_from(path: String) -> RideRecording:
 	if file == null:
 		return null
 	var data: Variant = file.get_var()
-	if data is not Dictionary or data.get("version") != VERSION or data.get("width") != width() \
+	if data is not Dictionary or data.get("version") != VERSION or data.get("width", 0) > width() \
 			or data["frames"].is_empty():
 		return null
 	var out := RideRecording.new()
-	out.frames = data["frames"]
+	out.frames = _widen(data["frames"], data["width"])
 	out.clock_from = data["clock_from"]
 	out.horse = StringName(data["horse"])
 	out.result = data["result"]
+	return out
+
+
+## New pose fields go at the end of the line, so a ghost from before them only needs zeros there.
+static func _widen(old: PackedFloat32Array, from: int) -> PackedFloat32Array:
+	if from == width():
+		return old
+	var out := PackedFloat32Array()
+	out.resize(old.size() / from * width())
+	for i in old.size():
+		@warning_ignore("integer_division")
+		out[i / from * width() + i % from] = old[i]
 	return out
