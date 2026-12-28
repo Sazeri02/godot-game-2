@@ -52,8 +52,8 @@ static func plan(t: HorseTuning, distance: float, height: float, spread: float, 
 
 
 ## Stride length factor that makes a push-off (phase == takeoff_phase) land on the ideal spot.
-static func stride_factor(t: HorseTuning, remaining: float, stride: float, phase: float,
-		takeoff_phase: float) -> float:
+static func stride_factor(t: HorseTuning, most: float, remaining: float, stride: float,
+		phase: float, takeoff_phase: float) -> float:
 	if remaining <= 0.0 or remaining > t.stride_adjust_distance:
 		return 1.0
 	var to_push := fposmod(takeoff_phase - phase, 1.0)
@@ -61,7 +61,7 @@ static func stride_factor(t: HorseTuning, remaining: float, stride: float, phase
 	var count := maxf(roundf(strides - to_push), 0.0) + to_push
 	if count < 0.05:
 		return 1.0
-	return clampf(strides / count, 1.0 - t.stride_adjust, 1.0 + t.stride_adjust)
+	return clampf(strides / count, 1.0 - most, 1.0 + most)
 
 
 static func quality(error: float, balance: float) -> StringName:

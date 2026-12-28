@@ -65,7 +65,11 @@ var _plan: JumpSolver.Plan
 var _full_push := 0.0  ## takeoff speed this jump would have had with a timely aid
 var _jump: Dictionary = {}
 var _jump_fence: FenceView
+var _just_landed := false
+var _combination: FenceView  ## the next part of a double, seen on landing from the one before
 var _refusal_time := 0.0
+var _refusal_braking := 0.0
+var _slides_into: FenceView  ## the fence a late refusal is about to take down
 var _fences: Dictionary = {}
 var _spawn: Transform3D
 var _visual: HorseVisual
@@ -81,6 +85,7 @@ func _ready() -> void:
 	add_to_group(&"player_horse")
 	if tuning == null:
 		tuning = HorseTuning.new()
+	tuning = HorseRoster.tuning(HorseRoster.chosen, tuning)
 	_spawn = global_transform
 	floor_snap_length = 0.35
 	_visual = HorseVisual.create()
@@ -136,6 +141,7 @@ func respawn(at: Variant = null) -> void:
 	_jump_armed = false
 	_held = 0.0
 	_jump_fence = null
+	_slides_into = null
 	approach = null
 	pose = HorsePose.new()
 	reset_physics_interpolation()
@@ -206,6 +212,8 @@ func _update_pace(delta: float) -> void:
 		rate = tuning.gait_acceleration
 	elif speed > range.z + 0.3:
 		rate = tuning.gait_braking
+	elif approach != null and approach.fence == _combination and target < speed:
+		rate = tuning.gait_braking  # Horses back off when they land facing another fence.
 	# Softens on arrival, like a horse taking up the contact, instead of stopping dead on a number.
 	rate *= clampf(absf(target - speed) / 0.5, 0.2, 1.0)
 	speed = move_toward(speed, target, rate * delta)
@@ -329,7 +337,11 @@ func _stride_help(length: float) -> float:
 	var room := approach.distance - tuning.min_takeoff_distance()
 	if room < to_push and room > 0.0:
 		return maxf(room / to_push, 0.35)  # No space for a full stride: chip in a short one.
-	return JumpSolver.stride_factor(tuning, distance_to_takeoff, length, pose.phase, TAKEOFF_PHASE)
+	var most := tuning.stride_adjust_for(approach.fence.height)
+	if approach.fence == _combination:
+		most = maxf(most, tuning.combination_adjust)
+	return JumpSolver.stride_factor(tuning, most, distance_to_takeoff, length,
+			pose.phase, TAKEOFF_PHASE)
 
 
 func _move(delta: float) -> void:
@@ -367,6 +379,10 @@ func _look_for_fence() -> void:
 			continue
 		if approach == null or a.distance < approach.distance:
 			approach = a
+	if _just_landed:
+		_just_landed = false
+		_combination = approach.fence if approach != null \
+				and approach.distance < tuning.combination_distance else null
 	if approach != null and speed > 0.5:
 		var ideal := JumpSolver.ideal(tuning, approach.fence.height, approach.spread, speed)
 		distance_to_takeoff = approach.distance - ideal.distance
@@ -504,6 +520,7 @@ func _land() -> void:
 	balance = clampf(balance - 0.08 - 0.35 * clumsy, 0.0, 1.0)
 	state = State.RIDING
 	pose.phase = LANDING_PHASE
+	_just_landed = true
 	pose.since_landing = 0.0
 	if absf(_steer) > 0.25:
 		pose.lead = -1 if _steer > 0.0 else 1  # Lands already bending toward the next fence.
@@ -518,12 +535,23 @@ func _start_refusal(reason: StringName) -> void:
 	state = State.REFUSING
 	_refusal_time = 0.0
 	_jump_armed = false
+	_refusal_braking = tuning.refusal_braking
+	_slides_into = null
+	if reason == &"distance" or reason == &"balance":
+		# Too unsettled to stop in time: it slides into the fence.
+		_slides_into = approach.fence
+		var room := maxf(approach.distance - tuning.refusal_slide_distance, 0.1)
+		_refusal_braking = speed * speed / (2.0 * room)
 	refused.emit(approach.fence.node, reason)
 
 
 func _refuse(delta: float) -> void:
 	_refusal_time += delta
-	speed = move_toward(speed, 0.0, tuning.refusal_braking * delta)
+	var before := speed
+	speed = move_toward(speed, 0.0, _refusal_braking * delta)
+	if _slides_into != null and speed < 1.5:
+		_slides_into.push_over(forward() * maxf(before, 1.0))
+		_slides_into = null
 	asked_gait = HorsePose.Gait.HALT
 	balance = move_toward(balance, 0.3, delta)
 	_yaw_rate = 0.0
