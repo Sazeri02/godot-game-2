@@ -5,7 +5,7 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D macro_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D wear_tex : filter_linear_mipmap, repeat_disable, hint_default_black;
-uniform vec3 tint : source_color = vec3(0.66, 0.622, 0.583);
+uniform vec3 tint : source_color = vec3(0.60, 0.548, 0.480);
 uniform float ring = 1.0; // 0 for the plain floor outside the boards
 uniform float cheer = 0.0;
 varying vec3 world;
@@ -39,7 +39,7 @@ void fragment() {
 	a *= 1.0 + ring * (turn * 0.035 - smoothstep(0.93, 1.0, lane) * 0.07) * (1.0 - wear * 0.6);
 	a *= 1.0 + (m - 0.5) * 0.34 + (m2 - 0.5) * 0.22;
 	// Pools where the lamps overlap.
-	a *= 0.94 + 0.16 * sin(p.x * 0.24 + 0.6) * sin(p.y * 0.21) + 0.05 * sin(p.x * 0.45 + p.y * 0.3);
+	a *= 0.90 + 0.30 * sin(p.x * 0.24 + 0.6) * sin(p.y * 0.21) + 0.05 * sin(p.x * 0.45 + p.y * 0.3);
 	// Hooves push up darker, damper sand along the lines everybody rides.
 	float churn = texture(macro_tex, p * 0.9).r;
 	a *= mix(1.0, 0.76 + 0.28 * smoothstep(0.25, 0.75, churn), wear);
@@ -48,8 +48,8 @@ void fragment() {
 	vec3 glow = mix(vec3(0.05, 0.10, 0.22), vec3(0.90, 0.46, 0.10), cheer) * (near.x + near.y) * ring;
 	ALBEDO = a;
 	EMISSION = a * glow * 0.8;
-	ROUGHNESS = mix(0.86, 0.68, smoothstep(0.5, 0.75, m));
-	SPECULAR = 0.32;
+	ROUGHNESS = mix(0.84, 0.62, smoothstep(0.5, 0.75, m));
+	SPECULAR = 0.36;
 	n.y += groove * 0.09 * fine;
 	n.xy = mix(n.xy, vec2(0.5) + (vec2(texture(macro_tex, p * 0.9 + vec2(0.012, 0.0)).r, texture(macro_tex, p * 0.9 + vec2(0.0, 0.012)).r) - churn) * 3.0, wear * 0.45);
 	NORMAL_MAP = n;

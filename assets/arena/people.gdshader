@@ -59,7 +59,7 @@ void vertex() {
 
 void fragment() {
 	vec2 at = (tile + UV) / vec2(12.0, 8.0);
-	float soft = evening * 1.1;
+	float soft = evening * 0.4;
 	vec4 c = texture(sheet, at, soft);
 	vec2 part = texture(dye, at, soft).rg;
 	vec3 tint = mix(mix(vec3(1.0), top_colour, part.r), hat_colour, part.g);
