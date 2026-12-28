@@ -55,6 +55,7 @@ func _process(delta: float) -> void:
 			_horse.connect(&"landed", _on_landed)
 			_find_hooves()
 			_horse.connect(&"rail_knocked", _on_rail_knocked)
+			_horse.connect(&"refused", _on_refused)
 	if not is_instance_valid(_round):
 		_round = get_tree().get_first_node_in_group(&"round_state")
 		if _round:
@@ -87,6 +88,17 @@ func _on_round_finished(result: Dictionary) -> void:
 		_stir(1.6, 0.9 if result.get("clear", false) else 0.12)
 		if result.get("clear", false):
 			_fire_cannons()
+
+
+## Sliding to a stop ploughs up the ground under the hind feet.
+func _on_refused(_fence: Node3D, _reason: StringName) -> void:
+	for i in 6:
+		if not is_instance_valid(_horse) or not _horse.is_inside_tree():
+			return
+		var leg: StringName = [&"lh", &"rh"][i % 2]
+		_leave_print(_hoof(leg), 1.0)
+		_burst(_hoof(leg), 1.5)
+		await get_tree().create_timer(0.09, false).timeout
 
 
 ## Dust and flakes of paint where the hoof met the pole.
