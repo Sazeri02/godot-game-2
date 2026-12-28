@@ -522,6 +522,8 @@ func _refuse(delta: float) -> void:
 # --- Looks -------------------------------------------------------------------------------------
 
 func _update_pose(delta: float) -> void:
+	var pull := 0.0 if state == State.JUMPING else (speed - pose.speed) / delta
+	pose.surge = lerpf(pose.surge, clampf(pull, -8.0, 8.0), 1.0 - exp(-8.0 * delta))
 	pose.speed = speed
 	pose.balance = balance
 	pose.refusing = state == State.REFUSING
@@ -529,7 +531,7 @@ func _update_pose(delta: float) -> void:
 	pose.jump_coming = _is_jump_coming()
 	pose.since_landing += delta
 	pose.turn = _steer
-	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.55
+	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.48
 	pose.lean = lerpf(pose.lean, 0.0 if pose.airborne else lean, 1.0 - exp(-7.0 * delta))
 	if pose.airborne:
 		pose.airtime = _plan.airtime
