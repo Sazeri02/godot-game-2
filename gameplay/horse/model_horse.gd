@@ -1,7 +1,10 @@
 class_name ModelHorse
 extends HorseVisual
 ## Drives the animated horse in assets/horse from the stride itself. Clips are never "played": each
-## tick they are set to the exact phase the controller is in, so hooves, sound and physics agree.
+## frame they are set to the exact phase the controller is in, so hooves, sound and physics agree.
+##
+## The body moves between physics ticks (interpolation), so the legs do too: every frame is drawn
+## from a pose between the last two ticks. Without that the legs stutter against the ground.
 
 const META_PATH := "res://assets/horse/horse_meta.json"
 const CLIPS: Array[StringName] = [
@@ -10,7 +13,24 @@ const CLIPS: Array[StringName] = [
 const GAIT_BLEND := 0.16
 const JUMP_BLEND := 0.05
 
+## Clips are made for one stride length. Legs swing wider or narrower from here to match the real one.
+const LEGS := {"DEF-scapula.L": "DEF-fore_hoof.L", "DEF-scapula.R": "DEF-fore_hoof.R",
+	"DEF-femur.L": "DEF-hind_hoof.L", "DEF-femur.R": "DEF-hind_hoof.R"}
+const NECK: Array[String] = ["DEF-neck_01", "DEF-neck_02", "DEF-neck_03", "DEF-neck_04", "DEF-neck_05", "DEF-head"]
+const RIDER_LOOK: Array[String] = ["Rider_spine_02", "Rider_spine_03", "Rider_neck_01", "Rider_head"]
+## Bend through the neck, and turn of the rider's shoulders and head, at full rein, in radians.
+@export var neck_bend := 0.34
+@export var rider_look := 0.45
+
 var _tree := AnimationTree.new()
+var _skeleton: Skeleton3D
+var _bones: Dictionary = {}
+var _strides: Dictionary = {}
+var _from := HorsePose.new()
+var _to := HorsePose.new()
+var _shown := HorsePose.new()
+var _bend := 0.0
+var _look := 0.0
 var _lengths: Dictionary = {}
 var _weights: Dictionary = {}
 var _takeoff := 0.32
@@ -28,12 +48,16 @@ func _ready() -> void:
 	add_child(model)
 	var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	player.stop()
+	_skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
+	_find_bones()
 	_read_meta()
 	_build_tree(player)
 
 
 func _read_meta() -> void:
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+	for clip: String in meta["clips"]:
+		_strides[StringName(clip)] = meta["clips"][clip].get("stride", 0.0)
 	var jump: Dictionary = meta["clips"]["jump"]
 	_takeoff = jump["takeoff"]
 	_landing = jump["landing"]
@@ -70,7 +94,41 @@ func _build_tree(player: AnimationPlayer) -> void:
 	_tree.active = true
 
 
+## The exporter adds numbers to the bone names, so match on how they start.
+func _find_bones() -> void:
+	var wanted: Array = LEGS.keys() + LEGS.values() + NECK + RIDER_LOOK
+	for i in _skeleton.get_bone_count():
+		var bone := _skeleton.get_bone_name(i)
+		for each: String in wanted:
+			if bone == each or bone.begins_with(each + "_"):
+				_bones[each] = i
+
+
 func apply_pose(pose: HorsePose, delta: float) -> void:
+	_from.copy_from(_to)
+	_to.copy_from(pose)
+	rotation.z = pose.lean
+	# Sits back when it slows and digs in when it goes.
+	var tilt := 0.0 if pose.airborne else -clampf(pose.surge * 0.012, -0.05, 0.035)
+	rotation.x = lerpf(rotation.x, tilt, 1.0 - exp(-8.0 * delta))
+
+
+func _process(delta: float) -> void:
+	_mix_ticks(Engine.get_physics_interpolation_fraction())
+	_draw_pose(_shown, delta)
+
+
+func _mix_ticks(part: float) -> void:
+	_shown.copy_from(_to)
+	for property: StringName in [&"turn", &"stride_length", &"speed"]:
+		_shown.set(property, lerpf(_from.get(property), _to.get(property), part))
+	if _from.airborne == _to.airborne:
+		_shown.phase = fposmod(_from.phase + wrapf(_to.phase - _from.phase, -0.5, 0.5) * part, 1.0)
+	if _to.airborne:
+		_shown.flight = lerpf(_from.flight, _to.flight, part)
+
+
+func _draw_pose(pose: HorsePose, delta: float) -> void:
 	_idle_time = fmod(_idle_time + delta, _lengths[&"idle"])
 	_stop_time = _stop_time + delta if pose.refusing else 0.0
 	# Turning on the spot still needs steps.
@@ -86,7 +144,47 @@ func apply_pose(pose: HorsePose, delta: float) -> void:
 		if _weights[each] > 0.001:
 			_tree.set("parameters/%s_seek/seek_request" % each, _time_in(each, pose))
 	_tree.advance(0.0)
-	rotation.z = pose.lean
+	_fit_stride(pose)
+	_bend_into_turn(pose, delta)
+
+
+## Swings each leg wider or narrower about its top joint, so hooves stay planted at any speed.
+func _fit_stride(pose: HorsePose) -> void:
+	var share := 0.0
+	var made_for := 0.0
+	for clip: StringName in _strides:
+		if _strides[clip] > 0.0:
+			share += _weights.get(clip, 0.0)
+			made_for += _weights.get(clip, 0.0) * _strides[clip]
+	if share < 0.01 or pose.stride_length < 0.1 or pose.gait == HorsePose.Gait.HALT:
+		return
+	var scale_by := clampf(pose.stride_length * share / made_for, 0.6, 1.35)
+	for top: String in LEGS:
+		var joint := _skeleton.get_bone_global_pose(_bones[top])
+		var hoof := _skeleton.get_bone_global_pose(_bones[LEGS[top]]).origin
+		var reach := (_skeleton.global_basis * (hoof - joint.origin)) * global_basis
+		var angle := atan2(reach.z, -reach.y) * (scale_by - 1.0) * share
+		_turn_bone(_bones[top], global_basis.x, -angle)
+
+
+func _bend_into_turn(pose: HorsePose, delta: float) -> void:
+	_bend = lerpf(_bend, pose.turn, 1.0 - exp(-7.0 * delta))
+	_look = lerpf(_look, pose.turn, 1.0 - exp(-11.0 * delta))
+	for bone in NECK:
+		_turn_bone(_bones[bone], global_basis.y, _bend * neck_bend / NECK.size())
+	for bone in RIDER_LOOK:
+		_turn_bone(_bones[bone], global_basis.y, _look * rider_look / RIDER_LOOK.size())
+
+
+## Adds a turn about a world axis on top of the clip.
+func _turn_bone(bone: int, axis: Vector3, angle: float) -> void:
+	var parent := _skeleton.get_bone_parent(bone)
+	var frame := _skeleton.global_basis
+	if parent >= 0:
+		frame = frame * _skeleton.get_bone_global_pose(parent).basis
+	var local := (frame.inverse() * axis).normalized()
+	_skeleton.set_bone_pose_rotation(bone,
+			Quaternion(local, angle) * _skeleton.get_bone_pose_rotation(bone))
 
 
 func _clip_for(pose: HorsePose) -> StringName:

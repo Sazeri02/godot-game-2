@@ -83,7 +83,7 @@ func _place(delta: float, horse: Transform3D) -> void:
 	_roll = lerpf(_roll, pose.turn * bank, _ease(0.3, delta))
 	var riding := pose.gait >= HorsePose.Gait.CANTER and not pose.airborne
 	_sway = lerpf(_sway, sin(pose.phase * TAU - 2.6) * stride_sway if riding else 0.0, _ease(0.05, delta))
-	var back := distance + 0.35 * fast + 0.7 * _pull
+	var back := distance + 0.35 * fast + 0.7 * _pull + _sway * 1.6
 	var behind := Basis(Vector3.UP, _yaw + _look_yaw * 0.35)
 	var pivot := Vector3(horse.origin.x, _ground + 1.7, horse.origin.z)
 	var spot := pivot + behind * Vector3(shoulder, height - 1.7 + 0.1 * _pull - _dip + _sway, back)

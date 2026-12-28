@@ -58,6 +58,7 @@ var _held := 0.0
 var _lead_wish := 0.0  ## seconds spent bending against the current lead
 var _air_time := 0.0
 var _plan: JumpSolver.Plan
+var _full_push := 0.0  ## takeoff speed this jump would have had with a timely aid
 var _jump: Dictionary = {}
 var _jump_fence: FenceView
 var _refusal_time := 0.0
@@ -361,8 +362,20 @@ func _look_for_fence() -> void:
 
 ## The jump aid means "at the next push-off", so it is only taken inside the last stride or so.
 func _ask_to_jump() -> void:
+	if state == State.JUMPING:
+		_accept_late_aid()
+		return
 	if approach != null and distance_to_takeoff < tuning.max_long + pose.stride_length:
 		_jump_armed = true
+
+
+## The rider was a blink late and the horse had already gone alone: give the lost push back.
+func _accept_late_aid() -> void:
+	if _full_push <= _plan.takeoff_speed or _air_time > tuning.late_aid_grace:
+		return
+	_vertical += _full_push - _plan.takeoff_speed
+	_plan.takeoff_speed = _full_push
+	_plan.airtime = 2.0 * _full_push / tuning.gravity
 
 
 ## Returns true when the horse left the ground or started to refuse.
@@ -423,6 +436,8 @@ func _take_off(margin_loss: float) -> void:
 	_jump_fence = approach.fence
 	_plan = JumpSolver.plan(tuning, approach.distance, _jump_fence.height, approach.spread, speed,
 			used, margin_loss)
+	_full_push = JumpSolver.plan(tuning, approach.distance, _jump_fence.height, approach.spread, speed,
+			used, margin_loss if _jump_armed else margin_loss - tuning.self_takeoff_loss).takeoff_speed
 	var quality := JumpSolver.quality(_plan.error, used)
 	_jump = {
 		"fence": _jump_fence.node, "number": _jump_fence.number, "quality": quality,
@@ -507,6 +522,8 @@ func _refuse(delta: float) -> void:
 # --- Looks -------------------------------------------------------------------------------------
 
 func _update_pose(delta: float) -> void:
+	var pull := 0.0 if state == State.JUMPING else (speed - pose.speed) / delta
+	pose.surge = lerpf(pose.surge, clampf(pull, -8.0, 8.0), 1.0 - exp(-8.0 * delta))
 	pose.speed = speed
 	pose.balance = balance
 	pose.refusing = state == State.REFUSING
@@ -514,7 +531,7 @@ func _update_pose(delta: float) -> void:
 	pose.jump_coming = _is_jump_coming()
 	pose.since_landing += delta
 	pose.turn = _steer
-	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.55
+	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.48
 	pose.lean = lerpf(pose.lean, 0.0 if pose.airborne else lean, 1.0 - exp(-7.0 * delta))
 	if pose.airborne:
 		pose.airtime = _plan.airtime
