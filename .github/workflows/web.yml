@@ -1,0 +1,61 @@
+name: Web build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.8-stable
+  TEMPLATE_DIR: 4.8.stable
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-web
+      - name: Install Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          B=https://github.com/godotengine/godot/releases/download/$GODOT_VERSION
+          curl -sSfLO $B/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          curl -sSfLO $B/Godot_v${GODOT_VERSION}_export_templates.tpz
+          curl -sSfLO $B/SHA512-SUMS.txt
+          sha512sum -c --ignore-missing SHA512-SUMS.txt
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/$TEMPLATE_DIR
+          unzip -q Godot_v${GODOT_VERSION}_linux.x86_64.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}_linux.x86_64 ~/godot/godot
+          unzip -jq Godot_v${GODOT_VERSION}_export_templates.tpz 'templates/web_*' templates/version.txt -d ~/.local/share/godot/export_templates/$TEMPLATE_DIR
+      - name: Test
+        run: GODOT=$HOME/godot/godot ./run_tests.sh
+      - name: Export
+        run: |
+          mkdir -p build/web
+          ~/godot/godot --headless --path . --export-release Web build/web/index.html
+          test -s build/web/index.wasm
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
