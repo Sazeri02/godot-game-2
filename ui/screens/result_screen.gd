@@ -13,6 +13,7 @@ var has_jump_off := false
 
 var _replay: Button
 
+const Stars := preload("res://ui/stars.gd")
 ## FEI disobedience and time codes from RoundState.
 const REASONS := {
 	"refusals": "Second disobedience",
@@ -56,7 +57,7 @@ func _ready() -> void:
 	column.add_child(UIKit.label(headline, 62, UIKit.IVORY, UIKit.SERIF))
 	column.add_child(UIKit.rule(120))
 	if stars >= 0:
-		column.add_child(UIKit.label("★".repeat(stars) + "☆".repeat(3 - stars), 40, UIKit.BRASS, UIKit.SANS_BOLD))
+		column.add_child(Stars.make(stars, 3, 18.0))
 	if out:
 		column.add_child(UIKit.label(REASONS.get(_result.get("reason", ""), "Round over"), 22, UIKit.MUTED))
 	else:

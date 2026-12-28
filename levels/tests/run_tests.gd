@@ -56,6 +56,29 @@ func _initialize() -> void:
 	check(store.is_open(4), "six stars open the next show")
 	DirAccess.remove_absolute("user://test_progress.cfg")
 	store.set("save_path", store.SAVE_PATH)
+	# The browser has no system fonts, so ours must hold every character shown.
+	var shown: Array[Node] = []
+	var map: Control = load("res://ui/screens/career_map.gd").new()
+	var card: Control = load("res://ui/screens/result_screen.gd").new()
+	card.setup({"time": 60.0, "faults": 0, "eliminated": false},
+			[{"name": "You", "you": true, "time": 60.0, "faults": 0, "eliminated": true}])
+	card.stars = 2
+	var screens: Array[Control] = [map, card, load("res://ui/screens/title_screen.gd").new()]
+	for screen in screens:
+		root.add_child(screen)
+		shown.append_array(screen.find_children("*", "Label", true, false))
+		shown.append_array(screen.find_children("*", "Button", true, false))
+	var missing := ""
+	for node in shown:
+		var font: Font = node.get_theme_font("font")
+		if font is FontVariation:
+			font = font.base_font
+		for c: String in str(node.get("text")).replace("\n", ""):
+			if not font.has_char(c.unicode_at(0)) and not c in missing:
+				missing += c
+	check(shown.size() > 30 and missing.is_empty(), "fonts hold every character shown, missing: " + missing)
+	for screen in screens:
+		screen.free()
 	# Every CC BY source in the asset list is credited in the game.
 	var credits: String = load("res://ui/screens/credits_screen.gd").text()
 	for line in FileAccess.get_file_as_string("res://assets/CREDITS.md").split("\n"):
