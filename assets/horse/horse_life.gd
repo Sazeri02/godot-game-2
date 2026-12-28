@@ -13,7 +13,7 @@ const LOWER_NECK := "DEF-neck_02"
 const PAT_SPOT := Vector3(0.14, 1.60, -0.72)
 const PAT_TIME := 1.7
 ## Seconds of hard work to a full sweat, and of rest until the breath is quiet again.
-const SWEAT_TIME := 80.0
+const SWEAT_TIME := 32.0
 const RECOVERY := 22.0
 
 ## How wet the coat is and how hard the horse is working, both 0..1. Set them to start a scene mid-round.
@@ -153,7 +153,7 @@ func _breathe(pose: HorsePose, delta: float) -> void:
 
 func _move_ears(pose: HorsePose, doubt: float, tension: float, delta: float) -> void:
 	var mood: float = _mood(pose, &"ears")
-	if absf(mood) < 0.02 and doubt < 0.02:
+	if absf(mood) < 0.02 and _mood(pose, &"effort") < 0.001:  # nobody has given it a mind
 		mood = 0.35
 		if pose.airborne or pose.jump_coming or pose.gather > 0.2:
 			mood = 1.0
