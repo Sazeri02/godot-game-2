@@ -19,6 +19,7 @@ const FinishBanner := preload("res://ui/screens/finish_banner.gd")
 const Daily := preload("res://ui/daily.gd")
 const School := preload("res://levels/courses/school.gd")
 const SchoolLesson := preload("res://ui/screens/school_lesson.gd")
+const FreeRide := preload("res://ui/screens/free_ride.gd")
 const RosetteWall := preload("res://ui/screens/rosette_wall.gd")
 const Rosette := preload("res://ui/rosette.gd")
 const Tack := preload("res://ui/tack.gd")
@@ -85,7 +86,7 @@ func show_title() -> void:
 	_load_arena()
 	_stand_horse()
 	var title := TitleScreen.new()
-	title.ride_pressed.connect(show_course_walk)
+	title.free_pressed.connect(show_free_ride)
 	title.career_pressed.connect(show_career)
 	title.continue_pressed.connect(func(chosen: CourseData) -> void:
 		course = chosen
@@ -95,6 +96,20 @@ func show_title() -> void:
 	title.rosettes_pressed.connect(show_rosettes)
 	title.tack_pressed.connect(show_tack_room)
 	_ui.add_child(title)
+
+
+func show_free_ride() -> void:
+	_load_arena()
+	var list := FreeRide.new()
+	list.course_chosen.connect(func(chosen: CourseData) -> void:
+		course = chosen
+		show_course_walk())
+	list.back_pressed.connect(show_title)
+	_ui.add_child(list)
+
+
+func _is_free() -> bool:
+	return course.id.begins_with("free-")
 
 
 func show_career() -> void:
@@ -218,6 +233,8 @@ func _in_career() -> bool:
 func _leave() -> void:
 	if _in_career():
 		show_career()
+	elif _is_free():
+		show_free_ride()
 	else:
 		show_title()
 
@@ -237,7 +254,7 @@ func show_course_walk() -> void:
 
 func start_round(jump_off := false) -> void:
 	_load_arena()
-	HorseRoster.chosen = Career.horse() if _in_career() else HorseRoster.JUNIPER
+	HorseRoster.chosen = Career.horse() if _in_career() or _is_free() else HorseRoster.JUNIPER
 	RidingHelp.apply()
 	if jump_off:
 		# The obstacles left out leave the ring, so there is no doubt which they are.
@@ -441,6 +458,8 @@ func show_result(card: Dictionary) -> ResultScreen:
 	screen.note = card.get("note", "")
 	screen.tag = card.get("tag", "")
 	screen.hook = card.get("hook", "")
+	if _is_free():
+		screen.back_label = "Free ride"
 	screen.retry_pressed.connect(start_round)
 	screen.jump_off_pressed.connect(start_round.bind(true))
 	screen.title_pressed.connect(_leave)
@@ -520,7 +539,7 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is TitleScreen or c is CareerMap or c is RosetteWall or c is TackRoom):
+			func(c: Node) -> bool: return c is TitleScreen or c is CareerMap or c is FreeRide or c is RosetteWall or c is TackRoom):
 		get_viewport().set_input_as_handled()
 		start_round()
 
