@@ -114,6 +114,9 @@ func apply_pose(pose: HorsePose, _delta: float) -> void:
 		_body.push_off(pose.impact)
 	elif _from.airborne and not _to.airborne:
 		_body.land(pose.impact, pose.stumble)
+	if _to.refusing and not _from.refusing:
+		_body.balk()
+		_stop_time = 0.0
 	if _to.hit > _from.hit:
 		_body.knock(_to.hit)
 
@@ -135,7 +138,7 @@ func _mix_ticks(part: float) -> void:
 
 func _draw_pose(pose: HorsePose, delta: float) -> void:
 	_idle_time = fmod(_idle_time + delta, _lengths[&"idle"])
-	_stop_time = _stop_time + delta if pose.refusing else 0.0
+	_stop_time += delta  # Runs on after the refusal, while the clip fades out.
 	# Turning on the spot still needs steps.
 	_shuffle = fposmod(_shuffle + absf(pose.turn) * 0.7 * delta, 1.0)
 	if pose.airborne:

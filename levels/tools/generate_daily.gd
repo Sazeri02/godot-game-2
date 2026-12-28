@@ -36,6 +36,8 @@ func _initialize() -> void:
 				continue
 			course.id = "daily-%d" % slot
 			course.title = "Daily course"
+			# Saving rounds the numbers, so ride what players will get.
+			course = CourseData.from_dict(JSON.parse_string(JSON.stringify(course.to_dict(), "", false)))
 			var result := await ride(course)
 			if result.is_empty() or result.eliminated or result.faults > 0:
 				course = null
