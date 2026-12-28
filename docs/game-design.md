@@ -151,7 +151,9 @@ Top: time against time allowed, penalties, next fence number. Bottom: stride len
 
 **Levels and gameplay, shared data per fence:** number, element letter, type, height, spread, front rail position, direction. Levels place fences; gameplay reads them.
 
-**Tech (targets to confirm):** 60 fps at 1080p on a mid-range laptop; download under 100 MB. The browser uses Godot's Compatibility renderer: no volumetric fog, TAA, depth of field or screen-space reflections ([Godot renderer comparison](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html)). Baked lightmaps display there, but baking needs a Vulkan-class device, so test baking early.
+**Tech (targets to confirm):** 60 fps at 1080p on a mid-range laptop; download under 100 MB. The browser uses Godot's Compatibility renderer: no volumetric fog, TAA, depth of field or screen-space reflections ([Godot renderer comparison](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html)). Engine is Godot 4.8, so decals (hoof prints) work on the web.
+
+**Lighting:** do not rely on baked lightmaps, which the tech lead cannot bake on our machines. Use real-time sun shadows and sky ambient light, with shadows or ambient occlusion baked into textures in Blender where needed.
 
 ## 11. Not in version 1
 
