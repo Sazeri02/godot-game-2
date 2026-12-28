@@ -8,31 +8,30 @@ const NAMES: Array[String] = [
 const CLEARS := 4
 
 
-## The player against the riders who also went clear.
-static func jump_off(result: Dictionary, time_allowed: float) -> Array:
-	var table := [_you(result)]
+## The other riders' rounds, drawn before the player's so there is a time to beat.
+## In a jump-off they are the few who also went clear.
+static func field(time_allowed: float, jump_off := false) -> Array:
 	var order := NAMES.duplicate()
 	order.shuffle()
-	for i in CLEARS:
-		var faults: int = [0, 0, 4, 4].pick_random()
-		table.append({"name": order[i], "you": false, "time": time_allowed * randf_range(0.84, 0.99),
-			"faults": faults, "eliminated": false})
+	var table := []
+	for i in (CLEARS if jump_off else order.size()):
+		var faults := 0 if i < CLEARS else [4, 4, 4, 8, 8, 12].pick_random() as int
+		var time := time_allowed * randf_range(0.88, 0.98)
+		if jump_off:
+			faults = [0, 0, 4, 4].pick_random()
+			time = time_allowed * randf_range(0.82, 0.96)
+		elif i >= CLEARS and randf() < 0.3:
+			time = time_allowed + randf_range(0.1, 2.0)
+			faults += ceili(time - time_allowed)
+		table.append({"name": order[i], "you": false, "time": time, "faults": faults, "eliminated": false})
 	_rank(table)
 	return table
 
 
-## Everyone including the player, best first. Eliminated riders go last.
-static func standings(result: Dictionary, time_allowed: float) -> Array:
-	var table := [_you(result)]
-	var order := NAMES.duplicate()
-	order.shuffle()
-	for i in order.size():
-		var faults := 0 if i < CLEARS else [4, 4, 4, 8, 8, 12].pick_random() as int
-		var time := time_allowed * randf_range(0.91, 1.0)
-		if i >= CLEARS and randf() < 0.3:
-			time = time_allowed + randf_range(0.1, 2.0)
-			faults += ceili(time - time_allowed)
-		table.append({"name": order[i], "you": false, "time": time, "faults": faults, "eliminated": false})
+## The field with the player in it, best first. Eliminated riders go last.
+static func placed(others: Array, result: Dictionary) -> Array:
+	var table := others.duplicate()
+	table.append(_you(result))
 	_rank(table)
 	return table
 

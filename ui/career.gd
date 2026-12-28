@@ -135,6 +135,21 @@ static func record_rosettes(id: String, standings: Array, clear: bool) -> void:
 	file.save(save_path)
 
 
+## Keeps the best round of a class; true when it beats an earlier one.
+static func record_best(id: String, result: Dictionary) -> bool:
+	if result.get("eliminated", false):
+		return false
+	var file := _load()
+	var best: Array = file.get_value("best", id, [])
+	var faults: int = result.get("faults", 0)
+	var time: float = result.get("time", 0.0)
+	if not best.is_empty() and (faults > best[0] or (faults == best[0] and time >= best[1])):
+		return false
+	file.set_value("best", id, [faults, time])
+	file.save(save_path)
+	return not best.is_empty()
+
+
 static func school_done() -> bool:
 	return _load().get_value("school", "done", false)
 

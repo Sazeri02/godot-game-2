@@ -14,6 +14,7 @@ const RidingHelp := preload("res://ui/riding_help.gd")
 const Touch := preload("res://ui/touch.gd")
 const PauseButton := preload("res://ui/screens/pause_button.gd")
 const Rivals := preload("res://ui/rivals.gd")
+const FinishBanner := preload("res://ui/screens/finish_banner.gd")
 const Daily := preload("res://ui/daily.gd")
 const School := preload("res://levels/courses/school.gd")
 const SchoolLesson := preload("res://ui/screens/school_lesson.gd")
@@ -35,6 +36,8 @@ var _ui: CanvasLayer
 var _track: MultiMeshInstance3D
 var _orbit := 0.6
 var _walking := false
+## The other riders in the round being ridden.
+var _field: Array = []
 ## The course being ridden.
 var course := CourseData.new()
 
@@ -232,8 +235,19 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 		if _is_daily():
 			state.ghost = RideRecording.load_from(_ghost_path())
 		state.start_course()
+	var allowed: float = state.time_allowed if state else arena.time_allowed_s
+	_field = []
+	var leader := 0.0
+	var ridden := course.without(Career.dropped(course.id)) if jump_off else course
+	if _is_daily():
+		# No rivals without a server: the rider's own best clear round is the one to beat.
+		if state and state.ghost and state.ghost.result.get("faults", 1) == 0:
+			leader = state.ghost.result.time
+	elif course.id != "school-round":
+		_field = Rivals.field(allowed, jump_off)
+		leader = _field[0].time
 	var hud := Hud.new()
-	hud.setup(state, state.time_allowed if state else arena.time_allowed_s, course.obstacle_count())
+	hud.setup(state, allowed, course.obstacle_count(), leader, _marks(ridden))
 	_ui.add_child(hud)
 	_ui.move_child(hud, 0)
 	if horse:
@@ -243,6 +257,9 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 		_ui.move_child(gauge, 1)
 	if jump_off:
 		hud.flash("Jump-off. Fences %s are out, against the clock" % " and ".join(Career.dropped(course.id).map(str)))
+	# Away at the bell: nobody should have to find the gait keys to begin.
+	if horse:
+		(horse as HorseController).move_off()
 	if state:
 		state.round_finished.connect(_on_finished.bind(state))
 		# The arena art carries the sound; the bell is the one thing it cannot hear.
@@ -251,15 +268,41 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 			audio.ring_bell()
 
 
-## Scores the round once, then shows the card.
+## How far along the track each obstacle stands, 0 to 1, by obstacle number.
+func _marks(ridden: CourseData) -> Array[float]:
+	var line := ridden.track()
+	var length := line.get_baked_length()
+	var out: Array[float] = []
+	out.resize(course.obstacle_count())
+	var along := 0.0
+	for fence: Dictionary in ridden.fences:
+		# Forwards only, where the track passes a fence twice.
+		var nearest := INF
+		var at := along
+		var probe := along
+		while probe <= length:
+			var gap := line.sample_baked(probe).distance_to(fence.position)
+			if gap < nearest:
+				nearest = gap
+				at = probe
+			if nearest < 2.0 and gap > 6.0:
+				break
+			probe += 1.0
+		along = at
+		out[fence.number - 1] = along / length
+	return out
+
+
+## Scores the round once: the verdict over the ride-out, then the card.
 func _on_finished(result: Dictionary, state: RoundState) -> void:
 	var jump_off: bool = result.get("jump_off", false)
 	var allowed: float = result.get("time_allowed", arena.time_allowed_s)
 	if course.id == "school-round":
 		_finish_school(result)
 		return
-	var card := {"result": result, "stars": -1, "jump_off": false, "replay": false, "note": ""}
-	card.standings = Rivals.jump_off(result, allowed) if jump_off else Rivals.standings(result, allowed)
+	var card := {"result": result, "stars": -1, "jump_off": false, "replay": false, "note": "", "tag": ""}
+	card.standings = Rivals.placed(_field, result)
+	var place: int = 1 + card.standings.find_custom(func(e: Dictionary) -> bool: return e.you)
 	if _in_career():
 		if jump_off:
 			# The third star is for winning.
@@ -273,13 +316,24 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 		else:
 			card.stars = Career.record(course.id, result, allowed)
 		Career.record_rosettes(course.id, card.standings, result.get("clear", false))
+		if Career.record_best(course.id + ("-jumpoff" if jump_off else ""), result):
+			card.tag = "New personal best"
 		card.note = "\n".join([Tack.next_reward(), Career.next_reward()].filter(func(s: String) -> bool: return not s.is_empty()))
 	elif _is_daily():
 		# Nobody else's rounds are known without a server.
 		card.standings = []
 		card.note = "That one counts for today." if Daily.record(_daily_day(), result) else _daily_note()
+	if not result.eliminated and not _is_daily():
+		card.tag = "%s of %d%s" % [_ordinal(place), card.standings.size(),
+			"" if card.tag.is_empty() else "   ·   " + card.tag]
+	var banner := _banner(result, card, place, jump_off)
+	await banner.done
+	if not is_instance_valid(state) or not is_instance_valid(banner):
+		return
+	var waited: float = banner._age
 	var screen := show_result(card)
-	await get_tree().create_timer(RECORDING_S).timeout
+	if waited < RECORDING_S:
+		await get_tree().create_timer(RECORDING_S - waited).timeout
 	if not is_instance_valid(state) or not is_instance_valid(screen):
 		return
 	if jump_off or _is_daily():
@@ -289,6 +343,35 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 	screen.replay_pressed.connect(_watch.bind(state, card))
 
 
+func _banner(result: Dictionary, card: Dictionary, place: int, jump_off: bool) -> FinishBanner:
+	for child in _ui.get_children():
+		# The gauge shows itself again each frame, so fade these out instead of hiding them.
+		if child is Hud or child is StrideGauge or child is PauseButton:
+			child.modulate.a = 0.0
+	var banner := FinishBanner.new()
+	banner.happy = result.get("clear", false)
+	if result.eliminated:
+		banner.headline = "Eliminated"
+		banner.line = "R or Ride again to go straight back in"
+	else:
+		banner.headline = "Clear round" if banner.happy else "%d penalties" % result.faults
+		if jump_off and place == 1:
+			banner.headline = "You win"
+			banner.happy = true
+		banner.line = "%s s" % UIKit.clock(result.time)
+		if not card.tag.is_empty():
+			banner.line += "   ·   " + card.tag
+	_ui.add_child(banner)
+	if banner.happy:
+		get_tree().call_group("arena_life", "excite", 1.0)
+	return banner
+
+
+func _ordinal(n: int) -> String:
+	var tail: String = "th" if n % 100 in [11, 12, 13] else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+	return "%d%s" % [n, tail]
+
+
 func show_result(card: Dictionary) -> ResultScreen:
 	_clear_ui()
 	var screen := ResultScreen.new()
@@ -296,6 +379,7 @@ func show_result(card: Dictionary) -> ResultScreen:
 	screen.stars = card.stars
 	screen.has_jump_off = card.jump_off
 	screen.note = card.get("note", "")
+	screen.tag = card.get("tag", "")
 	screen.retry_pressed.connect(start_round)
 	screen.jump_off_pressed.connect(start_round.bind(true))
 	screen.title_pressed.connect(_leave)
