@@ -37,6 +37,17 @@ func _ready() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	head.add_child(UIKit.label("★ %d of %d" % [Career.total_stars(), Career.courses().size() * 3], 24, UIKit.BRASS, UIKit.SANS_BOLD))
+	var horse := UIKit.button("")
+	horse.custom_minimum_size.x = 440
+	var name_horse := func() -> void:
+		var about: Dictionary = HorseRoster.ABOUT[Career.horse()]
+		horse.text = ("Horse: %s%s" % [about.name, "  ›" if Career.horses().size() > 1 else ""]).to_upper()
+		horse.tooltip_text = about.character
+	name_horse.call()
+	horse.pressed.connect(func() -> void:
+		Career.next_horse()
+		name_horse.call())
+	head.add_child(horse)
 	var back := UIKit.button("Back")
 	back.custom_minimum_size.x = 160
 	back.pressed.connect(back_pressed.emit)

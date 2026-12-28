@@ -36,6 +36,9 @@ func ride(course: CourseData) -> Dictionary:
 	var rider := preload("res://levels/tools/course_rider.gd").new()
 	rider.track = course.track()
 	arena.add_child(rider)
+	judge.jump_result.connect(func(j: Dictionary) -> void:
+		if j.quality == &"refused" or j.rail_down:
+			print("  %s fence %s: %s" % [course.id, j.number, j.get("reason", "rail down")]))
 	judge.start_course()
 	for i in 60 * 150:
 		await physics_frame

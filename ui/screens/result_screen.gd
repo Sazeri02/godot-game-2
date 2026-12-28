@@ -3,10 +3,15 @@ extends Control
 signal retry_pressed
 signal title_pressed
 signal next_pressed
+signal jump_off_pressed
+signal replay_pressed
 
 ## Set for a career class.
 var stars := -1
 var has_next := false
+var has_jump_off := false
+
+var _replay: Button
 
 ## FEI disobedience and time codes from RoundState.
 const REASONS := {
@@ -46,7 +51,7 @@ func _ready() -> void:
 	card.add_child(column)
 
 	var out: bool = _result.get("eliminated", false)
-	column.add_child(UIKit.caption("Result"))
+	column.add_child(UIKit.caption("Jump-off" if _result.get("jump_off", false) else "Result"))
 	var headline := "Eliminated" if out else ("Clear round" if _result.faults == 0 else "%d penalties" % _result.faults)
 	column.add_child(UIKit.label(headline, 62, UIKit.IVORY, UIKit.SERIF))
 	column.add_child(UIKit.rule(120))
@@ -63,18 +68,32 @@ func _ready() -> void:
 	gap.custom_minimum_size.y = 14
 	column.add_child(gap)
 	var next: Button
-	if has_next:
+	if has_jump_off:
+		next = UIKit.button("Ride the jump-off", true)
+		next.pressed.connect(jump_off_pressed.emit)
+		column.add_child(next)
+	elif has_next:
 		next = UIKit.button("Next class", true)
 		next.pressed.connect(next_pressed.emit)
 		column.add_child(next)
-	var again := UIKit.button("Ride again", not has_next)
+	var again := UIKit.button("Ride again", next == null)
 	again.pressed.connect(retry_pressed.emit)
 	column.add_child(again)
 	var back := UIKit.button("Career" if stars >= 0 else "Main menu")
 	back.pressed.connect(title_pressed.emit)
 	column.add_child(back)
+	_replay = UIKit.button("Watch replay")
+	_replay.pressed.connect(replay_pressed.emit)
+	_replay.visible = false
+	column.add_child(_replay)
 	(next if next else again).grab_focus.call_deferred()
 	_build_leaderboard(cards)
+
+
+## The recording is finished a moment after the result.
+func offer_replay() -> void:
+	if _replay:
+		_replay.visible = true
 
 
 func _build_leaderboard(cards: HBoxContainer) -> void:

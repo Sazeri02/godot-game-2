@@ -11,6 +11,11 @@ const SHOW_GATE := 6
 ## Everything is open in the browser build.
 const ACCESS := {"show1": true, "show2": true, "show3": true, "show4": true, "show5": true, "show6": true}
 
+## Horses and the course whose opening brings each one.
+const HORSE_JOINS := {&"juniper": 0, &"comet": 8, &"bramble": 12, &"atlas": 20}
+## Obstacles left out of a jump-off.
+const DROPPED := [3, 6]
+
 static var save_path := SAVE_PATH
 static var _courses: Array[CourseData] = []
 
@@ -71,9 +76,31 @@ static func stars_for(result: Dictionary, time_allowed: float) -> int:
 	return 3 if result.get("time", INF) <= time_allowed * 0.92 else 2
 
 
+## The fourth class of every show but the first.
+static func has_jump_off(id: String) -> bool:
+	var index := index_of(id)
+	return index >= PER_SHOW and index % PER_SHOW == PER_SHOW - 1
+
+
+static func horses() -> Array:
+	return HORSE_JOINS.keys().filter(func(h: StringName) -> bool: return is_open(HORSE_JOINS[h]))
+
+
+static func horse() -> StringName:
+	var chosen := StringName(_load().get_value("yard", "horse", "juniper"))
+	return chosen if chosen in horses() else &"juniper"
+
+
+static func next_horse() -> void:
+	var owned := horses()
+	var file := _load()
+	file.set_value("yard", "horse", String(owned[(owned.find(horse()) + 1) % owned.size()]))
+	file.save(save_path)
+
+
 ## Keeps the best; returns the stars this round was worth.
-static func record(id: String, result: Dictionary, time_allowed: float) -> int:
-	var earned := stars_for(result, time_allowed)
+static func record(id: String, result: Dictionary, time_allowed: float, most := 3) -> int:
+	var earned := mini(stars_for(result, time_allowed), most)
 	if earned > stars(id):
 		var file := _load()
 		file.set_value("stars", id, earned)
