@@ -5,8 +5,10 @@ signal career_pressed
 signal daily_pressed
 signal school_pressed
 signal rosettes_pressed
+signal tack_pressed
 
 const Career := preload("res://ui/career.gd")
+const Tack := preload("res://ui/tack.gd")
 const Credits := preload("res://ui/screens/credits_screen.gd")
 const RidingHelp := preload("res://ui/riding_help.gd")
 const Touch := preload("res://ui/touch.gd")
@@ -63,6 +65,8 @@ func _ready() -> void:
 	ride.pressed.connect(ride_pressed.emit)
 	var rosettes := _entry(menu, UIKit.button("Rosettes"))
 	rosettes.pressed.connect(rosettes_pressed.emit)
+	if Tack.available():
+		_entry(menu, UIKit.button("Tack room")).pressed.connect(tack_pressed.emit)
 	# A newcomer starts at the school.
 	(school if not Career.school_done() and Career.total_stars() == 0 else career).grab_focus.call_deferred()
 	_entry(menu, RidingHelp.button())

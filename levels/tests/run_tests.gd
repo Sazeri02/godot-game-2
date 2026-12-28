@@ -62,6 +62,8 @@ func _initialize() -> void:
 	check(store.is_open(4), "six stars open the next show")
 	_rosettes_and_daily(store)
 	DirAccess.remove_absolute("user://test_progress.cfg")
+	_tack(store)
+	DirAccess.remove_absolute("user://test_progress.cfg")
 	await _school()
 	await _jump_off_flow()
 	DirAccess.remove_absolute("user://test_progress.cfg")
@@ -128,6 +130,18 @@ func _rosettes_and_daily(store: Script) -> void:
 	daily.record(monday + 1, {})
 	daily.record(monday + 6, {})
 	check(daily.days_ridden(daily.week(monday)) == 3 and daily.week_rosettes() == 1, "three days earn the week")
+
+
+## A look is earned every six stars and only owned looks can be chosen.
+func _tack(store: Script) -> void:
+	var tack: Script = load("res://ui/tack.gd")
+	check(tack.owned("jacket") == ["navy"] and tack.chosen("pad") == "", "a new rider has the plain turnout")
+	for id in ["show1-1", "show1-2", "show1-3", "show1-4"]:
+		store.record(id, {"faults": 0, "time": 1.0}, 60.0)
+	check(tack.owned("pad").has("sky") and tack.owned("jacket").has("black") and tack.owned("tack") == ["havana"],
+		"twelve stars earn two looks")
+	tack.choose_next("jacket")
+	check(tack.chosen("jacket") == "black", "the choice is kept")
 
 
 ## A jump-off takes the dropped fences away and allows time for the track that
