@@ -38,9 +38,10 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# P as well as Escape, because browsers reserve Escape in fullscreen.
+	# P as well as the pause action: browsers reserve Escape in fullscreen.
 	var key := event as InputEventKey
-	if key and key.pressed and not key.echo and (key.keycode == KEY_P or key.keycode == KEY_ESCAPE):
+	var p := key != null and key.pressed and not key.echo and key.physical_keycode == KEY_P
+	if p or event.is_action_pressed("pause"):
 		toggle()
 		get_viewport().set_input_as_handled()
 

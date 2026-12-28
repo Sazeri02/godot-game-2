@@ -3,11 +3,21 @@ extends Control
 signal retry_pressed
 signal title_pressed
 
+## FEI disobedience and time codes from RoundState.
+const REASONS := {
+	"refusals": "Second disobedience",
+	"wrong_course": "Wrong course",
+	"time_limit": "Over the time limit",
+	"start_time": "Did not start in time",
+}
+
 var _result: Dictionary
+var _standings: Array = []
 
 
-func setup(result: Dictionary) -> void:
+func setup(result: Dictionary, standings: Array) -> void:
 	_result = result
+	_standings = standings
 
 
 func _ready() -> void:
@@ -19,24 +29,27 @@ func _ready() -> void:
 	var centre := CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 24)
+	centre.add_child(cards)
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", UIKit.panel(0.96))
 	card.custom_minimum_size.x = 500
-	centre.add_child(card)
+	cards.add_child(card)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	card.add_child(column)
 
 	var out: bool = _result.get("eliminated", false)
 	column.add_child(UIKit.caption("Result"))
-	var headline := "Eliminated" if out else ("Clear round" if _result.faults == 0 else "%d faults" % _result.faults)
+	var headline := "Eliminated" if out else ("Clear round" if _result.faults == 0 else "%d penalties" % _result.faults)
 	column.add_child(UIKit.label(headline, 62, UIKit.IVORY, UIKit.SERIF))
 	column.add_child(UIKit.rule(120))
 	if out:
-		column.add_child(UIKit.label(_result.get("reason", ""), 22, UIKit.MUTED))
+		column.add_child(UIKit.label(REASONS.get(_result.get("reason", ""), "Round over"), 22, UIKit.MUTED))
 	else:
 		_line(column, "Time", UIKit.clock(_result.time) + " s")
-		for entry in [["time_allowed", "Time allowed", "%d s"], ["jumping_faults", "Jumping faults", "%d"], ["time_faults", "Time faults", "%d"]]:
+		for entry in [["time_allowed", "Time allowed", "%d s"], ["jumping_faults", "Jumping penalties", "%d"], ["time_faults", "Time penalties", "%d"]]:
 			if _result.has(entry[0]):
 				_line(column, entry[1], entry[2] % _result[entry[0]])
 	var gap := Control.new()
@@ -49,6 +62,31 @@ func _ready() -> void:
 	back.pressed.connect(title_pressed.emit)
 	column.add_child(back)
 	again.grab_focus.call_deferred()
+	_build_leaderboard(cards)
+
+
+func _build_leaderboard(cards: HBoxContainer) -> void:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UIKit.panel(0.96))
+	card.custom_minimum_size.x = 460
+	cards.add_child(card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	card.add_child(column)
+	column.add_child(UIKit.caption("Leaderboard"))
+	for i in _standings.size():
+		var entry: Dictionary = _standings[i]
+		var colour := UIKit.BRASS if entry.you else UIKit.IVORY
+		var row := HBoxContainer.new()
+		var place := UIKit.label("–" if entry.eliminated else str(i + 1), 21, colour)
+		place.custom_minimum_size.x = 40
+		row.add_child(place)
+		var rider := UIKit.label(entry.name, 21, colour)
+		rider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(rider)
+		var score := "EL" if entry.eliminated else "%d    %s" % [entry.faults, UIKit.clock(entry.time)]
+		row.add_child(UIKit.label(score, 21, colour, UIKit.SANS_BOLD))
+		column.add_child(row)
 
 
 func _line(column: VBoxContainer, title: String, value: String) -> void:

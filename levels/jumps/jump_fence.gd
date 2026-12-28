@@ -19,7 +19,9 @@ const LAYER_POLES := 4
 const FALLEN_M := 0.08
 
 @export var number := 1
-@export_enum("vertical", "oxer", "triple") var type := "vertical"
+## Letter within a combination ("A", "B"), empty otherwise.
+@export var element := ""
+@export_enum("vertical", "planks", "wall", "oxer", "triple") var type := "vertical"
 @export_range(0.6, 1.7, 0.05) var height_m := 1.4
 @export_range(0.0, 2.2, 0.05) var spread_m := 0.0
 ## Rail length between the standards.
@@ -45,6 +47,8 @@ func _ready() -> void:
 	var planes := _planes()
 	for i in planes.size():
 		_build_plane(planes[i].x, planes[i].y, i == 0)
+	if type == "wall":
+		_build_wall()
 	_build_clear_zone()
 	_build_flags_and_number()
 
@@ -74,14 +78,38 @@ func _build_plane(z: float, top: float, with_filler: bool) -> void:
 				_box(Vector3(0.08, top * (0.9 - i * 0.22), 0.05), Vector3(side * (x + 0.17 + i * 0.14), top * (0.9 - i * 0.22) / 2.0, z), _colour if i == 1 else _white)
 	var y := top
 	var count := 4 if with_filler and type != "triple" else (1 if type == "triple" else 2)
+	if type == "wall":
+		count = 1
 	for i in count:
 		if y < 0.2:
 			break
-		_add_pole(Vector3(0, y, z))
+		if type == "planks":
+			_add_pole(Vector3(0, y, z), Vector2(0.06, 0.26))
+		else:
+			_add_pole(Vector3(0, y, z))
 		y -= 0.3
 
 
-func _add_pole(at: Vector3) -> void:
+## A solid-looking wall under one loose top rail.
+func _build_wall() -> void:
+	var brick := _material(Color(0.42, 0.14, 0.09), 0.9)
+	var mortar := _material(Color(0.6, 0.55, 0.47), 0.95)
+	var top := height_m - 0.22
+	var courses := 6
+	var tall := top / courses
+	for row in courses:
+		var blocks := 8
+		var wide := width_m / blocks
+		for i in blocks + (row % 2):
+			var left := maxf(-width_m / 2.0, -width_m / 2.0 + i * wide - (row % 2) * wide / 2.0)
+			var right := minf(width_m / 2.0, -width_m / 2.0 + (i + 1) * wide - (row % 2) * wide / 2.0)
+			_box(Vector3(right - left - 0.015, tall - 0.015, 0.32), Vector3((left + right) / 2.0, (row + 0.5) * tall, 0), brick)
+	_box(Vector3(width_m, top, 0.28), Vector3(0, top / 2.0, 0), mortar)
+	_box(Vector3(width_m + 0.04, 0.07, 0.4), Vector3(0, top + 0.035, 0), _white)
+
+
+## `plank` is (depth, height); zero means a round pole.
+func _add_pole(at: Vector3, plank := Vector2.ZERO) -> void:
 	var body := RigidBody3D.new()
 	body.mass = 12.0
 	body.freeze = true
@@ -97,7 +125,7 @@ func _add_pole(at: Vector3) -> void:
 		body.add_child(art)
 	else:
 		var bands := 9
-		for i in bands:
+		for i in (bands if plank == Vector2.ZERO else 0):
 			var mesh := CylinderMesh.new()
 			mesh.top_radius = POLE_RADIUS
 			mesh.bottom_radius = POLE_RADIUS
@@ -111,12 +139,24 @@ func _add_pole(at: Vector3) -> void:
 			band.position.x = -width_m / 2.0 + (i + 0.5) * width_m / bands
 			body.add_child(band)
 
-	var shape := CylinderShape3D.new()
-	shape.radius = POLE_RADIUS
-	shape.height = width_m
 	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	collider.rotation.z = PI / 2.0
+	if plank == Vector2.ZERO:
+		var round_shape := CylinderShape3D.new()
+		round_shape.radius = POLE_RADIUS
+		round_shape.height = width_m
+		collider.shape = round_shape
+		collider.rotation.z = PI / 2.0
+	else:
+		var box := BoxShape3D.new()
+		box.size = Vector3(width_m, plank.y, plank.x)
+		collider.shape = box
+		for stripe in [[_white, plank.y, plank.x], [_colour, plank.y * 0.35, plank.x + 0.006]]:
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(width_m, stripe[1], stripe[2])
+			mesh.material = stripe[0]
+			var board := MeshInstance3D.new()
+			board.mesh = mesh
+			body.add_child(board)
 	body.add_child(collider)
 
 	_poles.append(body)
@@ -149,9 +189,11 @@ func _build_flags_and_number() -> void:
 		_box(Vector3(0.02, 0.4, 0.02), Vector3(side * x, top - 0.05, front), _white)
 		_box(Vector3(0.26, 0.17, 0.008), Vector3(side * (x + 0.13), top + 0.06, front), cloth)
 	var at := Vector3(x + 0.85, 0.3, front + 0.5)
+	if element == "B" or element == "C":
+		at.z = front + 0.2
 	_box(Vector3(0.36, 0.36, 0.06), at, _white)
 	var label := Label3D.new()
-	label.text = str(number)
+	label.text = str(number) + element
 	label.font_size = 96
 	label.pixel_size = 0.0028
 	label.modulate = Color(0.04, 0.05, 0.08)

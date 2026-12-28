@@ -129,7 +129,7 @@ func _build_stands() -> void:
 	var seats: Array[Transform3D] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for side in [-1.0, 1.0]:
+	for side in [1.0]:
 		for row in 7:
 			var z: float = side * (HALF_Z + 4.0 + row * 0.9)
 			var y := 0.5 + row * 0.45
@@ -141,6 +141,11 @@ func _build_stands() -> void:
 		for i in 9:
 			_slab(stands, Vector3(0.18, 6.4, 0.18), Vector3(-31 + i * 7.75, 3.2, side * (HALF_Z + 10.8)), steel)
 	_build_crowd(stands, seats, rng)
+	for i in 7:
+		var at := Vector3(-30 + i * 10.0, 0, -(HALF_Z + 7.0))
+		_slab(stands, Vector3(7.6, 2.4, 4.0), at + Vector3(0, 1.2, 0), roof)
+		_slab(stands, Vector3(6.8, 1.5, 0.05), at + Vector3(0, 1.0, 2.01), steel)
+		_cylinder(stands, 0.0, 5.0, 2.2, at + Vector3(0, 3.5, 0), roof)
 
 
 func _build_crowd(parent: Node3D, seats: Array[Transform3D], rng: RandomNumberGenerator) -> void:
@@ -212,8 +217,9 @@ func _build_course() -> void:
 	fences.clear()
 	for data in Course.FENCES:
 		var fence := FenceScene.instantiate() as JumpFence
-		fence.name = "Fence%d" % data.number
+		fence.name = "Fence%d%s" % [data.number, data.element]
 		fence.number = data.number
+		fence.element = data.element
 		fence.type = data.type
 		fence.height_m = data.height
 		fence.spread_m = data.spread
@@ -235,6 +241,10 @@ func _build_course() -> void:
 				flower.rings = 3
 				flower.material = bloom[data.number % bloom.size()]
 				_instance(fence, flower, tub + Vector3(rng.randf_range(-0.25, 0.25), 0.63, rng.randf_range(-0.4, 0.4)))
+	var spawn := Marker3D.new()
+	spawn.name = "HorseSpawn"
+	spawn.transform = spawn_transform()
+	add_child(spawn)
 	_build_gate(course, "START", Course.START)
 	_build_gate(course, "FINISH", Course.FINISH)
 

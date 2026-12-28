@@ -23,27 +23,22 @@ func _ready() -> void:
 
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", UIKit.panel())
-	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.offset_bottom = -28
+	bar.offset_top = 24
 	add_child(bar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 44)
 	bar.add_child(row)
-	_time = _cell(row, "Time", "0.00", 170)
-	_faults = _cell(row, "Faults", "0", 80)
+	_time = _cell(row, "Time", "0.00", 130)
+	_cell(row, "Allowed", str(_allowed), 80).add_theme_color_override("font_color", UIKit.MUTED)
+	_faults = _cell(row, "Penalties", "0", 80)
 	_fence = _cell(row, "Next fence", "1", 110)
-
-	var allowed := UIKit.label("TIME ALLOWED  %d" % _allowed, 17, UIKit.IVORY, UIKit.SANS_BOLD, 2)
-	allowed.position = Vector2(32, 26)
-	allowed.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-	add_child(allowed)
 
 	_notice = UIKit.label("", 46, UIKit.IVORY, UIKit.SERIF)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_notice.offset_top = 90
+	_notice.offset_top = 150
 	_notice.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	_notice.modulate.a = 0
 	add_child(_notice)
@@ -55,7 +50,9 @@ func _ready() -> void:
 	_state.next_fence_changed.connect(_on_next_fence)
 	if _state.has_signal("jump_result"):
 		_state.jump_result.connect(_on_jump)
-	flash("Ride through the start")
+	if _state.has_signal("round_started"):
+		_state.round_started.connect(flash.bind("Round started"))
+	flash("The bell. 45 seconds to cross the start")
 
 
 func flash(text: String) -> void:

@@ -28,11 +28,11 @@ func _ready() -> void:
 	add_child(column)
 
 	column.add_child(UIKit.caption("Show jumping"))
-	var title := UIKit.label("The Grand Prix", 82, UIKit.IVORY, UIKit.SERIF)
+	var title := UIKit.label("Clear Round", 82, UIKit.IVORY, UIKit.SERIF)
 	column.add_child(title)
 	column.add_child(UIKit.rule(150))
 	column.add_child(UIKit.label("%s  ·  %d fences  ·  %d m  ·  %d s allowed" % [
-		Course.NAME, Course.FENCES.size(), roundi(Course.length_m()), Course.time_allowed_s()], 19, UIKit.MUTED))
+		Course.NAME, Course.obstacle_count(), roundi(Course.length_m()), Course.time_allowed_s()], 19, UIKit.MUTED))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 34
 	column.add_child(gap)
