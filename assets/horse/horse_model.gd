@@ -56,6 +56,7 @@ const PADS := {
 @onready var saddle_socket: BoneAttachment3D = $SaddleSocket
 
 
+var _reins := HorseReins.new()
 var _horse := &"juniper"
 var _jacket := &"navy"
 var _tack := &"havana"
@@ -78,9 +79,12 @@ func dress(jacket: StringName, tack: StringName, pad: StringName = &"") -> void:
 
 func _turn_out() -> void:
 	var changes := _changes()
+	_reins.leather.albedo_color = changes.TackLeather.albedo_color
 	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		for s in part.mesh.get_surface_count():
 			var material := part.mesh.surface_get_material(s) as BaseMaterial3D
+			if part == _reins:
+				continue
 			var change: Dictionary = changes.get(material.resource_name, {})
 			if not change.is_empty():
 				material = material.duplicate()
@@ -136,10 +140,13 @@ func _ready() -> void:
 		part.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if part.name.ends_with("Shadow")
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	animation_player.play(&"idle")
+	add_child(_reins)
+	_reins.follow(skeleton)
 	_turn_out()
 	_show_rider()
 
 
 func _show_rider() -> void:
-	for part: String in ["Rider", "Reins", "RiderShadow"]:
+	for part: String in ["Rider", "RiderShadow"]:
 		(find_child(part, true, false) as Node3D).visible = rider_visible
+	_reins.visible = rider_visible
