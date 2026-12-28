@@ -53,27 +53,16 @@ Title → course walk (orbiting overview, numbered fences, track line, time allo
 ### Takeoff
 - Each stride has one takeoff footfall. On approach, the game knows where each coming one will land.
 - **Jump** means "take off at the next footfall". Pressed one stride early, the horse leaves long.
-- Ideal takeoff, measured from the forefeet to the front of the fence, is `height × k`: vertical or wall **1.2**, oxer **1.1**, triple bar **0.9**.
-- With no press, the horse jumps from the last footfall at least 0.6 m short of the fence, and clearance drops by 0.15.
+- The ideal takeoff comes from the jump arc, so it moves with speed: about 1.1 × height in front of a vertical, closer for spreads.
+- With no room for a full stride, the horse adds a short one and jumps less well, or stops if unbalanced.
 
 ### Result
-`e` is the distance in metres between the actual and ideal takeoff.
-
-```
-clearance = 0.20
-          - 0.30 * max(0, e - 0.3)                 # takeoff
-          - 0.01 * max(0, approach_angle_deg - 10) # crooked
-          - 0.05 if off_centre > 1.0               # near a wing
-          - 0.05 if vertical and speed > 7.0       # flat jump
-          - 0.10 if spread > 1.4 and speed < 4.5   # no power
-```
-
-- `clearance >= 0.05`: clean. `0 to 0.05`: pole rattles in the cup and stays. `< 0`: the top pole falls.
-- There is no dice roll. The same ride always gives the same result.
-- **Refusal** if any of: `e > 1.4`, approach angle over 35°, or speed under 3.5 at a fence of 1.2 m or more.
+- The horse flies a real arc. **A pole falls when a hoof passes under its top.** There is no dice roll.
+- At working canter the clean window around the ideal spot is about -0.8 to +0.9 m for a 1.35 m vertical and -0.55 to +0.9 m for an oxer.
+- **Refusal:** a takeoff far too long, a very crooked approach or too little speed for the fence.
 - **Run-out** if the horse passes the line of the fence outside its wings.
 - **Fall**: not in version 1. A very bad jump knocks the fence down or is refused.
-- Flight follows a parabola peaking over the middle of the fence. Landing distance is about equal to the ideal takeoff. Steering is locked in the air and for one stride after.
+- The rider can ask for a slight turn in the air.
 
 ### Assists
 | Level | Shown |
@@ -83,6 +72,8 @@ clearance = 0.20
 | Grand Prix | Nothing |
 
 ## 6. Rules and scoring
+
+Still to build: the circling penalty and the 6 s rebuild.
 
 Based on FEI Jumping Rules, Table A ([rulebook](https://inside.fei.org/sites/default/files/FEI%20Jumping%20Rules%202027%20Clean_0.pdf), Art. 217 to 263).
 
@@ -100,7 +91,7 @@ Based on FEI Jumping Rules, Table A ([rulebook](https://inside.fei.org/sites/def
 | More than 45 s to reach the next fence or the finish | Eliminated |
 
 - A combination has one number. Faults at each element add up. After a refusal inside it, jump every element again.
-- Time allowed = `ceil(track length / 6.25)`.
+- Time allowed = `ceil(track length / 5.83)`, which is 350 m/min. FEI Art. 258.1.4 permits this for outdoor arenas of this size, and it lets a tidy round at working canter go clear on time.
 - Ride between the flags, red on the right and white on the left.
 - **Jump-off:** clear riders only. Shortened course, against the clock. Fewest penalties wins, then fastest time.
 
@@ -124,7 +115,7 @@ Positions are the centre of the front (takeoff side) rail. Direction is the way 
 
 - 1 to 2 and 6 to 7 are five-stride related distances (21.6 m, plus the oxer's spread at 6). 4A to 4B is one stride (7.2 m clear between them).
 - Track: after 2, turn left to head north to 3 (12 m radius); left again onto the north side for 4; after 4B, left to head south to 5; left to head east, then ease north-east to 6.
-- Rough track length is 220 m, so time allowed is about 35 s. Compute it from the real track path.
+- Rough track length is 220 m, so time allowed is about 38 s. Compute it from the real track path.
 - **Jump-off:** 1, 2, 4A-B, 5, 6, 7 (fence 3 removed).
 
 Distance rule for new courses: `front rail to front rail = 3.6 × (strides + 1) + spread of the first fence`.
