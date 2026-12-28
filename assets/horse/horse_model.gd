@@ -172,7 +172,7 @@ func _loosen_tail() -> void:
 	swing.set_end_bone_length(0, 0.3)
 	swing.set_stiffness(0, 1.1)
 	swing.set_drag(0, 0.42)
-	swing.set_gravity(0, 0.9)
+	swing.set_gravity(0, 1.4)
 	swing.set_radius(0, 0.03)
 
 

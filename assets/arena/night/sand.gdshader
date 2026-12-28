@@ -40,6 +40,11 @@ void fragment() {
 	a *= 1.0 + (m - 0.5) * 0.34 + (m2 - 0.5) * 0.22;
 	// Pools where the lamps overlap.
 	a *= 0.90 + 0.30 * sin(p.x * 0.24 + 0.6) * sin(p.y * 0.21) + 0.05 * sin(p.x * 0.45 + p.y * 0.3);
+	// The masts aim at the middle, so the light falls off toward the boards.
+	a *= mix(1.12, 0.62, smoothstep(0.25, 1.05, length(p / vec2(40.0, 30.0)) * 0.82 + (m - 0.5) * 0.3));
+	// Quartz grains catch a lamp now and then.
+	float grain = fract(sin(dot(floor(p * 90.0), vec2(12.9898, 78.233))) * 43758.5453);
+	a += vec3(0.9, 0.95, 1.0) * step(0.9972, grain) * (1.0 - smoothstep(4.0, 15.0, far)) * 0.6;
 	// Hooves push up darker, damper sand along the lines everybody rides.
 	float churn = texture(macro_tex, p * 0.9).r;
 	a *= mix(1.0, 0.76 + 0.28 * smoothstep(0.25, 0.75, churn), wear);

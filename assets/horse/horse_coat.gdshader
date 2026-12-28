@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_lambert_wrap, specular_schlick_ggx;
 // A groomed summer coat: glossy along the big muscles, velvety at the edges, with fine hair and faint dapples.
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -18,14 +18,14 @@ void fragment() {
 	float grey = dot(a, vec3(0.3, 0.59, 0.11));
 	a = mix(vec3(grey), a, 1.02);
 	a *= 1.0 + hair * 0.35 * near + patches * 0.16;
-	ALBEDO = a * mix(0.72, 1.0, orm.r) * (1.0 + edge * 0.55);
+	ALBEDO = a * mix(0.72, 1.0, orm.r) * (1.0 + edge * 0.15);
 	ROUGHNESS = clamp(orm.g * mix(1.0, 0.82, gloss) + 0.20 * smoothstep(0.10, 0.02, grey) + patches * 0.10 + hair * 0.22 * near, 0.28, 1.0);
 	SPECULAR = 0.55;
 	METALLIC = 0.0;
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.35;
-	RIM = 0.20 * gloss;
+	RIM = 0.06 * gloss;
 	RIM_TINT = 0.55;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = 1.35;
+	NORMAL_MAP_DEPTH = 1.05;
 }

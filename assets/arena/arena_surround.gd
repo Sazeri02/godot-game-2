@@ -93,7 +93,8 @@ func _light() -> void:
 	sun.light_angular_distance = 0.6
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.2
-	sun.shadow_normal_bias = 2.0
+	sun.shadow_normal_bias = 3.5
+	sun.shadow_bias = 0.22
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 48.0
 	sun.directional_shadow_split_1 = 0.22
@@ -199,7 +200,7 @@ func _blades() -> void:
 			tool.set_normal(Vector3.UP)
 			tool.add_vertex(corner[0])
 	var spots: Array = []
-	for i in 11000:
+	for i in 9000:
 		var turn := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.35))
 		spots.append(Transform3D(turn, Vector3(_rng.randf() * PATCH, 0, _rng.randf() * PATCH)))
 	var material := ShaderMaterial.new()
