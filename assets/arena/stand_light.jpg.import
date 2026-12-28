@@ -2,26 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d17xre6y5n4vl"
-path="res://.godot/imported/trees_Image_3.png-f00ae02ad8b2222e20496dcc6a9cfc03.ctex"
+uid="uid://1kv1vhvnq77x"
+path="res://.godot/imported/stand_light.jpg-9af26084b76a00692e77f2211c4e2356.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "3700e5c121df988b2ec7cbd3e29fc9ff"
 }
 
 [deps]
 
-source_file="res://assets/arena/trees_Image_3.png"
-dest_files=["res://.godot/imported/trees_Image_3.png-f00ae02ad8b2222e20496dcc6a9cfc03.ctex"]
+source_file="res://assets/arena/stand_light.jpg"
+dest_files=["res://.godot/imported/stand_light.jpg-9af26084b76a00692e77f2211c4e2356.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

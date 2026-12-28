@@ -10,14 +10,12 @@ const CC_BY_WORKS := [
 	["Horse", "Akhal-Teke Stallion, Rigged & Animated", "Animal Animator (animalanimator.com)",
 		"https://sketchfab.com/3d-models/akhal-teke-stallion-rigged-animated-3d-model-3d6e93ffd4154c308ee2e35cfde3bc42",
 		CC_BY, "Mesh reduced and rebaked, coat regraded, tail rebuilt; tack and most animation are our own."],
-	["Trees", "Oak trees pack", "LOLIPOP",
-		"https://sketchfab.com/3d-models/oak-trees-pack-17var-lods-seasons-gameready-a5e4e64f9f1d4089bdcc6170a9333393",
-		CC_BY, "Four trees taken, textures reduced."],
 ]
 ## [what, link]
 const OTHERS := [
 	["Rider and crowd: MakeHuman Community system assets (CC0)", "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html"],
-	["Sky, sand, grass, concrete and brick: Poly Haven (CC0)", "https://polyhaven.com"],
+	["Sky, gravel, concrete and brick: Poly Haven (CC0)", "https://polyhaven.com"],
+	["Turf: ambientCG (CC0)", "https://ambientcg.com"],
 	["Typefaces: Cormorant Garamond and Barlow Semi Condensed (SIL Open Font Licence)", "https://openfontlicense.org"],
 	["Made with Godot Engine (MIT licence)", "https://godotengine.org/license"],
 ]
@@ -31,7 +29,7 @@ static func text() -> String:
 			brass, work[0].to_upper(), work[1], work[2], work[3], work[4], work[5]]
 	for other in OTHERS:
 		out += "%s\n[url]%s[/url]\n\n" % other
-	return out + "The arena structures and fences are our own models. All sponsor names are invented."
+	return out + "The house, trees, stand and fences are our own models. All sponsor names are invented."
 
 
 func _ready() -> void:

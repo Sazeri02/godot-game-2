@@ -5,6 +5,16 @@ extends RefCounted
 const PARTS := "res://assets/fences/fence_parts.glb"
 const STANDARD_HEIGHT := 1.75
 const STYLES := {"vertical": "WingPicket", "planks": "WingPicket", "oxer": "WingLattice", "triple": "WingLattice", "wall": "WingColumn"}
+## The seven looks of the grand prix course. A fence whose accent is one of these gets the whole look.
+const THEMES: Array[Dictionary] = [
+	{"accent": Color(0.02, 0.05, 0.25), "second": Color(0.80, 0.48, 0.08), "wing": "WingTower", "bloom": Color(0.95, 0.62, 0.12)},
+	{"accent": Color(0.62, 0.02, 0.04), "second": Color(0.92, 0.45, 0.55), "wing": "WingRose", "bloom": Color(0.85, 0.05, 0.12)},
+	{"accent": Color(0.0, 0.27, 0.32), "second": Color(0.92, 0.24, 0.12), "wing": "WingFan", "bloom": Color(0.98, 0.45, 0.30)},
+	{"accent": Color(0.88, 0.45, 0.02), "second": Color(0.05, 0.25, 0.08), "wing": "WingPicket", "bloom": Color(1.0, 0.68, 0.05)},
+	{"accent": Color(0.03, 0.20, 0.08), "second": Color(0.75, 0.62, 0.35), "wing": "WingColumn", "bloom": Color(0.95, 0.90, 0.85)},
+	{"accent": Color(0.20, 0.04, 0.33), "second": Color(0.62, 0.42, 0.80), "wing": "WingYew", "bloom": Color(0.55, 0.32, 0.80)},
+	{"accent": Color(0.02, 0.14, 0.52), "second": Color(0.75, 0.03, 0.05), "wing": "WingFan", "bloom": Color(0.90, 0.12, 0.25)},
+]
 const BLOOMS: Array[Color] = [Color(0.80, 0.10, 0.16), Color(0.95, 0.62, 0.12), Color(0.86, 0.36, 0.55), Color(0.50, 0.30, 0.72)]
 
 static var _parts := {}
@@ -14,7 +24,8 @@ static var _wear: NoiseTexture2D
 ## One upright with its wing reaching out along +X; turn it round for the left side.
 ## `rails` lists the heights that need a cup.
 static func standard(accent: Color, style := "vertical", rails: Array = []) -> Node3D:
-	var node := _part(STYLES.get(style, "WingPicket"), accent)
+	var theme := _theme(accent)
+	var node := _part(theme.get("wing", STYLES.get(style, "WingPicket")), accent)
 	for height: float in rails:
 		var cup := _part("Cup", accent)
 		cup.position = Vector3(-0.06, height - 0.05, 0)
@@ -58,7 +69,8 @@ static func wall(width: float, top: float, accent: Color) -> Node3D:
 
 
 static func planter(style := 0, accent := Color(0.05, 0.13, 0.30)) -> Node3D:
-	return _part("Planter", accent, BLOOMS[style % BLOOMS.size()])
+	var bloom: Color = _theme(accent).get("bloom", BLOOMS[style % BLOOMS.size()])
+	return _part("Urn" if style % 2 else "Planter", accent, bloom)
 
 
 ## Clipped hedge and flowers for under a front rail, `width` metres long.
@@ -95,6 +107,13 @@ static func number_board(text: String, accent := Color(0.05, 0.13, 0.30)) -> Nod
 	return root
 
 
+static func _theme(accent: Color) -> Dictionary:
+	for theme in THEMES:
+		if accent.is_equal_approx(theme.accent):
+			return theme
+	return {}
+
+
 static func _part(title: String, accent: Color, bloom := Color.WHITE) -> MeshInstance3D:
 	if _parts.is_empty():
 		var scene: Node = (load(PARTS) as PackedScene).instantiate()
@@ -106,12 +125,27 @@ static func _part(title: String, accent: Color, bloom := Color.WHITE) -> MeshIns
 	node.mesh = _parts[title]
 	if title in ["Cup", "FlagPart"]:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var theme := _theme(accent)
 	for s in node.mesh.get_surface_count():
 		var material := node.mesh.surface_get_material(s) as BaseMaterial3D
-		var tint: Variant = {"Accent": accent, "Bloom": bloom}.get(material.resource_name)
+		var second: Color = theme.get("second", Color(0.80, 0.48, 0.08))
+		if bloom == Color.WHITE:
+			bloom = theme.get("bloom", bloom)
+		var tint: Variant = {"Accent": accent, "Second": second, "Bloom": bloom}.get(material.resource_name)
 		if tint != null:
 			material = material.duplicate()
 			material.albedo_color = tint
+			node.set_surface_override_material(s, material)
+		if material.resource_name in ["Planting", "Bloom"]:
+			# Leaves and petals let the sun through.
+			material = material.duplicate()
+			material.backlight_enabled = true
+			material.backlight = Color(0.5, 0.5, 0.35)
+			node.set_surface_override_material(s, material)
+		if title == "FlagPart":
+			# Flags are mirrored to fly outward, which turns their normals inside out; thin cloth needs no shading.
+			material = material.duplicate()
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			node.set_surface_override_material(s, material)
 	return node
 
@@ -128,6 +162,7 @@ static func _paint(accent: Color, width: float, bands: float, is_plank: float, h
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/fences/pole.gdshader")
 	m.set_shader_parameter("accent", accent)
+	m.set_shader_parameter("second", _theme(accent).get("second", accent))
 	m.set_shader_parameter("bands", bands)
 	m.set_shader_parameter("half_width", width / 2.0)
 	m.set_shader_parameter("plank", is_plank)

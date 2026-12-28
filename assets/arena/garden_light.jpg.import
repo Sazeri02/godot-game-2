@@ -2,26 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dip8sgj74o6v4"
-path="res://.godot/imported/trees_Image_7.png-6b5313ed2142bb4f2e25688e0611741c.ctex"
+uid="uid://dgxccqocknr7k"
+path="res://.godot/imported/garden_light.jpg-db2f385a902b520176432e92b56eb482.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "71dccf42c279210d97e0182125dabeb0"
 }
 
 [deps]
 
-source_file="res://assets/arena/trees_Image_7.png"
-dest_files=["res://.godot/imported/trees_Image_7.png-6b5313ed2142bb4f2e25688e0611741c.ctex"]
+source_file="res://assets/arena/garden_light.jpg"
+dest_files=["res://.godot/imported/garden_light.jpg-db2f385a902b520176432e92b56eb482.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

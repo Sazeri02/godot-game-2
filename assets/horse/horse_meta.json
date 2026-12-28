@@ -105,6 +105,33 @@
     "FR": 1.098,
     "HL_end": 1.4367
    }
+  },
+  "jump_l": {
+   "loop": false,
+   "length": 1.4367,
+   "takeoff": 0.32,
+   "apex": 0.645,
+   "landing": 0.97,
+   "end": 1.4367,
+   "start_clip": "canter_l",
+   "start_phase": 0.56,
+   "end_clip": "canter_l",
+   "end_phase": 0.8,
+   "front_tuck": [
+    0.52,
+    0.62
+   ],
+   "hind_tuck": [
+    0.66,
+    0.8
+   ],
+   "footfalls_s": {
+    "HR": 0.1,
+    "HL": 0.125,
+    "FR": 0.97,
+    "FL": 1.098,
+    "HR_end": 1.4367
+   }
   }
  }
 }

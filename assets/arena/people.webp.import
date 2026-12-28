@@ -2,26 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bw0odw4726els"
-path="res://.godot/imported/trees_Image_5.png-3b11f65465e57b661317136d25a7f97c.ctex"
+uid="uid://d35rcijmba540"
+path="res://.godot/imported/people.webp-64f407549eae366069b669c87bf18f1c.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "23acf59f30e80d551930c81df8e01ccb"
 }
 
 [deps]
 
-source_file="res://assets/arena/trees_Image_5.png"
-dest_files=["res://.godot/imported/trees_Image_5.png-3b11f65465e57b661317136d25a7f97c.ctex"]
+source_file="res://assets/arena/people.webp"
+dest_files=["res://.godot/imported/people.webp-64f407549eae366069b669c87bf18f1c.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

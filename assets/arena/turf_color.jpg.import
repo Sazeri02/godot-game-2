@@ -2,26 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1remdsy7j3a5"
-path="res://.godot/imported/trees_Image_4.png-f5087fe5bc5b1bc1a905a5c1fb237551.ctex"
+uid="uid://clp8jad7otjej"
+path="res://.godot/imported/turf_color.jpg-90b506f585e542adfb8b9d5832b343db.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "46a682ca627f3b734ccb1e74b851ae05"
 }
 
 [deps]
 
-source_file="res://assets/arena/trees_Image_4.png"
-dest_files=["res://.godot/imported/trees_Image_4.png-f5087fe5bc5b1bc1a905a5c1fb237551.ctex"]
+source_file="res://assets/arena/turf_color.jpg"
+dest_files=["res://.godot/imported/turf_color.jpg-90b506f585e542adfb8b9d5832b343db.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

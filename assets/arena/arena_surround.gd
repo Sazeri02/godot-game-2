@@ -2,34 +2,56 @@
 class_name ArenaSurround
 extends Node3D
 ## Everything you see around the 80 x 60 m grand prix ring. Visual only: the level owns collision.
+## Light on buildings, trees and people is rendered offline for this sun, so do not move the sun alone.
 
-const SUN_FROM := Vector3(-0.78, 0.0, -0.52)
-## Where the sun sits in the panorama: horizontal fraction, degrees above the horizon.
-const SUN_IN_SKY := Vector2(0.6025, 19.0)
-const FLAG_COLOURS: Array[Color] = [Color(0.02, 0.05, 0.16), Color(0.25, 0.02, 0.04), Color(0.02, 0.13, 0.07), Color(0.45, 0.28, 0.05)]
+const DIR := "res://assets/arena/"
+## Direction toward the sun: south-west, 33 degrees up.
+const TO_SUN := Vector3(-0.7213, 0.5446, 0.4278)
+const FLAG_COLOURS: Array[Color] = [Color(0.03, 0.07, 0.24), Color(0.40, 0.03, 0.05), Color(0.75, 0.70, 0.58), Color(0.62, 0.36, 0.05)]
+const TREE_CARD := Vector2(13.0, 19.5)
+## Clipped trees fill their card at their own real size.
+const SMALL_CARDS := {"yew": Vector2(3.25, 4.9), "pleach": Vector2(4.0, 6.0)}
+const FLOWERS: Array[Color] = [Color(0.80, 0.07, 0.12), Color(0.95, 0.90, 0.82), Color(0.88, 0.30, 0.48), Color(0.95, 0.58, 0.08)]
 
-@export var crowd_fill := 0.86
+@export_range(0.0, 1.0) var crowd_fill := 0.95
 
 var _rng := RandomNumberGenerator.new()
+var _macro: NoiseTexture2D
+var _crowd: Array[ShaderMaterial] = []
 
 
 func _ready() -> void:
 	_rng.seed = 11
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.012
+	noise.fractal_octaves = 4
+	_macro = NoiseTexture2D.new()
+	_macro.width = 256
+	_macro.height = 256
+	_macro.seamless = true
+	_macro.noise = noise
 	_light()
+	_buildings()
 	_ground()
-	_crowd()
+	_blades()
 	_trees()
+	_seated()
+	_standing()
 	_flags()
 	_hedges()
 
 
+## How lively the spectators are: the share clapping, and the share on their feet cheering.
+func set_crowd(clapping: float, cheering: float) -> void:
+	for material in _crowd:
+		material.set_shader_parameter("clapping", clapping)
+		material.set_shader_parameter("cheering", cheering)
+
+
 func _light() -> void:
-	var sun_sky := SUN_IN_SKY
-	var from := (SUN_FROM.normalized() * cos(deg_to_rad(sun_sky.y)) + Vector3.UP * sin(deg_to_rad(sun_sky.y))).normalized()
 	var sky_material := ShaderMaterial.new()
-	sky_material.shader = load("res://assets/arena/sky.gdshader")
-	sky_material.set_shader_parameter("panorama", load("res://assets/arena/sky_late_afternoon.jpg"))
-	sky_material.set_shader_parameter("turn", sun_sky.x - (atan2(from.x, -from.z) / TAU + 0.5))
+	sky_material.shader = load(DIR + "sky.gdshader")
+	sky_material.set_shader_parameter("panorama", load(DIR + "sky_summer.jpg"))
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
@@ -37,61 +59,94 @@ func _light() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 1.7
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.35
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.92
+	env.tonemap_white = 3.2
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.72, 0.68, 0.62)
-	env.fog_density = 0.0011
+	env.fog_light_color = Color(0.86, 0.80, 0.68)
+	env.fog_density = 0.0016
 	env.fog_sky_affect = 0.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.1
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.12
-	env.adjustment_saturation = 1.1
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.0
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	add_child(sun)
-	sun.look_at_from_position(from * 10.0, Vector3.ZERO)
-	sun.light_color = Color(1.0, 0.86, 0.67)
-	sun.light_energy = 1.9
+	sun.look_at_from_position(TO_SUN * 10.0, Vector3.ZERO)
+	sun.light_color = Color(1.0, 0.922, 0.81)
+	sun.light_energy = 2.0
+	sun.light_angular_distance = 0.6
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.4
-	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.2
+	sun.shadow_normal_bias = 1.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 70.0
-	sun.directional_shadow_split_1 = 0.16
+	sun.directional_shadow_max_distance = 60.0
+	sun.directional_shadow_split_1 = 0.18
+	# Light bounced back from the pale house front, so the side away from the sun keeps its shape.
+	var bounce := DirectionalLight3D.new()
+	bounce.name = "Bounce"
+	add_child(bounce)
+	bounce.look_at_from_position(Vector3(0.55, 0.45, -0.7) * 10.0, Vector3.ZERO)
+	bounce.light_color = Color(0.93, 0.95, 1.0)
+	bounce.light_energy = 0.55
+	bounce.light_specular = 0.3
+
+
+## Gives each building the light that was rendered for it. Shade on the ground is in the ground's own picture.
+func _buildings() -> void:
+	var pictures := {"House": "house_light.jpg", "Garden": "garden_light.jpg"}
+	var lights := {"Grandstand": "stand_light.jpg", "Hospitality": "tents_light.jpg"}
+	for scene: String in ["Structures", "House"]:
+		for node: MeshInstance3D in get_node(scene).find_children("*", "MeshInstance3D"):
+			var title := String(node.name)
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if title in pictures:
+				var material := ShaderMaterial.new()
+				material.shader = load(DIR + "baked.gdshader")
+				material.set_shader_parameter("picture", load(DIR + pictures[title]))
+				node.material_override = material
+			elif title in lights:
+				for s in node.mesh.get_surface_count():
+					var old := node.mesh.surface_get_material(s) as BaseMaterial3D
+					if not old or old.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+						continue
+					var material := ShaderMaterial.new()
+					material.shader = load(DIR + "baked_light.gdshader")
+					material.set_shader_parameter("albedo", old.albedo_color)
+					if old.albedo_texture:
+						material.set_shader_parameter("albedo_tex", old.albedo_texture)
+					material.set_shader_parameter("light_tex", load(DIR + lights[title]))
+					node.set_surface_override_material(s, material)
 
 
 func _ground() -> void:
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.012
-	noise.fractal_octaves = 4
-	var macro := NoiseTexture2D.new()
-	macro.width = 256
-	macro.height = 256
-	macro.seamless = true
-	macro.noise = noise
-	var sand := _ground_material("sand", macro, {"tint": Color(0.80, 0.80, 0.80), "tile": 0.42, "harrow": 0.4, "macro_amount": 0.16, "saturation": 0.72})
-	var turf := _ground_material("grass", macro, {"tint": Color(0.36, 0.66, 0.24), "tile": 0.5, "mown": 1.0, "macro_amount": 0.25, "saturation": 0.9})
-	_plane(Vector2(80, 60), 0.0, sand)
-	_plane(Vector2(1600, 1600), -0.05, turf)
+	var turf := {"tint": Color(0.56, 0.655, 0.46), "tile": 0.55, "macro_amount": 0.18}
+	_plane(Vector2(80, 60), 0.0, _ground_material("turf", turf.merged({"mown": 1.0, "wear_tex": load(DIR + "ring_wear.jpg")})))
+	_plane(Vector2(1600, 1600), -0.05, _ground_material("turf", turf.merged({"tint": Color(0.50, 0.62, 0.42), "macro_amount": 0.3}, true)))
 	# Gravel walk between the ring and the stand and tents.
-	var gravel := _ground_material("sand", macro, {"tint": Color(1.05, 1.02, 0.98), "tile": 0.9, "macro_amount": 0.2, "saturation": 0.35})
+	var gravel := _ground_material("sand", {"tint": Color(1.05, 0.95, 0.80), "tile": 0.9, "macro_amount": 0.2})
 	_plane(Vector2(88, 3.2), -0.02, gravel, Vector3(0, 0, 32.1))
-	_plane(Vector2(88, 4.0), -0.02, gravel, Vector3(0, 0, -33.4))
+	_plane(Vector2(88, 3.0), -0.02, gravel, Vector3(0, 0, -32.5))
 	_plane(Vector2(3.2, 70), -0.021, gravel, Vector3(42.6, 0, -0.6))
 	_plane(Vector2(3.2, 70), -0.021, gravel, Vector3(-42.6, 0, -0.6))
 
 
-func _ground_material(prefix: String, macro: Texture2D, params: Dictionary) -> ShaderMaterial:
+func _ground_material(prefix: String, params: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://assets/arena/ground.gdshader")
-	m.set_shader_parameter("albedo_tex", load("res://assets/arena/%s_color.jpg" % prefix))
-	m.set_shader_parameter("normal_tex", load("res://assets/arena/%s_normal.jpg" % prefix))
-	m.set_shader_parameter("macro_tex", macro)
+	m.shader = load(DIR + "ground.gdshader")
+	m.set_shader_parameter("albedo_tex", load(DIR + prefix + "_color.jpg"))
+	m.set_shader_parameter("normal_tex", load(DIR + prefix + "_normal.jpg"))
+	m.set_shader_parameter("macro_tex", _macro)
+	m.set_shader_parameter("shade_tex", load(DIR + "ground_light.jpg"))
 	for key: String in params:
 		m.set_shader_parameter(key, params[key])
 	return m
@@ -108,74 +163,127 @@ func _plane(size: Vector2, y: float, material: Material, at := Vector3.ZERO) -> 
 	add_child(node)
 
 
-func _crowd() -> void:
-	var people := _meshes("res://assets/arena/crowd.glb")
-	var spots: Array[Array] = []
-	for i in people.size():
-		spots.append([])
-	for row in 7:
+## Real blades close to the camera; the ground picture takes over farther out.
+func _blades() -> void:
+	const PATCH := 26.0
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 7:
+		var foot := Vector3(_rng.randf_range(-0.09, 0.09), 0, _rng.randf_range(-0.09, 0.09))
+		var turn := _rng.randf() * TAU
+		var side := Vector3(cos(turn), 0, sin(turn)) * 0.0045
+		var tip := foot + Vector3(_rng.randf_range(-0.03, 0.03), _rng.randf_range(0.035, 0.065), _rng.randf_range(-0.03, 0.03))
+		for corner: Array in [[foot - side, 0.0], [foot + side, 0.0], [tip, 1.0]]:
+			tool.set_color(Color(corner[1], 0, 0))
+			tool.set_normal(Vector3.UP)
+			tool.add_vertex(corner[0])
+	var spots: Array = []
+	for i in 11000:
+		var turn := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.35))
+		spots.append(Transform3D(turn, Vector3(_rng.randf() * PATCH, 0, _rng.randf() * PATCH)))
+	var material := ShaderMaterial.new()
+	material.shader = load(DIR + "blades.gdshader")
+	material.set_shader_parameter("macro_tex", _macro)
+	material.set_shader_parameter("patch_size", PATCH)
+	material.set_shader_parameter("shade_tex", load(DIR + "ground_light.jpg"))
+	material.set_shader_parameter("wear_tex", load(DIR + "ring_wear.jpg"))
+	var node := _scatter(tool.commit(), spots, material)
+	node.custom_aabb = AABB(Vector3(-60, -1, -60), Vector3(120, 3, 120))
+
+
+func _trees() -> void:
+	var layout: Dictionary = (load(DIR + "grounds.json") as JSON).data
+	var kinds: Array = layout.kinds
+	var spots: Array = []
+	var picks: Array[Color] = []
+	# Listed far to near, which is the order soft edges must be drawn in.
+	for tree: Array in layout.trees:
+		var kind := int(tree[0])
+		var card: Vector2 = SMALL_CARDS.get(kinds[kind], TREE_CARD) * float(tree[3])
+		var at := Vector3(tree[1], -0.06, tree[2])
+		spots.append(Transform3D(Basis.from_scale(Vector3(card.x, card.y, card.x)), at))
+		var view := posmod(roundi(atan2(at.z, at.x) / TAU * 6.0), 6)
+		picks.append(Color(view, kind % 4, floorf(kind / 4.0), _rng.randf_range(0.85, 1.15)))
+	var material := ShaderMaterial.new()
+	material.shader = load(DIR + "tree_card.gdshader")
+	material.set_shader_parameter("sheet_a", load(DIR + "trees_a.webp"))
+	material.set_shader_parameter("sheet_b", load(DIR + "trees_b.webp"))
+	material.render_priority = -10
+	_scatter(_card(), spots, material, picks).custom_aabb = AABB(Vector3(-250, -1, -250), Vector3(500, 60, 500))
+
+
+func _seated() -> void:
+	const CARD := Vector2(1.142, 1.72)
+	var spots: Array = []
+	var picks: Array[Color] = []
+	# Back row first, so nearer people are drawn over the ones behind.
+	for row: int in [6, 5, 4, 3, 2, 1, 0]:
+		var last := -1
 		for block in 10:
 			for seat in 9:
 				if _rng.randf() > crowd_fill:
 					continue
-				var at := Vector3(-27.9 + block * 6.2 + (seat - 4) * 0.57 + _rng.randf_range(-0.05, 0.05), 0.92 + row * 0.45, 34.02 + row * 0.9)
-				var turn := Basis(Vector3.UP, PI + _rng.randf_range(-0.22, 0.22)).scaled(Vector3.ONE * _rng.randf_range(0.93, 1.05))
-				spots[_rng.randi() % people.size()].append(Transform3D(turn, at))
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 0.9
-	var i := 0
-	for person: Mesh in people.values():
-		var node := _scatter(person, spots[i], material)
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for k in spots[i].size():
-			var tint := Color.from_hsv(_rng.randf(), _rng.randf_range(0.0, 0.45), 1.0)
-			node.multimesh.set_instance_color(k, tint.lerp(Color(0.95, 0.88, 0.80), 0.55) * _rng.randf_range(0.5, 0.95))
-		i += 1
+				var size := _rng.randf_range(0.93, 1.06)
+				var at := Vector3(-27.9 + block * 6.2 + (seat - 4) * 0.57 + _rng.randf_range(-0.05, 0.05), 0.47 + row * 0.45, 34.0 + row * 0.9)
+				spots.append(Transform3D(Basis.from_scale(Vector3(CARD.x, CARD.y, CARD.x) * size), at))
+				var person := _rng.randi() % 18
+				if person == last:
+					person = (person + 5) % 18
+				last = person
+				picks.append(Color(person, _rng.randf(), _rng.randf_range(0.85, 1.2) * lerpf(1.1, 0.72, row / 6.0), _rng.randi() % 2))
+	_people(spots, picks)
 
 
-func _trees() -> void:
-	var oaks := _meshes("res://assets/arena/trees.glb")
-	var spots := {}
-	for key: String in oaks:
-		spots[key] = []
-	var keys: Array = oaks.keys()
-	for ring in 4:
-		var count: int = [38, 46, 52, 84][ring]
-		for i in count:
-			var angle := TAU * (i + _rng.randf_range(-0.35, 0.35)) / count
-			var reach := Vector2([66, 81, 96, 150][ring], [58, 72, 86, 140][ring]) + Vector2.ONE * _rng.randf_range(-3, 5) * (1.0 if ring < 3 else 5.0)
-			var at := Vector3(cos(angle) * reach.x, -0.05, sin(angle) * reach.y)
-			var size: float = _rng.randf_range(0.8, 1.2) * [0.9, 1.1, 1.35, 1.9][ring]
-			spots[keys[_rng.randi() % keys.size()]].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(size, size * _rng.randf_range(0.9, 1.1), size)), at))
-	for key: String in oaks:
-		var mesh: ArrayMesh = oaks[key].duplicate()
-		for s in mesh.get_surface_count():
-			var old := mesh.surface_get_material(s) as BaseMaterial3D
-			if old and old.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-				var leaves := ShaderMaterial.new()
-				leaves.shader = load("res://assets/arena/foliage.gdshader")
-				leaves.set_shader_parameter("albedo_tex", old.albedo_texture)
-				leaves.set_shader_parameter("tint", Color(0.42, 0.56, 0.33))
-				mesh.surface_set_material(s, leaves)
-		_scatter(mesh, spots[key], null)
+## People along the rails and among the parasols, in the sun.
+func _standing() -> void:
+	const CARD := Vector2(1.328, 2.0)
+	var places: Array[Vector2] = []
+	for i in 46:
+		var x := _rng.randf_range(-41, 41)
+		places.append(Vector2(x, _rng.randf_range(-33.4, -31.6)))
+	for side: float in [-1.0, 1.0]:
+		for i in 26:
+			places.append(Vector2(side * _rng.randf_range(41.7, 43.6), _rng.randf_range(2.0, 29.0)))
+		for i in 14:
+			places.append(Vector2(side * _rng.randf_range(44.5, 52.0), _rng.randf_range(4.0, 28.0)))
+	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length() > b.length())
+	var spots: Array = []
+	var picks: Array[Color] = []
+	for at in places:
+		spots.append(Transform3D(Basis.from_scale(Vector3(CARD.x, CARD.y, CARD.x) * _rng.randf_range(0.93, 1.04)), Vector3(at.x, -0.03, at.y)))
+		picks.append(Color(18 + _rng.randi() % 12, _rng.randf(), _rng.randf_range(0.85, 1.05), 0))
+	_people(spots, picks)
 
 
-## Clipped, flowering hedge outside the boards on the three open sides, and round the flag poles.
+func _people(spots: Array, picks: Array[Color]) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = load(DIR + "people.gdshader")
+	material.set_shader_parameter("sheet", load(DIR + "people.webp"))
+	_crowd.append(material)
+	_scatter(_card(), spots, material, picks)
+
+
+## Clipped, flowering hedge outside the boards on the three open sides.
 func _hedges() -> void:
 	var piece: Mesh = _meshes("res://assets/fences/fence_parts.glb")["HedgeLow"]
-	var spots: Array = []
-	var add := func(at: Vector3, turn: float) -> void:
+	var spots: Array[Array] = [[], [], [], []]
+	var add := func(at: Vector3, turn: float, i: int) -> void:
 		var size := _rng.randf_range(0.95, 1.08)
-		spots.append(Transform3D(Basis(Vector3.UP, turn + PI * (_rng.randi() % 2)).scaled(Vector3(1.72, 2.1 * size, 2.2)), at))
+		spots[(i / 3) % 4].append(Transform3D(Basis(Vector3.UP, turn + PI * (_rng.randi() % 2)).scaled(Vector3(1.72, 2.1 * size, 2.2)), at))
 	for i in 53:
-		add.call(Vector3(-40.0 + i * 1.54, -0.05, -30.65), 0.0)
+		add.call(Vector3(-40.0 + i * 1.54, -0.05, -30.65), 0.0, i)
 	for side: float in [-1.0, 1.0]:
 		for i in 40:
-			add.call(Vector3(side * 40.65, -0.05, -30.0 + i * 1.54), PI / 2.0)
-	var node := _scatter(piece, spots, null)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add.call(Vector3(side * 40.65, -0.05, -30.0 + i * 1.54), PI / 2.0, i)
+	for c in 4:
+		var mesh: ArrayMesh = piece.duplicate()
+		for s in mesh.get_surface_count():
+			var bloom := mesh.surface_get_material(s) as BaseMaterial3D
+			if bloom.resource_name == "Bloom":
+				bloom = bloom.duplicate()
+				bloom.albedo_color = FLOWERS[c]
+				mesh.surface_set_material(s, bloom)
+		_scatter(mesh, spots[c], null)
 
 
 func _flags() -> void:
@@ -192,24 +300,40 @@ func _flags() -> void:
 			if (x > 0 and z > -13 and z < -2) or (x < 0 and z > -12 and z < 0):
 				continue
 			spots.append(Transform3D(Basis(Vector3.UP, -0.5 + _rng.randf_range(-0.15, 0.15)), Vector3(x * 43.0 + 0.05, 6.95, z)))
+	# The house flag on the dome.
+	spots.append(Transform3D(Basis(Vector3.UP, -0.4).scaled(Vector3.ONE * 2.0), Vector3(0, 40.6, -98)))
 	var material := ShaderMaterial.new()
-	material.shader = load("res://assets/arena/flag.gdshader")
-	var node := _scatter(cloth, spots, material)
+	material.shader = load(DIR + "flag.gdshader")
+	var colours: Array[Color] = []
 	for i in spots.size():
-		node.multimesh.set_instance_color(i, FLAG_COLOURS[i % FLAG_COLOURS.size()])
+		colours.append(FLAG_COLOURS[i % FLAG_COLOURS.size()])
+	_scatter(cloth, spots, material, [], colours)
 
 
-func _scatter(mesh: Mesh, spots: Array, material: Material) -> MultiMeshInstance3D:
+## One upright square, a metre wide and tall, standing on its lower edge.
+func _card() -> QuadMesh:
+	var card := QuadMesh.new()
+	card.center_offset = Vector3(0, 0.5, 0)
+	return card
+
+
+func _scatter(mesh: Mesh, spots: Array, material: Material, custom: Array[Color] = [], colours: Array[Color] = []) -> MultiMeshInstance3D:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.use_colors = material != null
+	multi.use_custom_data = not custom.is_empty()
+	multi.use_colors = not colours.is_empty()
 	multi.mesh = mesh
 	multi.instance_count = spots.size()
 	for i in spots.size():
 		multi.set_instance_transform(i, spots[i])
+		if multi.use_custom_data:
+			multi.set_instance_custom_data(i, custom[i])
+		if multi.use_colors:
+			multi.set_instance_color(i, colours[i])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = multi
 	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	return node
 

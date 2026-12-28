@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://boif6dj88qjql"
-path="res://.godot/imported/sky_late_afternoon.jpg-232b6a3653361cfbf6ac541ce16af330.ctex"
+uid="uid://5rn1qpfgom08"
+path="res://.godot/imported/sky_summer.jpg-76d88f0d50fd67c6f878022e8b6f3828.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/arena/sky_late_afternoon.jpg"
-dest_files=["res://.godot/imported/sky_late_afternoon.jpg-232b6a3653361cfbf6ac541ce16af330.ctex"]
+source_file="res://assets/arena/sky_summer.jpg"
+dest_files=["res://.godot/imported/sky_summer.jpg-76d88f0d50fd67c6f878022e8b6f3828.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -9,10 +9,6 @@ const FenceScene := preload("res://levels/jumps/jump_fence.tscn")
 const SurroundScene := preload("res://assets/arena/arena_surround.tscn")
 const HALF_X := 40.0
 const HALF_Z := 30.0
-const ACCENTS: Array[Color] = [
-	Color(0.05, 0.13, 0.3), Color(0.02, 0.22, 0.13), Color(0.3, 0.03, 0.07),
-	Color(0.03, 0.03, 0.04), Color(0.42, 0.27, 0.04), Color(0.05, 0.2, 0.3),
-]
 
 ## Seconds. Worked out from the course when left at zero.
 @export var time_allowed_s := 0.0
@@ -64,7 +60,7 @@ func _build_course() -> void:
 		fence.type = data.type
 		fence.height_m = data.height
 		fence.spread_m = data.spread
-		fence.accent = ACCENTS[(data.number - 1) % ACCENTS.size()]
+		fence.accent = FenceKit.THEMES[(data.number - 1) % FenceKit.THEMES.size()].accent
 		fence.position = data.position
 		fence.rotation_degrees.y = data.heading
 		course.add_child(fence)
