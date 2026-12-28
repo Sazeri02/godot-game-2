@@ -7,6 +7,7 @@ signal back_pressed
 const Touch := preload("res://ui/touch.gd")
 
 var course: CourseData
+var note := ""
 
 
 func _ready() -> void:
@@ -32,6 +33,8 @@ func _ready() -> void:
 			"down to shorten.  Tap Jump when the box turns gold."]
 	for line: String in controls:
 		column.add_child(UIKit.label(line, 19))
+	if not note.is_empty():
+		column.add_child(UIKit.label(note, 19, UIKit.BRASS))
 	var ring := UIKit.button("Ring the bell", true)
 	ring.pressed.connect(bell_pressed.emit)
 	column.add_child(ring)
@@ -39,3 +42,9 @@ func _ready() -> void:
 	back.pressed.connect(back_pressed.emit)
 	column.add_child(back)
 	ring.grab_focus.call_deferred()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		back_pressed.emit()

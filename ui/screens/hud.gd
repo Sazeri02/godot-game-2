@@ -44,6 +44,8 @@ func _ready() -> void:
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_notice.offset_top = 150
 	_notice.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	_notice.add_theme_color_override("font_outline_color", Color(UIKit.NAVY, 0.9))
+	_notice.add_theme_constant_override("outline_size", 10)
 	_notice.modulate.a = 0
 	add_child(_notice)
 

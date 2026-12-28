@@ -13,8 +13,10 @@ const ACCESS := {"show1": true, "show2": true, "show3": true, "show4": true, "sh
 
 ## Horses and the course whose opening brings each one.
 const HORSE_JOINS := {&"juniper": 0, &"comet": 8, &"bramble": 12, &"atlas": 20}
-## Obstacles left out of a jump-off.
+## Obstacles left out of a jump-off: these two, except where the automatic rider
+## could not get round without them (levels/tools/check_courses.gd).
 const DROPPED := [3, 6]
+const DROPPED_IN := {"show3-4": [2, 5], "show5-4": [4, 8], "show6-4": [2, 6]}
 
 static var save_path := SAVE_PATH
 static var _courses: Array[CourseData] = []
@@ -82,6 +84,10 @@ static func has_jump_off(id: String) -> bool:
 	return index >= PER_SHOW and index % PER_SHOW == PER_SHOW - 1
 
 
+static func dropped(id: String) -> Array:
+	return DROPPED_IN.get(id, DROPPED)
+
+
 static func horses() -> Array:
 	return HORSE_JOINS.keys().filter(func(h: StringName) -> bool: return is_open(HORSE_JOINS[h]))
 
@@ -106,6 +112,55 @@ static func record(id: String, result: Dictionary, time_allowed: float, most := 
 		file.set_value("stars", id, earned)
 		file.save(save_path)
 	return earned
+
+
+## The best placing in a class, or 0.
+static func best_place(id: String) -> int:
+	return int(_load().get_value("places", id, 0))
+
+
+static func went_clear(id: String) -> bool:
+	return _load().get_value("clears", id, false)
+
+
+## For the rosette wall: `standings` as the leaderboard shows them.
+static func record_rosettes(id: String, standings: Array, clear: bool) -> void:
+	var file := _load()
+	for i in standings.size():
+		var best := best_place(id)
+		if standings[i].you and not standings[i].eliminated and (best == 0 or i + 1 < best):
+			file.set_value("places", id, i + 1)
+	if clear:
+		file.set_value("clears", id, true)
+	file.save(save_path)
+
+
+static func school_done() -> bool:
+	return _load().get_value("school", "done", false)
+
+
+static func finish_school() -> void:
+	var file := _load()
+	file.set_value("school", "done", true)
+	file.save(save_path)
+
+
+## The nearest thing still to be won, for the result card. Empty once all is open.
+static func next_reward() -> String:
+	for show in range(1, courses().size() / PER_SHOW):
+		var index := show * PER_SHOW
+		if is_open(index):
+			continue
+		var need := SHOW_GATE - show_stars(show - 1)
+		if need <= 0:
+			return ""
+		var reward := "%d %s to open the %s" % [need, "star" if need == 1 else "stars",
+			courses()[index].title.get_slice(" · ", 0)]
+		var horse: Variant = HORSE_JOINS.find_key(index)
+		if horse != null:
+			reward += " and meet %s" % HorseRoster.ABOUT[horse].name
+		return reward
+	return ""
 
 
 static func _load() -> ConfigFile:
