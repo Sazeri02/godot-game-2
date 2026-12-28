@@ -3,6 +3,7 @@ extends Control
 signal ride_pressed
 
 const Credits := preload("res://ui/screens/credits_screen.gd")
+const RidingHelp := preload("res://ui/riding_help.gd")
 const Course := preload("res://levels/courses/grand_prix_01.gd")
 
 
@@ -42,6 +43,9 @@ func _ready() -> void:
 	ride.pressed.connect(ride_pressed.emit)
 	column.add_child(ride)
 	ride.grab_focus.call_deferred()
+	var help := RidingHelp.button()
+	help.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	column.add_child(help)
 	var credits := UIKit.button("Credits")
 	credits.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	credits.pressed.connect(func() -> void:

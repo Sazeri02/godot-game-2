@@ -2,8 +2,9 @@
 ## Reads gameplay's HorseController without depending on its class.
 extends Control
 
-const SHORTEST := 3.2
-const LONGEST := 4.0
+const SHORTEST := 3.1
+const LONGEST := 4.2
+const WORKING := 3.6
 const SIZE := Vector2(360, 64)
 
 var _horse: Node
@@ -46,7 +47,7 @@ func _draw() -> void:
 	var width := SIZE.x - 76.0
 	draw_rect(Rect2(left, 40, width, 3), Color(UIKit.IVORY, 0.25))
 	# The working canter, where the horse settles by itself.
-	draw_rect(Rect2(left + width * 0.5 - 1, 34, 2, 15), UIKit.BRASS)
+	draw_rect(Rect2(left + width * inverse_lerp(SHORTEST, LONGEST, WORKING) - 1, 34, 2, 15), UIKit.BRASS)
 	var at := left + width * clampf(inverse_lerp(SHORTEST, LONGEST, _stride), 0.0, 1.0)
 	draw_rect(Rect2(at - 4, 33, 8, 17), UIKit.IVORY)
 	var centre := Vector2(SIZE.x - 30, 34)
