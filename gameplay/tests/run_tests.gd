@@ -16,15 +16,20 @@ var _refusals: Array[StringName] = []
 
 func _initialize() -> void:
 	# Same 1/60 s step, run as fast as the machine allows.
-	Engine.physics_ticks_per_second = 60 * FAST
-	Engine.time_scale = FAST
-	Engine.max_physics_steps_per_frame = 100
+	_run_at(FAST)
 	_run.call_deferred()
+
+
+func _run_at(times: int) -> void:
+	Engine.physics_ticks_per_second = 60 * times
+	Engine.time_scale = times
+	Engine.max_physics_steps_per_frame = 4 * times
 
 
 func _run() -> void:
 	_test_solver()
 	await _test_gaits()
+	await _test_thumbs()
 	await _test_clear_jump()
 	await _test_hopeless_takeoff()
 	await _test_late_aid()
@@ -112,6 +117,88 @@ func _test_gaits() -> void:
 	_check(_horse.balance < 0.75, "a tight circle costs balance (%.2f)" % _horse.balance)
 	await _ride_for(6.0, 0.0, -1.0)
 	_check(_horse.pose.gait <= HorsePose.Gait.WALK, "holding rein comes back down the gaits")
+
+
+## Two thumbs on glass, through the same events a phone sends.
+func _test_thumbs() -> void:
+	await _new_world([_fence(1, Vector3(0, 0, -70), 1.3)])
+	_horse._external_aids = false
+	_run_at(4)  # Touches arrive once a frame, so frames must not skip half a second of riding.
+	root.size = Vector2i(844, 390)  # An iPhone held sideways, in points.
+	await process_frame
+	var pads := _horse.get_node(^"TouchAids") as TouchAids
+	var size := root.get_visible_rect().size
+	var strip := pads._strip_centre()
+	var left := Vector2(size.x * 0.15, size.y * 0.7)
+	await _drag(1, strip, strip + Vector2(0, -400))
+	for i in 60 * 4:
+		await physics_frame
+	_check(_horse.pose.gait == HorsePose.Gait.CANTER and _horse.speed > 7.5,
+			"strip up moves off and stays up (%.1f m/s)" % _horse.speed)
+	await _drag(1, strip, strip + Vector2(0, 900))
+	for i in 60 * 3:
+		await physics_frame
+	_check(_horse.pose.gait == HorsePose.Gait.CANTER and _horse.speed < 5.0,
+			"strip down shortens without breaking canter (%.1f m/s)" % _horse.speed)
+	var straight := _horse.rotation.y
+	_thumb(0, left, true)
+	_slide(0, left, left + Vector2(-400, 0))
+	await process_frame
+	for i in 30:
+		await physics_frame
+	var turned := _horse.rotation.y - straight
+	_thumb(0, left + Vector2(-400, 0), false)
+	await process_frame
+	for i in 30:
+		await physics_frame
+	var settled := _horse.rotation.y
+	for i in 30:
+		await physics_frame
+	_check(turned > 0.2, "left thumb left turns left (%.0f degrees)" % rad_to_deg(turned))
+	_check(absf(_horse.rotation.y - settled) < 0.02, "and lifting it rides straight on")
+	_horse.global_position = Vector3(0, 0, -45)
+	_horse.rotation.y = 0.0
+	var pressed := false
+	var armed := false
+	for i in 60 * 6:
+		var offs := _horse.coming_push_offs()
+		# Where the strides fall depends on the ride so far, so press for whichever comes closest.
+		if not pressed and not offs.is_empty() and offs[0] < 2.0 \
+				and (offs.size() == 1 or absf(offs[0]) <= absf(offs[1])):
+			pressed = true
+			_thumb(1, pads._jump_centre(), true)
+			for frame in 3:
+				await process_frame
+				armed = armed or _horse._jump_armed
+			_thumb(1, pads._jump_centre(), false)
+		await physics_frame
+	_check(armed and _jumps.size() == 1, "the Jump button jumps")
+	_check(is_zero_approx(pads.stride), "and the strip goes back to working after the landing")
+	TouchAids.in_use = false
+	_run_at(FAST)
+
+
+func _drag(finger: int, from: Vector2, to: Vector2) -> void:
+	_thumb(finger, from, true)
+	_slide(finger, from, to)
+	_thumb(finger, to, false)
+	await process_frame
+
+
+func _thumb(finger: int, at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = finger
+	event.position = root.get_final_transform() * at
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func _slide(finger: int, from: Vector2, to: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = finger
+	event.position = root.get_final_transform() * to
+	event.relative = root.get_final_transform().basis_xform(to - from)
+	Input.parse_input_event(event)
 
 
 func _test_clear_jump() -> void:

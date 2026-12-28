@@ -4,7 +4,7 @@ extends RefCounted
 ## the model never talks to the controller directly, so models can be swapped freely.
 
 const FIELDS: Array[StringName] = [&"gait", &"phase", &"lead", &"speed", &"stride_length", &"lean",
-	&"turn", &"balance", &"gather", &"refusing", &"jump_coming", &"airborne", &"flight", &"airtime",
+	&"turn", &"look", &"balance", &"gather", &"refusing", &"jump_coming", &"airborne", &"flight", &"airtime",
 	&"pitch", &"since_landing", &"surge"]
 
 enum Gait { REIN_BACK, HALT, WALK, TROT, CANTER, GALLOP }
@@ -16,6 +16,7 @@ var speed := 0.0
 var stride_length := 0.0
 var lean := 0.0  ## radians, positive leans left
 var turn := 0.0  ## -1..1, positive is left
+var look := 0.0  ## where the rider is looking, radians left of straight ahead
 var balance := 1.0
 var gather := 0.0  ## 0..1, how much the horse is sitting back for the takeoff
 var refusing := false

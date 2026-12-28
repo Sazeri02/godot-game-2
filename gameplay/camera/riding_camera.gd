@@ -8,11 +8,16 @@ extends Camera3D
 @export var distance := 5.0
 @export var height := 3.1
 ## Sits a little to the right, so the ground between the horse and the fence is not hidden.
-@export var shoulder := 1.1
+@export var shoulder := 1.5
 @export var base_fov := 60.0
 ## Seconds to catch up with a change of direction, and with a change of height over a fence.
 @export var turn_lag := 0.2
 @export var rise_lag := 0.22
+## Rises by this much in front of a fence, to see the ground before it.
+@export var approach_rise := 0.5
+## How much the view turns toward a next fence that is off to the side, 0..1, and its limit.
+@export var next_interest := 0.4
+@export var next_limit := 0.5
 ## How far the view leans toward the fence ahead, 0..1.
 @export var fence_interest := 0.45
 ## Lean of the horizon in the tightest turn, in radians, and rise and fall with the canter, in m.
@@ -66,7 +71,8 @@ func _place(delta: float, horse: Transform3D) -> void:
 	_dip = lerpf(_dip, 0.0, _ease(0.14, delta))
 
 	# Look where the ride is going: into the bend, then toward the fence.
-	var wanted := pose.turn * 0.42
+	# Before that, toward the next fence, so the player knows where to turn while still in the air.
+	var wanted := pose.turn * 0.3 + clampf(pose.look * next_interest, -next_limit, next_limit)
 	var fence := _horse.approach
 	var near := 0.0
 	if fence != null and fence.distance > 1.5:
@@ -86,12 +92,12 @@ func _place(delta: float, horse: Transform3D) -> void:
 	var back := distance + 0.35 * fast + 0.7 * _pull + _sway * 1.6
 	var behind := Basis(Vector3.UP, _yaw + _look_yaw * 0.35)
 	var pivot := Vector3(horse.origin.x, _ground + 1.7, horse.origin.z)
-	var spot := pivot + behind * Vector3(shoulder, height - 1.7 + 0.1 * _pull - _dip + _sway, back)
+	var spot := pivot + behind * Vector3(shoulder, height - 1.7 + 0.1 * _pull + approach_rise * _focus / fence_interest - _dip + _sway, back)
 	global_position = _clear_of_walls(pivot, spot)
 
 	# Aim well ahead of the horse so the ground before the fence stays in view.
 	var view := Basis(Vector3.UP, _yaw + _look_yaw)
-	var target := Vector3(horse.origin.x, _ground + 1.1, horse.origin.z) + view * Vector3(shoulder * 0.45, 0, -5.0)
+	var target := Vector3(horse.origin.x, _ground + 1.1, horse.origin.z) + view * Vector3(shoulder * 0.55, 0, -5.0)
 	look_at(target, Vector3.UP)
 	rotate_object_local(Vector3.BACK, _roll)
 	fov = lerpf(fov, base_fov + 11.0 * fast - 3.0 * _focus + 2.0 * _pull, _ease(0.4, delta))

@@ -8,7 +8,7 @@ extends HorseVisual
 
 const META_PATH := "res://assets/horse/horse_meta.json"
 const CLIPS: Array[StringName] = [
-	&"idle", &"walk", &"trot", &"canter_l", &"canter_r", &"gallop", &"stop", &"jump"]
+	&"idle", &"walk", &"trot", &"canter_l", &"canter_r", &"gallop", &"stop", &"jump", &"jump_l"]
 ## Seconds to blend into each kind of movement.
 const GAIT_BLEND := 0.16
 const JUMP_BLEND := 0.05
@@ -18,9 +18,9 @@ const LEGS := {"DEF-scapula.L": "DEF-fore_hoof.L", "DEF-scapula.R": "DEF-fore_ho
 	"DEF-femur.L": "DEF-hind_hoof.L", "DEF-femur.R": "DEF-hind_hoof.R"}
 const NECK: Array[String] = ["DEF-neck_01", "DEF-neck_02", "DEF-neck_03", "DEF-neck_04", "DEF-neck_05", "DEF-head"]
 const RIDER_LOOK: Array[String] = ["Rider_spine_02", "Rider_spine_03", "Rider_neck_01", "Rider_head"]
-## Bend through the neck, and turn of the rider's shoulders and head, at full rein, in radians.
+## Bend through the neck at full rein, in radians, and how much of the way the rider turns to look.
 @export var neck_bend := 0.34
-@export var rider_look := 0.45
+@export var rider_look := 0.7
 
 var _tree := AnimationTree.new()
 var _skeleton: Skeleton3D
@@ -33,10 +33,9 @@ var _bend := 0.0
 var _look := 0.0
 var _lengths: Dictionary = {}
 var _weights: Dictionary = {}
-var _takeoff := 0.32
-var _landing := 0.97
-var _jump_end := 1.43
-var _jump_start_phase := 0.76
+var _clips: Array[StringName] = []  ## the ones this model really has
+var _jumps: Dictionary = {}  ## timing of each jump clip, from the metadata
+var _jump := &"jump"  ## the one for the current lead, fixed from the last push to the canter away
 var _idle_time := 0.0
 var _stop_time := 0.0
 var _shuffle := 0.0
@@ -58,11 +57,8 @@ func _read_meta() -> void:
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
 	for clip: String in meta["clips"]:
 		_strides[StringName(clip)] = meta["clips"][clip].get("stride", 0.0)
-	var jump: Dictionary = meta["clips"]["jump"]
-	_takeoff = jump["takeoff"]
-	_landing = jump["landing"]
-	_jump_end = jump["end"]
-	_jump_start_phase = jump["start_phase"]
+		if clip.begins_with("jump"):
+			_jumps[StringName(clip)] = meta["clips"][clip]
 
 
 ## One seekable input per clip, laid over each other in the order of CLIPS.
@@ -70,6 +66,9 @@ func _build_tree(player: AnimationPlayer) -> void:
 	var graph := AnimationNodeBlendTree.new()
 	var below := &""
 	for clip in CLIPS:
+		if not player.has_animation(clip):
+			continue
+		_clips.append(clip)
 		_lengths[clip] = player.get_animation(clip).length
 		_weights[clip] = 1.0 if clip == &"idle" else 0.0
 		var source := AnimationNodeAnimation.new()
@@ -120,7 +119,7 @@ func _process(delta: float) -> void:
 
 func _mix_ticks(part: float) -> void:
 	_shown.copy_from(_to)
-	for property: StringName in [&"turn", &"stride_length", &"speed"]:
+	for property: StringName in [&"turn", &"look", &"stride_length", &"speed"]:
 		_shown.set(property, lerpf(_from.get(property), _to.get(property), part))
 	if _from.airborne == _to.airborne:
 		_shown.phase = fposmod(_from.phase + wrapf(_to.phase - _from.phase, -0.5, 0.5) * part, 1.0)
@@ -135,12 +134,12 @@ func _draw_pose(pose: HorsePose, delta: float) -> void:
 	_shuffle = fposmod(_shuffle + absf(pose.turn) * 0.7 * delta, 1.0)
 	if pose.airborne:
 		_landing_done = false
-	elif pose.phase < HorseController.LANDING_PHASE or pose.gait < HorsePose.Gait.CANTER:
+	elif _is_jump_over(pose):
 		_landing_done = true
 
 	var clip := _clip_for(pose)
 	_blend_to(clip, delta)
-	for each in CLIPS:
+	for each in _clips:
 		if _weights[each] > 0.001:
 			_tree.set("parameters/%s_seek/seek_request" % each, _time_in(each, pose))
 	_tree.advance(0.0)
@@ -169,7 +168,7 @@ func _fit_stride(pose: HorsePose) -> void:
 
 func _bend_into_turn(pose: HorsePose, delta: float) -> void:
 	_bend = lerpf(_bend, pose.turn, 1.0 - exp(-7.0 * delta))
-	_look = lerpf(_look, pose.turn, 1.0 - exp(-11.0 * delta))
+	_look = pose.look
 	for bone in NECK:
 		_turn_bone(_bones[bone], global_basis.y, _bend * neck_bend / NECK.size())
 	for bone in RIDER_LOOK:
@@ -191,9 +190,11 @@ func _clip_for(pose: HorsePose) -> StringName:
 	if pose.refusing:
 		return &"stop"
 	if pose.airborne or not _landing_done:
-		return &"jump"
-	if pose.jump_coming and _phase_into_jump(pose.phase) >= 0.0:
-		return &"jump"
+		return _jump
+	if pose.jump_coming:
+		_jump = &"jump_l" if pose.lead < 0 and _jumps.has(&"jump_l") else &"jump"
+		if _phase_into_jump(pose.phase) >= 0.0:
+			return _jump
 	match pose.gait:
 		HorsePose.Gait.HALT:
 			return &"walk" if absf(pose.turn) > 0.15 else &"idle"
@@ -210,9 +211,22 @@ func _clip_for(pose: HorsePose) -> StringName:
 
 ## 0..1 through the last push before takeoff, negative before it starts.
 func _phase_into_jump(phase: float) -> float:
-	var span := HorseController.TAKEOFF_PHASE + 1.0 - _jump_start_phase
-	var into := fposmod(phase - _jump_start_phase, 1.0)
+	var start: float = _jumps[_jump]["start_phase"]
+	var span := HorseController.TAKEOFF_PHASE + 1.0 - start
+	var into := fposmod(phase - start, 1.0)
 	return into / span if into <= span else -1.0
+
+
+## 0..1 from the forelegs landing to the first canter stride.
+func _phase_after_jump(phase: float) -> float:
+	var end: float = _jumps[_jump].get("end_phase", 0.0)
+	var span := fposmod(end - HorseController.LANDING_PHASE, 1.0)
+	return fposmod(phase - HorseController.LANDING_PHASE, 1.0) / span
+
+
+func _is_jump_over(pose: HorsePose) -> bool:
+	return _landing_done or pose.gait < HorsePose.Gait.CANTER or _phase_after_jump(pose.phase) >= 1.0 \
+			or pose.since_landing > 0.8
 
 
 func _time_in(clip: StringName, pose: HorsePose) -> float:
@@ -221,14 +235,14 @@ func _time_in(clip: StringName, pose: HorsePose) -> float:
 			return _idle_time
 		&"stop":
 			return minf(_stop_time, _lengths[clip])
-		&"jump":
+		&"jump", &"jump_l":
+			var jump: Dictionary = _jumps[clip]
 			if pose.airborne:
-				return lerpf(_takeoff, _landing, pose.flight)
+				return lerpf(jump["takeoff"], jump["landing"], pose.flight)
 			if not _landing_done:
-				var through := (pose.phase - HorseController.LANDING_PHASE) / (1.0 - HorseController.LANDING_PHASE)
-				return lerpf(_landing, _jump_end, through)
+				return lerpf(jump["landing"], jump["end"], _phase_after_jump(pose.phase))
 			var into := _phase_into_jump(pose.phase)
-			return _jump_end if into < 0.0 else _takeoff * into
+			return jump["end"] if into < 0.0 else jump["takeoff"] * into
 		&"walk":
 			if pose.gait == HorsePose.Gait.HALT:
 				return _shuffle * _lengths[clip]
@@ -236,13 +250,13 @@ func _time_in(clip: StringName, pose: HorsePose) -> float:
 
 
 func _blend_to(clip: StringName, delta: float) -> void:
-	var fast := clip == &"jump" or clip == &"stop"
+	var fast := clip == _jump or clip == &"stop"
 	var share := 1.0 - exp(-delta / (JUMP_BLEND if fast else GAIT_BLEND))
 	# Leaving the jump needs no blend: its last frame is the first frame of the canter.
-	if clip == &"canter_r" and _weights[&"jump"] > 0.9:
+	if clip == StringName(_jumps[_jump].get("end_clip", "canter_r")) and _weights[_jump] > 0.9:
 		share = 1.0
 	var below := 0.0
-	for each in CLIPS:
+	for each in _clips:
 		_weights[each] = lerpf(_weights[each], 1.0 if each == clip else 0.0, share)
 		if _weights[each] < 0.001:
 			_weights[each] = 0.0
