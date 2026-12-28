@@ -27,6 +27,7 @@ func _run() -> void:
 	await _test_gaits()
 	await _test_clear_jump()
 	await _test_hopeless_takeoff()
+	await _test_late_aid()
 	await _test_refusals()
 	await _test_round()
 	await _test_run_out()
@@ -137,6 +138,21 @@ func _test_hopeless_takeoff() -> void:
 		if pole is RigidBody3D and not pole.freeze and pole.position.y < 1.0:
 			fallen += 1
 	_check(fallen > 0, "the rail really falls")
+
+
+func _test_late_aid() -> void:
+	var pushes: Array[float] = []
+	for late: float in [-1.0, 0.1, 0.3]:  # Never, a blink late, far too late.
+		await _new_world([_fence(1, Vector3(0, 0, -30), 1.4)])
+		_canter()
+		while _horse.state == HorseController.State.RIDING:
+			_horse.ride(0.0, 0.0)
+			await physics_frame
+		await _ride_for(maxf(late, 0.1) - 0.05, 0.0, 0.0)
+		_horse.ride(0.0, 0.0, late > 0.0)
+		pushes.append(_horse._plan.takeoff_speed)
+	_check(pushes[1] > pushes[0] + 0.05 and is_equal_approx(pushes[2], pushes[0]),
+			"a jump aid a blink late still helps %s" % [pushes])
 
 
 func _test_refusals() -> void:

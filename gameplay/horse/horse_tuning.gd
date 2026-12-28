@@ -67,11 +67,13 @@ extends Resource
 @export var min_forefoot_distance := 0.6
 ## Clearance lost when the rider gives no jump aid and the horse decides alone.
 @export var self_takeoff_loss := 0.15
+## A jump aid this late, in seconds after the horse went by itself, still counts in full.
+@export var late_aid_grace := 0.14
 ## Clearance lost when the horse has to squeeze in a short last stride.
 @export var chip_loss := 0.12
 ## How much the horse helps by adjusting its own strides toward the ideal spot. The rider's
 ## lengthening and shortening has to do the rest, so this is the main difficulty setting.
-@export var stride_adjust := 0.025
+@export var stride_adjust := 0.04
 @export var stride_adjust_distance := 14.0
 
 @export_group("Willingness")

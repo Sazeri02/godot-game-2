@@ -9,6 +9,7 @@ const Hud := preload("res://ui/screens/hud.gd")
 const StrideGauge := preload("res://ui/screens/stride_gauge.gd")
 const ResultScreen := preload("res://ui/screens/result_screen.gd")
 const PauseMenu := preload("res://ui/screens/pause_menu.gd")
+const RidingHelp := preload("res://ui/riding_help.gd")
 const Rivals := preload("res://ui/rivals.gd")
 ## Gameplay's scenes. Until they exist, the round is a view of the course.
 const HORSE_PATH := "res://gameplay/horse/horse.tscn"
@@ -23,6 +24,7 @@ var _walking := false
 
 
 func _ready() -> void:
+	RidingHelp.apply()
 	_ui = CanvasLayer.new()
 	add_child(_ui)
 	show_title()
@@ -80,6 +82,10 @@ func start_round() -> void:
 	if state:
 		state.round_finished.connect(show_result)
 		state.start_course()
+		# The arena art carries the sound; the bell is the one thing it cannot hear.
+		var audio := arena.find_child("Audio", true, false)
+		if audio and audio.has_method("ring_bell"):
+			audio.ring_bell()
 
 
 func show_result(result: Dictionary) -> void:

@@ -1,5 +1,7 @@
 extends Control
 
+const RidingHelp := preload("res://ui/riding_help.gd")
+
 signal retry_pressed
 signal title_pressed
 
@@ -29,6 +31,7 @@ func _ready() -> void:
 		toggle()
 		retry_pressed.emit())
 	column.add_child(again)
+	column.add_child(RidingHelp.button())
 	var back := UIKit.button("Main menu")
 	back.pressed.connect(func() -> void:
 		toggle()

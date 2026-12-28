@@ -3,6 +3,10 @@ extends RefCounted
 ## Everything a horse model needs to know to draw itself this tick. The controller fills it in;
 ## the model never talks to the controller directly, so models can be swapped freely.
 
+const FIELDS: Array[StringName] = [&"gait", &"phase", &"lead", &"speed", &"stride_length", &"lean",
+	&"turn", &"balance", &"gather", &"refusing", &"jump_coming", &"airborne", &"flight", &"airtime",
+	&"pitch", &"since_landing", &"surge"]
+
 enum Gait { REIN_BACK, HALT, WALK, TROT, CANTER, GALLOP }
 
 var gait := Gait.HALT
@@ -21,3 +25,9 @@ var flight := 0.0  ## 0..1 from takeoff to landing
 var airtime := 0.0
 var pitch := 0.0  ## radians along the flight path, positive is nose up
 var since_landing := 99.0
+var surge := 0.0  ## forward acceleration in m/s2, smoothed
+
+
+func copy_from(other: HorsePose) -> void:
+	for property in FIELDS:
+		set(property, other.get(property))
