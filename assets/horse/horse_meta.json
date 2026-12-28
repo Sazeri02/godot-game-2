@@ -1,0 +1,110 @@
+{
+ "units": "m, s, m/s; footfalls are phases 0..1 of the cycle",
+ "clips": {
+  "walk": {
+   "loop": true,
+   "length": 1.0667,
+   "speed": 1.7,
+   "stride": 1.813,
+   "stance": 0.62,
+   "footfalls": {
+    "HL": 0,
+    "FL": 0.25,
+    "HR": 0.5,
+    "FR": 0.75
+   }
+  },
+  "trot": {
+   "loop": true,
+   "length": 0.7,
+   "speed": 3.7,
+   "stride": 2.59,
+   "stance": 0.37,
+   "footfalls": {
+    "HL": 0,
+    "FR": 0.0,
+    "HR": 0.5,
+    "FL": 0.5
+   }
+  },
+  "canter_r": {
+   "loop": true,
+   "length": 0.5833,
+   "speed": 6.2,
+   "stride": 3.617,
+   "stance": 0.34,
+   "footfalls": {
+    "HL": 0,
+    "HR": 0.2,
+    "FL": 0.2,
+    "FR": 0.42
+   }
+  },
+  "canter_l": {
+   "loop": true,
+   "length": 0.5833,
+   "speed": 6.2,
+   "stride": 3.617,
+   "stance": 0.34,
+   "footfalls": {
+    "HR": 0.8,
+    "HL": 0.0,
+    "FR": 0.0,
+    "FL": 0.22
+   }
+  },
+  "gallop": {
+   "loop": true,
+   "length": 0.4667,
+   "speed": 11.0,
+   "stride": 5.133,
+   "stance": 0.24,
+   "footfalls": {
+    "HL": 0,
+    "HR": 0.12,
+    "FL": 0.32,
+    "FR": 0.45
+   }
+  },
+  "idle": {
+   "loop": true,
+   "length": 6.0,
+   "speed": 0
+  },
+  "stop": {
+   "loop": false,
+   "length": 1.2,
+   "speed": 0,
+   "start_clip": "canter_r",
+   "start_phase": 0.0,
+   "end_clip": "idle"
+  },
+  "jump": {
+   "loop": false,
+   "length": 1.4367,
+   "takeoff": 0.32,
+   "apex": 0.645,
+   "landing": 0.97,
+   "end": 1.4367,
+   "start_clip": "canter_r",
+   "start_phase": 0.76,
+   "end_clip": "canter_r",
+   "end_phase": 0.0,
+   "front_tuck": [
+    0.52,
+    0.62
+   ],
+   "hind_tuck": [
+    0.66,
+    0.8
+   ],
+   "footfalls_s": {
+    "HL": 0.1,
+    "HR": 0.125,
+    "FL": 0.97,
+    "FR": 1.098,
+    "HL_end": 1.4367
+   }
+  }
+ }
+}
