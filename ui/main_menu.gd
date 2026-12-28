@@ -282,7 +282,7 @@ func start_round(jump_off := false) -> void:
 	HorseRoster.chosen = Career.horse() if _in_career() or _is_free() else HorseRoster.JUNIPER
 	if _is_hers():
 		HorseRoster.chosen = HorseRoster.BRAMBLE
-	Partnership.saddle_up(_is_hers())
+	Partnership.saddle_up(_is_hers(), course.venue)
 	RidingHelp.apply()
 	if jump_off:
 		# The obstacles left out leave the ring, so there is no doubt which they are.

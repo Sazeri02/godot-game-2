@@ -19,6 +19,8 @@ var fences: Array = Ashbourne.FENCES
 var start: Dictionary = Ashbourne.START
 var finish: Dictionary = Ashbourne.FINISH
 var spawn: Dictionary = Ashbourne.SPAWN
+## Seconds allowed where the course sets its own; 0 works it out from the track.
+var time_allowed := 0
 
 var _track: Curve3D
 
@@ -28,6 +30,7 @@ static func from_dict(data: Dictionary) -> CourseData:
 	course.id = data.id
 	course.title = data.title
 	course.venue = data.get("venue", "ashbourne")
+	course.time_allowed = int(data.get("time_allowed", 0))
 	course.fences = []
 	for f: Array in data.fences:
 		var fence := {
@@ -56,6 +59,8 @@ func to_dict() -> Dictionary:
 	for key: String in ["start", "finish", "spawn"]:
 		var mark: Dictionary = get(key)
 		data[key] = [snappedf(mark.position.x, 0.01), snappedf(mark.position.z, 0.01), snappedf(mark.heading, 0.1)]
+	if time_allowed > 0:
+		data.time_allowed = time_allowed
 	return data
 
 
@@ -63,6 +68,7 @@ func to_dict() -> Dictionary:
 func without(dropped: Array) -> CourseData:
 	var short := CourseData.from_dict(to_dict())
 	short.id = id + "-jumpoff"
+	short.time_allowed = 0
 	short.fences = short.fences.filter(func(f: Dictionary) -> bool: return not f.number in dropped)
 	return short
 
@@ -105,7 +111,7 @@ func length_m() -> float:
 
 
 func time_allowed_s() -> int:
-	return ceili(length_m() / SPEED_M_PER_S)
+	return time_allowed if time_allowed > 0 else ceili(length_m() / SPEED_M_PER_S)
 
 
 static func _mark(row: Array) -> Dictionary:

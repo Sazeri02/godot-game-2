@@ -6,7 +6,8 @@ const Chime := preload("res://ui/chime.gd")
 ## Gameplay's RoundState. Null until there is a horse to ride.
 var _state: Node
 const REASONS := {"circle": "crossed your track", "run_out": "ran out", "angle": "too crooked",
-	"line": "off your line", "pace": "too slow", "balance": "unbalanced", "distance": "bad distance"}
+	"line": "off your line", "pace": "too slow", "balance": "unbalanced", "distance": "bad distance",
+	"doubt": "wasn't sure"}
 const WORDS := {"perfect": "Perfect", "good": "Good", "long": "A little long", "deep": "A little deep"}
 # Brighter than the menu colours: these are read at a glance over sky and trees.
 const AHEAD := Color(0.52, 1.0, 0.6)

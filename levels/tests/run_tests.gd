@@ -169,6 +169,10 @@ func _bramble(_store: Script) -> void:
 		and arena.fences[0].spook == 0.0, "the wall she meets twice grows")
 	root.remove_child(arena)
 	arena.free()
+	check(partnership.course(1).time_allowed_s() == 33, "the long run sets its own time")
+	var said: Array = partnership.moments([{"change": 0.01, "words": "a"}, {"change": -0.2, "words": "b"},
+		{"change": 0.05, "words": "c"}, {"change": 0.1, "words": "d"}])
+	check(said == ["b", "c", "d"], "the three biggest moments, in order")
 	check(not partnership.done("trio-1"), "not ridden yet")
 	partnership.finish("trio-1")
 	check(partnership.done("trio-1"), "a finished course is ticked")
