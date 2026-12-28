@@ -1,0 +1,157 @@
+class_name FenceKit
+extends RefCounted
+## Finished show jump art, in metres. Ground-level origin, except poles and planks (centred, along X).
+
+const PARTS := "res://assets/fences/fence_parts.glb"
+const STANDARD_HEIGHT := 1.75
+const STYLES := {"vertical": "WingPicket", "planks": "WingPicket", "oxer": "WingLattice", "triple": "WingLattice", "wall": "WingColumn"}
+const BLOOMS: Array[Color] = [Color(0.80, 0.10, 0.16), Color(0.95, 0.62, 0.12), Color(0.86, 0.36, 0.55), Color(0.50, 0.30, 0.72)]
+
+static var _parts := {}
+static var _wear: NoiseTexture2D
+
+
+## One upright with its wing reaching out along +X; turn it round for the left side.
+## `rails` lists the heights that need a cup.
+static func standard(accent: Color, style := "vertical", rails: Array = []) -> Node3D:
+	var node := _part(STYLES.get(style, "WingPicket"), accent)
+	for height: float in rails:
+		var cup := _part("Cup", accent)
+		cup.position = Vector3(-0.06, height - 0.05, 0)
+		node.add_child(cup)
+	return node
+
+
+static func pole(width: float, accent: Color, bands := 9) -> Mesh:
+	var mesh := CapsuleMesh.new()
+	mesh.radius = 0.05
+	mesh.height = width
+	mesh.radial_segments = 20
+	mesh.rings = 3
+	return _lie_down(mesh, _paint(accent, width, float(bands), 0.0, 0.0))
+
+
+## `size` is (depth, height).
+static func plank(width: float, size: Vector2, accent: Color) -> Mesh:
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(width, size.y, size.x)
+	mesh.material = _paint(accent, width, 1.0, 1.0, size.y / 2.0)
+	return mesh
+
+
+## Brick wall with a stone plinth and a painted coping, `top` metres high.
+static func wall(width: float, top: float, accent: Color) -> Node3D:
+	var root := Node3D.new()
+	var body := _part("WallBody", accent)
+	body.position.y = 0.16
+	body.scale = Vector3(width, top - 0.24, 1)
+	root.add_child(body)
+	var mesh := body.mesh
+	for s in mesh.get_surface_count():
+		var brick := (mesh.surface_get_material(s) as BaseMaterial3D).duplicate() as BaseMaterial3D
+		brick.uv1_scale = Vector3(width, top - 0.24, 1)
+		body.set_surface_override_material(s, brick)
+	_block(root, Vector3(width + 0.06, 0.16, 0.38), 0.08, Color(0.50, 0.46, 0.39), 0.85)
+	_block(root, Vector3(width + 0.06, 0.05, 0.40), top - 0.055, Color(0.66, 0.65, 0.61), 0.45)
+	_block(root, Vector3(width + 0.02, 0.05, 0.34), top - 0.012, accent, 0.45)
+	return root
+
+
+static func planter(style := 0, accent := Color(0.05, 0.13, 0.30)) -> Node3D:
+	return _part("Planter", accent, BLOOMS[style % BLOOMS.size()])
+
+
+## Clipped hedge and flowers for under a front rail, `width` metres long.
+static func hedge(width: float, style := 0) -> Node3D:
+	var root := Node3D.new()
+	var count := maxi(1, roundi(width / 0.9))
+	for i in count:
+		var piece := _part("HedgeLow", Color.WHITE, BLOOMS[style % BLOOMS.size()])
+		piece.position.x = (i + 0.5) * width / count - width / 2.0
+		piece.rotation.y = PI * (i % 2)
+		root.add_child(piece)
+	return root
+
+
+## Origin at the foot of the flag stick; the cloth flies toward +X.
+static func flag(is_red: bool) -> Node3D:
+	return _part("FlagPart", Color(0.62, 0.02, 0.03) if is_red else Color(0.72, 0.71, 0.68))
+
+
+## Faces +Z, toward the rider.
+static func number_board(text: String, accent := Color(0.05, 0.13, 0.30)) -> Node3D:
+	var root := _part("NumberBoard", accent)
+	var label := Label3D.new()
+	label.text = text
+	label.font = load("res://ui/fonts/BarlowSemiCondensed-SemiBold.ttf")
+	label.font_size = 128
+	label.pixel_size = 0.0026
+	label.outline_size = 0
+	label.modulate = Color(0.02, 0.03, 0.06)
+	label.position = Vector3(0, 0.32, 0.022)
+	label.rotation.x = -0.12
+	label.shaded = true
+	root.add_child(label)
+	return root
+
+
+static func _part(title: String, accent: Color, bloom := Color.WHITE) -> MeshInstance3D:
+	if _parts.is_empty():
+		var scene: Node = (load(PARTS) as PackedScene).instantiate()
+		for found: MeshInstance3D in scene.find_children("*", "MeshInstance3D"):
+			_parts[String(found.name)] = found.mesh
+		scene.free()
+	var node := MeshInstance3D.new()
+	node.name = title
+	node.mesh = _parts[title]
+	if title in ["Cup", "FlagPart"]:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for s in node.mesh.get_surface_count():
+		var material := node.mesh.surface_get_material(s) as BaseMaterial3D
+		var tint: Variant = {"Accent": accent, "Bloom": bloom}.get(material.resource_name)
+		if tint != null:
+			material = material.duplicate()
+			material.albedo_color = tint
+			node.set_surface_override_material(s, material)
+	return node
+
+
+static func _paint(accent: Color, width: float, bands: float, is_plank: float, half_height: float) -> ShaderMaterial:
+	if not _wear:
+		var noise := FastNoiseLite.new()
+		noise.frequency = 0.02
+		_wear = NoiseTexture2D.new()
+		_wear.width = 256
+		_wear.height = 256
+		_wear.seamless = true
+		_wear.noise = noise
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/fences/pole.gdshader")
+	m.set_shader_parameter("accent", accent)
+	m.set_shader_parameter("bands", bands)
+	m.set_shader_parameter("half_width", width / 2.0)
+	m.set_shader_parameter("plank", is_plank)
+	m.set_shader_parameter("half_height", maxf(half_height, 0.01))
+	m.set_shader_parameter("wear", _wear)
+	return m
+
+
+## Capsules stand upright; rails lie along X.
+static func _lie_down(source: PrimitiveMesh, material: Material) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.append_from(source, 0, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3.ZERO))
+	tool.set_material(material)
+	return tool.commit()
+
+
+static func _block(parent: Node3D, size: Vector3, y: float, colour: Color, roughness: float) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_color = colour
+	m.roughness = roughness
+	mesh.material = m
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position.y = y
+	parent.add_child(node)

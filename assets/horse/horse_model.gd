@@ -6,6 +6,13 @@ extends Node3D
 const LOOPS: Array[StringName] = [&"idle", &"walk", &"trot", &"canter_r", &"canter_l", &"gallop"]
 const META_PATH := "res://assets/horse/horse_meta.json"
 
+## Turn off to see the horse alone.
+@export var rider_visible := true:
+	set(value):
+		rider_visible = value
+		if is_node_ready():
+			_show_rider()
+
 @onready var animation_player: AnimationPlayer = $Model/AnimationPlayer
 @onready var skeleton: Skeleton3D = find_child("Skeleton3D", true, false)
 @onready var saddle_socket: BoneAttachment3D = $SaddleSocket
@@ -25,3 +32,9 @@ func _ready() -> void:
 			saddle_socket.bone_name = skeleton.get_bone_name(i)
 			break
 	animation_player.play(&"idle")
+	_show_rider()
+
+
+func _show_rider() -> void:
+	for part: String in ["Rider", "Reins"]:
+		(find_child(part, true, false) as Node3D).visible = rider_visible
