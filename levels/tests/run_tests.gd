@@ -64,6 +64,8 @@ func _initialize() -> void:
 	DirAccess.remove_absolute("user://test_progress.cfg")
 	_tack(store)
 	DirAccess.remove_absolute("user://test_progress.cfg")
+	await _free_ride(store)
+	DirAccess.remove_absolute("user://test_progress.cfg")
 	await _school()
 	await _jump_off_flow()
 	DirAccess.remove_absolute("user://test_progress.cfg")
@@ -142,6 +144,30 @@ func _tack(store: Script) -> void:
 		"twelve stars earn two looks")
 	tack.choose_next("jacket")
 	check(tack.chosen("jacket") == "black", "the choice is kept")
+
+
+## Free ride stands any course in either arena and records nothing.
+func _free_ride(store: Script) -> void:
+	var list: Script = load("res://ui/screens/free_ride.gd")
+	var locked: CourseData = store.courses()[23]
+	var sand: CourseData = list.copy_for(locked, "floodlit")
+	check(store.index_of(sand.id) < 0 and sand.venue == "floodlit" and sand.fences.size() == locked.fences.size(),
+		"a locked course can be ridden on the sand")
+	check(list.copy_for(CourseData.new(), "floodlit").length_m() == CourseData.new().length_m(),
+		"the grand prix keeps its own track")
+	var game: Node = load("res://ui/main_menu.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game.course = sand
+	game.start_round()
+	for i in 5:
+		await physics_frame
+	check(game.arena.find_child("Surround", false, false).scene_file_path.contains("night"), "the night arena is built")
+	game._on_finished({"faults": 0, "time": 1.0, "time_allowed": 60.0, "eliminated": false, "clear": true},
+		game.arena.find_children("*", "RoundState", false, false)[0])
+	check(store.total_stars() == 0 and store.best_place(sand.id) == 0, "a free ride records nothing")
+	root.remove_child(game)
+	game.free()
 
 
 ## A jump-off takes the dropped fences away and allows time for the track that

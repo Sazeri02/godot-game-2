@@ -9,6 +9,8 @@ signal replay_pressed
 ## Set for a career class.
 var stars := -1
 var has_next := false
+## Where the last button leads, when it is not the career or the main menu.
+var back_label := ""
 var has_jump_off := false
 ## A line under the buttons: the nearest reward, or how the daily counts.
 var note := ""
@@ -94,7 +96,7 @@ func _ready() -> void:
 	var again := UIKit.button("Ride again", next == null)
 	again.pressed.connect(retry_pressed.emit)
 	column.add_child(again)
-	var back := UIKit.button("Career" if stars >= 0 else "Main menu")
+	var back := UIKit.button(back_label if not back_label.is_empty() else ("Career" if stars >= 0 else "Main menu"))
 	back.pressed.connect(title_pressed.emit)
 	column.add_child(back)
 	_replay = UIKit.button("Watch replay")

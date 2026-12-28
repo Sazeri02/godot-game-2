@@ -1,6 +1,6 @@
 extends Control
 
-signal ride_pressed
+signal free_pressed
 signal career_pressed
 signal daily_pressed
 signal school_pressed
@@ -80,8 +80,8 @@ func _ready() -> void:
 	daily.pressed.connect(daily_pressed.emit)
 	var school := _entry(menu, UIKit.button("Riding school"))
 	school.pressed.connect(school_pressed.emit)
-	var ride := _entry(menu, UIKit.button("Ride the grand prix"))
-	ride.pressed.connect(ride_pressed.emit)
+	var free := _entry(menu, UIKit.button("Free ride"))
+	free.pressed.connect(free_pressed.emit)
 	var rosettes := _entry(menu, UIKit.button("Rosettes"))
 	rosettes.pressed.connect(rosettes_pressed.emit)
 	if Tack.available():
