@@ -133,7 +133,9 @@ func _test_gaits() -> void:
 func _test_thumbs() -> void:
 	await _new_world([_fence(1, Vector3(0, 0, -70), 1.3)])
 	_horse._external_aids = false
-	_run_at(4)  # Touches arrive once a frame, so frames must not skip half a second of riding.
+	_run_at(4)
+	# Touches arrive once a frame. A slow machine must ride slower here, not skip ahead of the thumb.
+	Engine.max_physics_steps_per_frame = 4
 	root.size = Vector2i(844, 390)  # An iPhone held sideways, in points.
 	await process_frame
 	var pads := _horse.get_node(^"TouchAids") as TouchAids
