@@ -2,6 +2,7 @@ extends Control
 
 signal ride_pressed
 
+const Credits := preload("res://ui/screens/credits_screen.gd")
 const Course := preload("res://levels/courses/grand_prix_01.gd")
 
 
@@ -41,3 +42,14 @@ func _ready() -> void:
 	ride.pressed.connect(ride_pressed.emit)
 	column.add_child(ride)
 	ride.grab_focus.call_deferred()
+	var credits := UIKit.button("Credits")
+	credits.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	credits.pressed.connect(func() -> void:
+		var screen := Credits.new()
+		# Hidden buttons cannot take keyboard focus behind the card.
+		column.visible = false
+		screen.closed.connect(func() -> void:
+			column.visible = true
+			credits.grab_focus())
+		add_child(screen))
+	column.add_child(credits)
