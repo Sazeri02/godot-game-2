@@ -16,10 +16,10 @@ static func field(time_allowed: float, jump_off := false) -> Array:
 	var table := []
 	for i in (CLEARS if jump_off else order.size()):
 		var faults := 0 if i < CLEARS else [4, 4, 4, 8, 8, 12].pick_random() as int
-		var time := time_allowed * randf_range(0.88, 0.98)
+		var time := time_allowed * randf_range(0.82, 0.96)
 		if jump_off:
 			faults = [0, 0, 4, 4].pick_random()
-			time = time_allowed * randf_range(0.82, 0.96)
+			time = time_allowed * randf_range(0.76, 0.92)
 		elif i >= CLEARS and randf() < 0.3:
 			time = time_allowed + randf_range(0.1, 2.0)
 			faults += ceili(time - time_allowed)
