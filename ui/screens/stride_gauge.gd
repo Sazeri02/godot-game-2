@@ -41,7 +41,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_style_box(UIKit.panel(0.78), Rect2(Vector2.ZERO, SIZE))
 	draw_string(UIKit.SANS_BOLD, Vector2(20, 24), "STRIDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UIKit.BRASS)
-	draw_string(UIKit.SANS_BOLD, Vector2(20, 24), "%.1f m" % _stride, HORIZONTAL_ALIGNMENT_RIGHT, SIZE.x - 76, 16, UIKit.IVORY)
+	draw_string(UIKit.SANS_BOLD, Vector2(20, 24), "%.1f m" % _stride if _stride > 0.1 else "–", HORIZONTAL_ALIGNMENT_RIGHT, SIZE.x - 76, 16, UIKit.IVORY)
 	var left := 20.0
 	var width := SIZE.x - 76.0
 	draw_rect(Rect2(left, 40, width, 3), Color(UIKit.IVORY, 0.25))
