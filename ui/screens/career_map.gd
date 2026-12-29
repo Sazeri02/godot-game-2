@@ -11,8 +11,8 @@ const CARD := Vector2(300, 96)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(UIKit.NAVY, 0.86)
+	var shade := Panel.new()
+	shade.add_theme_stylebox_override("panel", UIKit.panel())
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var scroll := ScrollContainer.new()
@@ -34,7 +34,7 @@ func _ready() -> void:
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 40)
-	var title := UIKit.label("Career", 58, UIKit.IVORY, UIKit.SERIF)
+	var title := UIKit.label("Shows", 58, UIKit.INK, UIKit.HEAD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var star := Stars.make(1, 1, 11.0)
@@ -43,13 +43,13 @@ func _ready() -> void:
 	tally.add_theme_constant_override("separation", 8)
 	head.add_child(tally)
 	tally.add_child(star)
-	tally.add_child(UIKit.label("%d of %d" % [Career.total_stars(), Career.courses().size() * 3], 24, UIKit.BRASS, UIKit.SANS_BOLD))
+	tally.add_child(UIKit.label("%d of %d" % [Career.total_stars(), Career.courses().size() * 3], 24, UIKit.RED, UIKit.TYPE_BOLD))
 	var horse := UIKit.button("")
 	horse.custom_minimum_size.x = 440
 	var name_horse := func() -> void:
 		var about: Dictionary = HorseRoster.ABOUT[Career.horse()]
-		var more := "  ›" if Career.horses().size() > 1 else "  ·  more join later"
-		horse.text = ("Horse: %s%s" % [about.name, more]).to_upper()
+		var more := " (change)" if Career.horses().size() > 1 else ""
+		horse.text = ("Horse: %s%s" % [about.name, more])
 		horse.tooltip_text = about.character
 	name_horse.call()
 	horse.pressed.connect(func() -> void:
@@ -68,7 +68,7 @@ func _ready() -> void:
 		var first: CourseData = courses[show * Career.PER_SHOW]
 		var caption := first.title.get_slice(" · ", 0)
 		if not Career.is_open(show * Career.PER_SHOW):
-			caption += "  —  win %d stars in the show before" % Career.SHOW_GATE
+			caption += ". Needs %d stars from the show before." % Career.SHOW_GATE
 		column.add_child(UIKit.caption(caption))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
@@ -93,7 +93,7 @@ func _card(course: CourseData, open: bool) -> Button:
 	for fence: Dictionary in course.fences:
 		height = maxf(height, fence.height)
 	var won: int = Career.stars(course.id)
-	var card := UIKit.button("%s\n%.2f m  ·  %d fences\n%s" % [course.title.get_slice(" · ", 1), height,
+	var card := UIKit.button("%s\n%.2f m, %d fences\n%s" % [course.title.get_slice(" · ", 1), height,
 		course.obstacle_count(), " " if open else "Locked"])
 	card.custom_minimum_size = CARD
 	if open:
@@ -106,9 +106,9 @@ func _card(course: CourseData, open: bool) -> Button:
 		card.add_child(row)
 	card.disabled = not open
 	var locked := StyleBoxFlat.new()
-	locked.bg_color = Color(UIKit.NAVY, 0.4)
+	locked.bg_color = Color(UIKit.INK, 0.12)
 	locked.content_margin_left = 28
 	card.add_theme_stylebox_override("disabled", locked)
-	card.add_theme_color_override("font_disabled_color", Color(UIKit.IVORY, 0.6))
+	card.add_theme_color_override("font_disabled_color", UIKit.PENCIL)
 	card.pressed.connect(course_chosen.emit.bind(course))
 	return card

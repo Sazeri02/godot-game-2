@@ -15,8 +15,8 @@ const SHOWS := [
 	[[1.40, 1.45, 1.45, 1.50], [11, 11, 12, 12]],
 	[[1.50, 1.50, 1.55, 1.60], [12, 12, 12, 13]],
 ]
-const SHOW_NAMES := ["Meadow Spring Show", "Lantern Evening Show", "Hartwell County Show",
-	"Longmeadow Masters", "Meridian International", "Ashbourne Championship"]
+const SHOW_NAMES := ["Cobbold Park April Meeting", "Gasworks Lane Evenings", "Nettleford and District",
+	"Sallow Bridge Show", "The Ostlers' Cup", "Cobbold Park Championship"]
 ## Courses the automatic rider could not clear are drawn again.
 const REDRAW := {"show1-4": 2, "show4-1": 1, "show4-3": 1}
 const CLASS_NAMES := ["Opening Stakes", "Accumulator", "Challenge Cup", "Grand Prix"]

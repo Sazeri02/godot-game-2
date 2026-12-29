@@ -160,7 +160,7 @@ func _bramble(_store: Script) -> void:
 			var at := line.sample_baked(d)
 			inside = inside and absf(at.x) < 40.0 and absf(at.z) < 30.0
 		check(inside, course.id + " stays in the arena")
-		check(not partnership.about(course.id).question.is_empty(), course.id + " asks its question")
+		check(not partnership.about(course.id).trick.is_empty(), course.id + " says what is in it")
 		check(not str(partnership.about(course.id).get("lesson", "")).is_empty(), course.id + " teaches one thing")
 	var arena: GrandPrixArena = load("res://levels/arena/grand_prix_arena.tscn").instantiate()
 	arena.data = CourseData.from_dict(partnership.course(0).to_dict())

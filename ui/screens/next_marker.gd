@@ -27,7 +27,7 @@ func _process(_delta: float) -> void:
 		return
 	var target := horse.eyes_on
 	var fence := target as JumpFence
-	_text = str(fence.number) + fence.element if fence else "FINISH"
+	_text = str(fence.number) + fence.element if fence else "Finish"
 	var spot := target.global_position + Vector3.UP * 3.0
 	var room := Rect2(MARGIN, size - MARGIN * 2.0)
 	var behind := camera.is_position_behind(spot)
@@ -54,13 +54,13 @@ func _draw() -> void:
 	var tip := _at + _point * (26.0 + bob if _edge else bob)
 	var back := tip - _point * 26.0
 	var arrow := PackedVector2Array([tip, back + side * 20.0, back - side * 20.0])
-	draw_colored_polygon(arrow, UIKit.BRASS)
+	draw_colored_polygon(arrow, UIKit.YELLOW)
 	arrow.append(tip)
-	draw_polyline(arrow, UIKit.NAVY, 3.0, true)
-	var font := UIKit.SANS_BOLD
+	draw_polyline(arrow, UIKit.INK, 3.0, true)
+	var font := UIKit.HEAD
 	var width := font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 	var middle := back - _point * 30.0
 	var box := Rect2(middle - Vector2(width / 2.0 + 12.0, 22.0), Vector2(width + 24.0, 44.0))
-	draw_rect(box, Color(UIKit.NAVY, 0.9))
-	draw_rect(box, UIKit.BRASS, false, 2.0)
-	draw_string(font, middle + Vector2(-width / 2.0, 12.0), _text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UIKit.IVORY)
+	draw_rect(box, Color(UIKit.INK, 0.9))
+	draw_rect(box, UIKit.YELLOW, false, 2.0)
+	draw_string(font, middle + Vector2(-width / 2.0, 12.0), _text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UIKit.CHALK)

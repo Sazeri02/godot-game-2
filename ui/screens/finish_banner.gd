@@ -21,7 +21,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The words sit on a dark plate: the ride-out behind them is often bright.
 	var plate := PanelContainer.new()
-	plate.add_theme_stylebox_override("panel", UIKit.panel(0.9))
+	plate.add_theme_stylebox_override("panel", UIKit.board(0.9))
 	plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	plate.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -32,8 +32,8 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
 	plate.add_child(column)
-	var title := UIKit.label(headline.to_upper(), 96, Color(1.0, 0.85, 0.45) if happy else UIKit.IVORY, UIKit.SERIF, 6)
-	var under := UIKit.label(line, 34, UIKit.IVORY, UIKit.SANS_BOLD)
+	var title := UIKit.label(headline, 120, Color(1.0, 0.85, 0.45) if happy else UIKit.CHALK, UIKit.HEAD)
+	var under := UIKit.label(line, 34, UIKit.CHALK, UIKit.HEAD)
 	for node: Label in [title, under]:
 		node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(node)
@@ -72,7 +72,7 @@ func _confetti(size_now: Vector2) -> void:
 	var colours := Gradient.new()
 	colours.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75])
 	colours.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	colours.colors = PackedColorArray([UIKit.BRASS, UIKit.IVORY, Color("b3202c"), Color("1f4fa8")])
+	colours.colors = PackedColorArray([UIKit.YELLOW, UIKit.CHALK, Color("b3202c"), Color("1f4fa8")])
 	paper.color_initial_ramp = colours
 	add_child(paper)
 

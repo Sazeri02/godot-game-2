@@ -33,8 +33,8 @@ func _draw() -> void:
 		edge.append(centre + Vector2.from_angle(TAU * i / 48.0) * reach)
 	draw_colored_polygon(edge, colour)
 	draw_circle(centre, r * 0.66, colour.darkened(0.25), true, -1.0, true)
-	draw_circle(centre, r * 0.54, UIKit.IVORY, true, -1.0, true)
+	draw_circle(centre, r * 0.54, UIKit.CHALK, true, -1.0, true)
 	var points := int(r * 0.5)
-	var width := UIKit.SANS_BOLD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
-	draw_string(UIKit.SANS_BOLD, centre + Vector2(-width / 2.0, points * 0.35), text,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, points, UIKit.NAVY)
+	var width := UIKit.HEAD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
+	draw_string(UIKit.HEAD, centre + Vector2(-width / 2.0, points * 0.35), text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, points, UIKit.INK)

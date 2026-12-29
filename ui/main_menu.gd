@@ -20,6 +20,10 @@ const Daily := preload("res://ui/daily.gd")
 const School := preload("res://levels/courses/school.gd")
 const SchoolLesson := preload("res://ui/screens/school_lesson.gd")
 const FreeRide := preload("res://ui/screens/free_ride.gd")
+const Phone := preload("res://ui/phone.gd")
+const PracticeScreen := preload("res://ui/screens/practice_screen.gd")
+const OpeningCard := preload("res://ui/screens/opening_card.gd")
+const FirstDay := preload("res://ui/screens/first_day.gd")
 const Partnership := preload("res://ui/partnership.gd")
 const PartnershipScreen := preload("res://ui/screens/partnership_screen.gd")
 const RosetteWall := preload("res://ui/screens/rosette_wall.gd")
@@ -55,7 +59,11 @@ func _ready() -> void:
 	_ui = CanvasLayer.new()
 	add_child(_ui)
 	_ui.child_entered_tree.connect(_fade_in)
-	show_title()
+	add_child(Phone.new())
+	if Partnership.opening_done():
+		show_title()
+	else:
+		show_opening()
 
 
 func _process(delta: float) -> void:
@@ -83,22 +91,82 @@ func _fade_in(node: Node) -> void:
 		control.create_tween().tween_property(control, "modulate:a", 1.0, 0.22)
 
 
+func show_opening() -> void:
+	course = CourseData.new()
+	_load_arena()
+	_stand_horse(HorseRoster.BRAMBLE)
+	var card := OpeningCard.new()
+	card.ride_pressed.connect(start_first_day)
+	card.skip_pressed.connect(func() -> void:
+		Partnership.finish_opening()
+		show_title())
+	_ui.add_child(card)
+
+
+func start_first_day() -> void:
+	course = Partnership.first_day()
+	_load_arena()
+	HorseRoster.chosen = HorseRoster.BRAMBLE
+	TakeoffGuide.help = TakeoffGuide.Help.ZONE_AND_STRIDES
+	Partnership.meet()
+	var horse := _spawn_horse()
+	var day := FirstDay.new()
+	day.arena = arena
+	day.horse = horse as HorseController
+	day.finished.connect(_end_first_day, CONNECT_DEFERRED)
+	_ui.add_child(day)
+	_add_pause(start_first_day, func() -> void:
+		Partnership.finish_opening()
+		show_title())
+
+
+## One card, then the menu, where her courses come first.
+func _end_first_day() -> void:
+	Partnership.finish_opening()
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UIKit.panel())
+	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	card.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	card.add_child(column)
+	column.add_child(UIKit.label("First time over the wall", 64, UIKit.INK, UIKit.HEAD))
+	column.add_child(UIKit.label("She has three courses to jump next.", 24))
+	var next := UIKit.button("Carry on", true)
+	next.pressed.connect(show_title)
+	column.add_child(next)
+	_ui.add_child(card)
+	next.grab_focus.call_deferred()
+
+
 func show_title() -> void:
 	course = CourseData.new()
 	_load_arena()
-	_stand_horse(Career.horse())
+	_stand_horse(HorseRoster.BRAMBLE)
 	var title := TitleScreen.new()
-	title.free_pressed.connect(show_free_ride)
 	title.bramble_pressed.connect(show_partnership)
-	title.career_pressed.connect(show_career)
-	title.continue_pressed.connect(func(chosen: CourseData) -> void:
+	title.practice_pressed.connect(show_practice)
+	title.story_pressed.connect(show_opening)
+	_ui.add_child(title)
+
+
+func show_practice() -> void:
+	course = CourseData.new()
+	_load_arena()
+	_stand_horse(Career.horse())
+	var practice := PracticeScreen.new()
+	practice.free_pressed.connect(show_free_ride)
+	practice.career_pressed.connect(show_career)
+	practice.continue_pressed.connect(func(chosen: CourseData) -> void:
 		course = chosen
 		show_course_walk())
-	title.daily_pressed.connect(show_daily)
-	title.school_pressed.connect(show_lesson.bind(0))
-	title.rosettes_pressed.connect(show_rosettes)
-	title.tack_pressed.connect(show_tack_room)
-	_ui.add_child(title)
+	practice.daily_pressed.connect(show_daily)
+	practice.school_pressed.connect(show_lesson.bind(0))
+	practice.rosettes_pressed.connect(show_rosettes)
+	practice.tack_pressed.connect(show_tack_room)
+	practice.back_pressed.connect(show_title)
+	_ui.add_child(practice)
 
 
 ## Bramble stands behind the list of her courses.
@@ -123,7 +191,7 @@ func show_free_ride() -> void:
 	list.course_chosen.connect(func(chosen: CourseData) -> void:
 		course = chosen
 		show_course_walk())
-	list.back_pressed.connect(show_title)
+	list.back_pressed.connect(show_practice)
 	_ui.add_child(list)
 
 
@@ -137,14 +205,14 @@ func show_career() -> void:
 	map.course_chosen.connect(func(chosen: CourseData) -> void:
 		course = chosen
 		show_course_walk())
-	map.back_pressed.connect(show_title)
+	map.back_pressed.connect(show_practice)
 	_ui.add_child(map)
 
 
 func show_rosettes() -> void:
 	_load_arena()
 	var wall := RosetteWall.new()
-	wall.back_pressed.connect(show_title)
+	wall.back_pressed.connect(show_practice)
 	_ui.add_child(wall)
 
 
@@ -178,7 +246,7 @@ func show_tack_room() -> void:
 	shot.make_current()
 	var room := TackRoom.new()
 	room.changed.connect(Tack.dress.bind(arena))
-	room.back_pressed.connect(show_title)
+	room.back_pressed.connect(show_practice)
 	_ui.add_child(room)
 
 
@@ -240,9 +308,9 @@ func _daily_day() -> int:
 func _daily_note() -> String:
 	var ranked := Daily.ranked(_daily_day())
 	if ranked.is_empty():
-		return "Your first round today is the one that counts. Riding help: box only."
-	var score := "eliminated" if ranked.eliminated else "%d penalties, %s s" % [ranked.faults, UIKit.clock(ranked.time)]
-	return "Today's counting round: %s. Ride on for practice." % score
+		return "First round today counts. Riding help shows the box only."
+	var score := "eliminated" if ranked.eliminated else "%d faults, %s s" % [ranked.faults, UIKit.clock(ranked.time)]
+	return "Today's round is in: %s. This one is practice." % score
 
 
 func _in_career() -> bool:
@@ -258,7 +326,7 @@ func _leave() -> void:
 	elif _is_hers():
 		show_partnership()
 	else:
-		show_title()
+		show_practice()
 
 
 func show_course_walk() -> void:
@@ -272,7 +340,7 @@ func show_course_walk() -> void:
 	elif _is_hers():
 		var about := Partnership.about(course.id)
 		var lesson: String = about.get("lesson_touch", about.lesson) if Touch.in_use() else about.lesson
-		walk.note = "%s\n%s\n%s" % [about.question, about.trick, lesson]
+		walk.note = "%s\n%s" % [about.trick, lesson]
 	walk.bell_pressed.connect(start_round)
 	walk.back_pressed.connect(_leave)
 	_ui.add_child(walk)
@@ -347,7 +415,7 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 	if not jump_off:
 		hud.flash(course.title)
 	if jump_off:
-		hud.flash("Jump-off. Fences %s are out, against the clock" % " and ".join(Career.dropped(course.id).map(str)))
+		hud.flash("Jump-off, against the clock. Fences %s are out." % " and ".join(Career.dropped(course.id).map(str)))
 	# Away at the bell: nobody should have to find the gait keys to begin.
 	if horse:
 		(horse as HorseController).move_off()
@@ -418,10 +486,10 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 	elif _is_daily():
 		# Nobody else's rounds are known without a server.
 		card.standings = []
-		card.note = "That one counts for today." if Daily.record(_daily_day(), result) else _daily_note()
+		card.note = "That's your round for today." if Daily.record(_daily_day(), result) else _daily_note()
 	if not result.eliminated and not _is_daily() and not _is_hers():
 		card.tag = "%s of %d%s" % [_ordinal(place), card.standings.size(),
-			"" if card.tag.is_empty() else "   ·   " + card.tag]
+			"" if card.tag.is_empty() else ", " + card.tag]
 	card.hook = "" if _is_hers() else _near_miss(result, card.standings, place)
 	var banner := _banner(result, card, place, jump_off)
 	await banner.done
@@ -466,15 +534,15 @@ func _banner(result: Dictionary, card: Dictionary, place: int, jump_off: bool) -
 	banner.happy = result.get("clear", false)
 	if result.eliminated:
 		banner.headline = "Eliminated"
-		banner.line = "R or Ride again to go straight back in"
+		banner.line = "R to go again"
 	else:
-		banner.headline = "Clear round" if banner.happy else "%d penalties" % result.faults
+		banner.headline = "Clear round" if banner.happy else "%d faults" % result.faults
 		if jump_off and place == 1:
 			banner.headline = "You win"
 			banner.happy = true
 		banner.line = "%s s" % UIKit.clock(result.time)
 		if not card.tag.is_empty():
-			banner.line += "   ·   " + card.tag
+			banner.line += ", " + card.tag
 	_ui.add_child(banner)
 	if banner.happy:
 		get_tree().call_group("arena_life", "excite", 1.0)
@@ -527,12 +595,12 @@ func _finish_school(result: Dictionary) -> void:
 	column.add_theme_constant_override("separation", 12)
 	card.add_child(column)
 	column.add_child(UIKit.caption("Riding school"))
-	column.add_child(UIKit.label("You are ready" if won else "Nearly there", 54, UIKit.IVORY, UIKit.SERIF))
+	column.add_child(UIKit.label("School's done" if won else "Not this time", 54, UIKit.INK, UIKit.HEAD))
 	if won:
 		var rosette := Rosette.make(Rosette.CLEAR, "✓", 110.0)
 		rosette.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(rosette)
-	var next := UIKit.button("Start the career" if won else "Ride it again", true)
+	var next := UIKit.button("Go to the shows" if won else "Ride it again", true)
 	next.pressed.connect(show_career if won else start_round)
 	column.add_child(next)
 	var back := UIKit.button("Main menu")
@@ -578,7 +646,7 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is TitleScreen or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom):
+			func(c: Node) -> bool: return c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom):
 		get_viewport().set_input_as_handled()
 		start_round()
 
@@ -618,7 +686,7 @@ func _draw_track() -> void:
 	dash.size = Vector3(0.22, 0.02, 0.9)
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = UIKit.IVORY
+	paint.albedo_color = UIKit.CHALK
 	dash.material = paint
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -633,13 +701,13 @@ func _draw_track() -> void:
 	for fence in arena.fences:
 		var label := Label3D.new()
 		label.text = str(fence.number) + fence.element
-		label.font = UIKit.SANS_BOLD
+		label.font = UIKit.HEAD
 		label.font_size = 96
 		label.pixel_size = 0.022
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
-		label.modulate = UIKit.NAVY
-		label.outline_modulate = UIKit.IVORY
+		label.modulate = UIKit.INK
+		label.outline_modulate = UIKit.CHALK
 		label.outline_size = 24
 		label.position = fence.position + Vector3(0, 3.6, 0)
 		arena.add_child(label)
