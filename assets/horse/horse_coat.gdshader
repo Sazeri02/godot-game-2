@@ -25,18 +25,18 @@ void fragment() {
 	float face_on = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float edge = pow(1.0 - face_on, 3.0);
 	float grey = dot(a, vec3(0.3, 0.59, 0.11));
-	a = mix(vec3(grey), a, 0.80);
-	a *= 1.0 + hair * 0.35 * near + patches * 0.16;
+	a = mix(vec3(grey), a, 0.76);
+	a *= 1.0 + hair * 0.45 * near + patches * 0.16;
 	float damp = clamp(wet * (1.0 + hair * 0.9 + patches * 0.5), 0.0, 1.0);
 	a *= mix(vec3(1.0), vec3(0.48, 0.43, 0.40), damp);
-	ALBEDO = a * mix(0.72, 1.0, orm.r) * (1.0 + edge * 0.15);
-	ROUGHNESS = clamp(orm.g * mix(1.0, 0.82, gloss) + 0.20 * smoothstep(0.10, 0.02, grey) + patches * 0.10 + hair * 0.22 * near - damp * 0.16, 0.40, 1.0);
-	SPECULAR = 0.38;
+	ALBEDO = a * mix(0.72, 1.0, orm.r) * (1.0 + edge * 0.06);
+	ROUGHNESS = clamp(orm.g * mix(1.0, 0.82, gloss) + 0.20 * smoothstep(0.10, 0.02, grey) + patches * 0.10 + hair * 0.22 * near - damp * 0.16 + 0.10 * (1.0 - damp), 0.52, 1.0);
+	SPECULAR = 0.24;
 	METALLIC = 0.0;
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.35;
-	RIM = 0.06 * gloss;
+	RIM = 0.025 * gloss;
 	RIM_TINT = 0.55;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = 1.05;
+	NORMAL_MAP_DEPTH = 0.85;
 }
