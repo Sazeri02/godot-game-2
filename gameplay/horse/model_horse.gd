@@ -129,6 +129,12 @@ func _process(delta: float) -> void:
 	_draw_pose(_shown, delta)
 
 
+## Draws the latest tick at once, for someone posing the horse faster than frames come by.
+func draw_now(delta: float) -> void:
+	_shown.copy_from(_to)
+	_draw_pose(_shown, delta)
+
+
 func _mix_ticks(part: float) -> void:
 	_shown.copy_from(_to)
 	for property: StringName in [&"turn", &"look", &"stride_length", &"speed", &"attention", &"doubt", &"pat"]:

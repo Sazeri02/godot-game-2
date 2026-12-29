@@ -49,9 +49,14 @@ func take(ride: RideRecording, horse: HorseController, half_ring: Vector2) -> Im
 	var speed := horse.speed
 	var working := horse.is_physics_processing()
 	horse.set_physics_process(false)
+	# No frame goes by between these ticks, so each is drawn by hand: otherwise the picture is of a jump
+	# that has only half blended in from the canter, with the rider still sitting up.
+	var drawn := horse.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n is ModelHorse)
 	for tick in range(maxi(jump.tick - LEAD_IN, 0), jump.tick + 1):
 		ride.read_pose(tick, horse.pose)
 		horse.show_recorded(ride.transform(tick), 1.0 / RideRecording.TICKS_PER_SECOND)
+		for visual: ModelHorse in drawn:
+			visual.draw_now(1.0 / RideRecording.TICKS_PER_SECOND)
 	horse.reset_physics_interpolation()
 
 	var view := SubViewport.new()
