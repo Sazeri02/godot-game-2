@@ -23,6 +23,9 @@ var spawn: Dictionary = Ashbourne.SPAWN
 var ring := Vector2(40, 30)
 ## The turn the drawn track takes; a small ring is ridden on tighter ones.
 var turn_radius := TURN_RADIUS
+## How much straight the drawn track leaves before and after each fence.
+var approach := APPROACH
+var landing := LANDING
 ## Seconds allowed where the course sets its own; 0 works it out from the track.
 var time_allowed := 0
 
@@ -38,6 +41,8 @@ static func from_dict(data: Dictionary) -> CourseData:
 	var half: Array = data.get("ring", [40, 30])
 	course.ring = Vector2(half[0], half[1])
 	course.turn_radius = float(data.get("turn_radius", TURN_RADIUS))
+	course.approach = float(data.get("approach", APPROACH))
+	course.landing = float(data.get("landing", LANDING))
 	course.fences = []
 	for f: Array in data.fences:
 		var fence := {
@@ -71,6 +76,8 @@ func to_dict() -> Dictionary:
 	if ring != Vector2(40, 30):
 		data.ring = [ring.x, ring.y]
 		data.turn_radius = turn_radius
+		data.approach = approach
+		data.landing = landing
 	return data
 
 
@@ -101,10 +108,10 @@ func track() -> Curve3D:
 	stops.append(finish)
 	for stop: Dictionary in stops:
 		var along := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(stop.heading))
-		var lead: float = minf(APPROACH, from.position.distance_to(stop.position) / 2.0)
+		var lead: float = minf(approach, from.position.distance_to(stop.position) / 2.0)
 		var into: Vector3 = stop.position - along * lead
 		var out: Vector3 = from.position + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(from.heading)) \
-				* minf(LANDING + from.get("spread", 0.0), from.position.distance_to(stop.position) / 2.0)
+				* minf(landing + from.get("spread", 0.0), from.position.distance_to(stop.position) / 2.0)
 		_track.add_point(from.position)
 		# Fences in a line are ridden straight.
 		if absf(angle_difference(deg_to_rad(from.heading), deg_to_rad(stop.heading))) > 0.01 \
