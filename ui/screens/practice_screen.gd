@@ -1,6 +1,7 @@
 ## Everything that is not Bramble's: shows, the daily, any course, the school.
 extends Control
 
+signal bramble_pressed
 signal career_pressed
 signal continue_pressed(course: CourseData)
 signal daily_pressed
@@ -50,6 +51,7 @@ func _ready() -> void:
 	menu.add_theme_constant_override("v_separation", 10)
 	column.add_child(menu)
 	_entry(menu, UIKit.button("Free ride")).pressed.connect(free_pressed.emit)
+	_entry(menu, UIKit.button("Bramble's courses")).pressed.connect(bramble_pressed.emit)
 	_entry(menu, UIKit.button("Shows")).pressed.connect(career_pressed.emit)
 	_entry(menu, UIKit.button("Today's course")).pressed.connect(daily_pressed.emit)
 	if not newcomer:

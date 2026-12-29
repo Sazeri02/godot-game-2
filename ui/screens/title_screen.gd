@@ -1,7 +1,7 @@
 ## The stable board that meets you: Bramble, the rest of the riding, credits.
 extends Control
 
-signal bramble_pressed
+signal jumpoff_pressed
 signal practice_pressed
 signal story_pressed
 
@@ -27,9 +27,9 @@ func _ready() -> void:
 	var name_board := UIKit.label("Clear Round", 96, UIKit.CHALK, UIKit.HEAD)
 	name_board.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(name_board)
-	var ride := UIKit.button("Ride Bramble", true)
+	var ride := UIKit.button("Jump-off", true)
 	ride.custom_minimum_size = Vector2(420, 72)
-	ride.pressed.connect(bramble_pressed.emit)
+	ride.pressed.connect(jumpoff_pressed.emit)
 	column.add_child(ride)
 	var practice := UIKit.button("Practice and shows")
 	practice.pressed.connect(practice_pressed.emit)
