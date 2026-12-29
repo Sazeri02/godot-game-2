@@ -1,4 +1,4 @@
-{"id": "jumpoff-ring", "title": "Jump-off", "venue": "evening", "ring": [25, 18], "turn_radius": 5.5,
+{"id": "jumpoff-ring", "title": "Jump-off", "venue": "evening", "ring": [25, 18], "turn_radius": 5.5, "time_allowed": 66,
 "fences": [
   [1, "", "vertical", -4, 11, -90, 1.05, 0.0],
   [2, "", "oxer", 3, 11, -90, 1.1, 1.0],
