@@ -58,6 +58,20 @@ static func plan(t: HorseTuning, distance: float, height: float, spread: float, 
 	return out
 
 
+## The jump of a horse that gets no help: from where she is, at the pace she has, with the push her hind
+## legs have in them. She aims to pass `margin` over the rails and gives no more than she needs.
+static func leap(t: HorseTuning, distance: float, height: float, spread: float, speed: float,
+		push: float, margin: float) -> Plan:
+	var out := Plan.new()
+	out.error = distance - ideal(t, height, spread, speed).distance
+	out.ground_speed = speed
+	out.takeoff_speed = clampf(push_to_clear(t, out, distance, height, spread, margin),
+			t.min_takeoff_speed, maxf(push, t.min_takeoff_speed))
+	out.airtime = 2.0 * out.takeoff_speed / t.gravity
+	out.apex = out.takeoff_speed * out.takeoff_speed / (2.0 * t.gravity)
+	return out
+
+
 ## Stride length factor that makes a push-off (phase == takeoff_phase) land on the ideal spot.
 static func stride_factor(t: HorseTuning, most: float, remaining: float, stride: float,
 		phase: float, takeoff_phase: float) -> float:

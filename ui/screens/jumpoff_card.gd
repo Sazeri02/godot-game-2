@@ -7,6 +7,7 @@ signal go_pressed
 signal menu_pressed
 
 const Jumpoff := preload("res://ui/jumpoff.gd")
+const RidingHelp := preload("res://ui/riding_help.gd")
 const Stamp := preload("res://ui/stamp.gd")
 const Touch := preload("res://ui/touch.gd")
 const PLACES := ["", "First", "Second", "Third", "Fourth", "Fifth", "Sixth"]
@@ -105,6 +106,10 @@ func _process(_delta: float) -> void:
 
 
 func _how() -> String:
+	if not RidingHelp.easier():
+		if Touch.in_use():
+			return "Thumb up is your leg. Short nudges, don't hold it.\nDown sits her up, then let go. Tap Jump to jump."
+		return "W is your leg. Tap it, don't hold it. S sits her up, then let go.\nA and D steer, Space to jump."
 	if Touch.in_use():
 		return "Thumb up to go, down to sit up. Tap Jump."
 	return "W to go, S to sit up, A and D to steer, Space to jump."

@@ -8,7 +8,7 @@ const COURSE_PATH := "res://levels/courses/jumpoff.json"
 const ROUNDS_PATH := "res://levels/courses/rounds/%s.json"
 ## Goes up when a fence moves or the riding changes, so times are never set
 ## against a round over another course.
-const VERSION := 1
+const VERSION := 2
 ## Everyone who turns up, and how they ride. A style is a file of rounds really
 ## ridden over this course by levels/tools/ride_rounds.gd.
 const RIDERS := {
@@ -57,9 +57,14 @@ static func run() -> int:
 	return int(Career._load().get_value("jumpoff", "run", 0))
 
 
+## Easier riding has times of its own.
+static func _kept(what: String) -> String:
+	return "%s_%d%s" % [what, VERSION, "_easier" if HorseController.easy else ""]
+
+
 ## Your quickest clear round, or 0.
 static func best() -> float:
-	return float(Career._load().get_value("jumpoff", "best_%d" % VERSION, 0.0))
+	return float(Career._load().get_value("jumpoff", _kept("best"), 0.0))
 
 
 ## A new class in the order they go, with {"you": true} where you are drawn.
@@ -188,7 +193,7 @@ static func record(result: Dictionary, order: Array) -> void:
 		file.set_value("jumpoff", "beaten", mini(level() + 1, CLASSES.size() - 1))
 	if result.get("clear", false):
 		if best() == 0.0 or result.time < best():
-			file.set_value("jumpoff", "best_%d" % VERSION, result.time)
+			file.set_value("jumpoff", _kept("best"), result.time)
 		var kept := best_legs()
 		var ridden := legs(result.get("splits", []))
 		for i in ridden.size():
@@ -196,7 +201,7 @@ static func record(result: Dictionary, order: Array) -> void:
 				kept.append(ridden[i])
 			else:
 				kept[i] = minf(kept[i], ridden[i])
-		file.set_value("jumpoff", "legs_%d" % VERSION, kept)
+		file.set_value("jumpoff", _kept("legs"), kept)
 	file.save(Career.save_path)
 
 
@@ -217,7 +222,7 @@ static func legs(splits: Array) -> Array:
 
 ## Your quickest over each stretch in any clear round.
 static func best_legs() -> Array:
-	return (Career._load().get_value("jumpoff", "legs_%d" % VERSION, []) as Array).duplicate()
+	return (Career._load().get_value("jumpoff", _kept("legs"), []) as Array).duplicate()
 
 
 ## Where the time went: against `other` if they beat you on the clock, else

@@ -443,6 +443,7 @@ func _spawn_horse(against_clock := false) -> Node3D:
 
 func _add_pause(retry: Callable, leave: Callable) -> void:
 	var pause := PauseMenu.new()
+	pause.against_clock = _is_jumpoff()
 	pause.retry_pressed.connect(retry)
 	pause.title_pressed.connect(leave)
 	var tap := PauseButton.new()

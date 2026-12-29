@@ -142,6 +142,13 @@ func _follow(pose: HorsePose) -> void:
 		var forward := clampf((pose.speed - 6.0) / 3.5, 0.0, 1.0)
 		rider.target += 0.42 * forward
 		neck.target += 0.18 * forward * forward
+		if pose.carried > 0.0 or pose.ahead != 0.0:
+			# Light in front: the withers rise with every stride and the neck comes up and arches. Flat, she runs
+			# downhill with her nose out. The rider's own weight is where the rider has put it.
+			pitch.target += 0.045 * (pose.carried - 0.4) + 0.016 * pose.carried * cos((pose.phase - 0.34) * TAU)
+			heave.target += 0.014 * pose.carried * cos((pose.phase - 0.58) * TAU)
+			neck.target -= 0.22 * (pose.carried - 0.35)
+			rider.target += 1.3 * pose.ahead
 		# Sent on or sat up on, whatever the speed is so far: the rider's back says what was asked.
 		rider.target += 0.2 * maxf(pose.seat, 0.0) * (1.0 - forward) - (0.42 * forward + 0.24) * maxf(-pose.seat, 0.0)
 		neck.target += 0.08 * maxf(pose.seat, 0.0) - 0.2 * maxf(-pose.seat, 0.0)

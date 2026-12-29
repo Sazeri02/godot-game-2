@@ -47,6 +47,12 @@ extends Camera3D
 @export var hot_limit := 0.95
 @export var hot_bank := 0.12
 @export var hot_aim := 0.65  ## metres above the ground: more turf, less sky
+## With nothing between the rider and her body the view rides along: it rises and falls with the canter, hangs
+## back when she goes and closes up when she comes back, and tips with her in a turn.
+@export var ridden_sway := 0.08
+@export var ridden_lag := 0.055  ## metres for every m/s2
+@export var ridden_bank := 0.3  ## share of her lean
+@export var peck_drop := 0.55
 @export_group("Partnership")
 ## A horse with opinions is ridden from closer in and further out to the side, or its rider would
 ## hide the head and ears that say what it thinks. x is distance, y height, z shoulder.
@@ -105,6 +111,8 @@ func _ready() -> void:
 		approach_rise = 0.6
 		_aim_height = hot_aim
 		rush_drop = 0.4
+	if _horse.is_ridden():
+		stride_sway = ridden_sway
 	_horse.landed.connect(func(impact: float) -> void:
 		_dip.speed -= landing_drop * impact * 24.0
 		_trauma = maxf(_trauma, 0.45 * impact))
@@ -114,7 +122,10 @@ func _ready() -> void:
 			_start_hanging())
 	_horse.rail_knocked.connect(func(_fence: Node3D) -> void: _trauma = maxf(_trauma, 0.4 + 0.6 * _horse.hit_strength))
 	_horse.refused.connect(func(_fence: Node3D, _reason: StringName) -> void: _trauma = maxf(_trauma, 0.8))
-	_horse.stumbled.connect(func(strength: float) -> void: _trauma = maxf(_trauma, strength))
+	_horse.stumbled.connect(func(strength: float) -> void:
+		_trauma = maxf(_trauma, strength)
+		if _horse.body != null:
+			_dip.speed -= peck_drop * strength * 11.0)
 	snap()
 	make_current()
 
@@ -173,11 +184,13 @@ func _place(delta: float, horse: Transform3D) -> void:
 	_focus = lerpf(_focus, near, _ease(0.35, delta))
 
 	var fast := clampf((pose.speed - 5.0) / 3.5, 0.0, 1.35)
-	_roll = lerpf(_roll, pose.turn * bank, _ease(0.3, delta))
+	_roll = lerpf(_roll, pose.lean * ridden_bank if _horse.body != null else pose.turn * bank, _ease(0.3, delta))
 	var riding := pose.gait >= HorsePose.Gait.CANTER and not pose.airborne
 	_sway = lerpf(_sway, sin(pose.phase * TAU - 2.6) * stride_sway if riding else 0.0, _ease(0.05, delta))
 	_worry = lerpf(_worry, clampf(pose.doubt * 3.0, 0.0, 1.0) if not pose.airborne else 0.0, _ease(0.4, delta))
 	var back := distance - worry_step * _worry + 0.35 * fast + 0.7 * _pull + _sway * 1.6
+	if _horse.body != null and not pose.airborne:
+		back += clampf(pose.surge * ridden_lag, -0.35, 0.35)
 	var behind := Basis(Vector3.UP, _yaw + _look_yaw * 0.35)
 	var pivot := Vector3(horse.origin.x, _ground + 1.7, horse.origin.z)
 	var spot := pivot + behind * Vector3(shoulder, height - 1.7 - flight_drop * _sink + approach_rise * _focus / fence_interest + clampf(_dip.value, -0.6, 0.3) + _sway
