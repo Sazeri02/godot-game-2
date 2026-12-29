@@ -1,0 +1,36 @@
+## Beside pause once a fence has gone wrong, so another go is one tap. On
+## screens with no R key to press.
+extends "res://ui/screens/pause_button.gd"
+
+var wanted := false
+
+
+## Show it from the first rail down or stop in `state`'s round.
+func watch(state: Node) -> void:
+	state.jump_result.connect(_on_jump)
+
+
+func _on_jump(result: Dictionary) -> void:
+	if result.get("quality", "") == "refused" or result.get("rail_down", false):
+		wanted = true
+
+
+func _place() -> void:
+	super()
+	offset_left -= SIDE + MARGIN
+	offset_right -= SIDE + MARGIN
+
+
+func _process(_delta: float) -> void:
+	visible = wanted and Touch.active()
+
+
+## An arrow going round.
+func _draw() -> void:
+	draw_style_box(UIKit.board(0.72), Rect2(Vector2.ZERO, size))
+	var middle := size / 2.0
+	draw_arc(middle, 30.0, deg_to_rad(-40.0), deg_to_rad(250.0), 32, UIKit.CHALK, 11.0, true)
+	var end := middle + Vector2.from_angle(deg_to_rad(250.0)) * 30.0
+	var on := Vector2.from_angle(deg_to_rad(250.0 + 90.0))
+	draw_colored_polygon(PackedVector2Array([
+		end + on * 22.0, end + on.orthogonal() * 16.0, end - on.orthogonal() * 16.0]), UIKit.CHALK)

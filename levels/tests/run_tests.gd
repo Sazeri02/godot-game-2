@@ -272,6 +272,13 @@ func _jumpoff(_store: Script) -> void:
 	await physics_frame
 	check(menu.arena.spawn_transform().origin.distance_to(horse.global_position) < 1.0
 		and horse.get("speed") > 4.0, "again puts them back, already cantering")
+	var button: Control
+	for child: Node in menu._ui.get_children():
+		if child.get_script() == load("res://ui/screens/restart_button.gd"):
+			button = child
+	check(button != null and not button.wanted, "no restart button before anything goes wrong")
+	menu._state.jump_result.emit({"number": 1, "quality": "good", "rail_down": true})
+	check(button.wanted, "a rail down brings up the restart button")
 	paused = false
 	root.remove_child(menu)
 	menu.free()

@@ -33,6 +33,12 @@ func _ready() -> void:
 	_fit()
 
 
+## A finger anywhere, menus included, means keys are no use to this rider.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and ResourceLoader.exists(Touch.AIDS_PATH):
+		load(Touch.AIDS_PATH).set("in_use", true)
+
+
 func _fit() -> void:
 	var window := get_window()
 	if not Touch.active():

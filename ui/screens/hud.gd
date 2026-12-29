@@ -18,7 +18,7 @@ var _fences := 0
 ## The time to beat, and how far along the track each obstacle stands (0 to 1).
 var _leader := 0.0
 ## Obstacle number to the time to beat there. Where set, the gap stands beside
-## the clock at those fences and nothing is said about it elsewhere.
+## the clock at those fences and clear jumps pass without a word or a chime.
 var checks := {}
 var _gap: Label
 var _marks: Array[float] = []
@@ -189,15 +189,16 @@ func _on_jump(result: Dictionary) -> void:
 	_last_number = int(result.get("number", 0))
 	if quality == "refused":
 		var why: String = REASONS.get(String(result.get("reason", "")), "")
+		why = why.left(1).to_upper() + why.substr(1)
 		_streak = 0
 		_paint(_last_number, UIKit.FAULT)
-		_shout("Refusal", why.capitalize() + (". " if not why.is_empty() else "") + "R to start again", BEHIND)
+		_shout("Refusal", _and_again(why), BEHIND)
 	elif result.get("rail_down", false):
 		_streak = 0
 		_paint(_last_number, UIKit.FAULT)
 		if checks.has(_last_number) and _state and _gap:
 			_gap.text = "%+.1f" % (_state.time - checks[_last_number])
-		_shout("Fence down", "R to start again", BEHIND)
+		_shout("Fence down", _and_again(""), BEHIND)
 	else:
 		_streak += 1
 		_paint(_last_number, UIKit.YELLOW)
@@ -206,9 +207,12 @@ func _on_jump(result: Dictionary) -> void:
 			get_tree().call_group("arena_life", "excite", 0.35)
 		if _last_number == _fences and _shown_faults == 0:
 			get_tree().call_group("arena_life", "excite", 0.6)
-		if checks.has(_last_number) and _state and _gap:
-			_gap.text = "%+.1f" % (_state.time - checks[_last_number])
-		var split := NAN if _gap else _split(_last_number)
+		# The jump-off says nothing here: the mark, the gap and the crowd do.
+		if not checks.is_empty():
+			if checks.has(_last_number) and _state and _gap:
+				_gap.text = "%+.1f" % (_state.time - checks[_last_number])
+			return
+		var split := _split(_last_number)
 		var detail := "%d in a row" % _streak if _streak > 1 else ""
 		var colour := UIKit.CHALK
 		if not is_nan(split):
@@ -223,6 +227,13 @@ func _on_jump(result: Dictionary) -> void:
 		# The bell climbs with the run of clear fences.
 		var pitch := 659.25 * pow(2.0, mini(_streak - 1, 8) / 12.0)
 		Chime.play(self, [pitch, pitch * 1.5] if quality == "perfect" else [pitch])
+
+
+## `said`, with the key to start over where there is a keyboard to press it on.
+func _and_again(said: String) -> String:
+	if Touch.in_use():
+		return said
+	return said + (". " if not said.is_empty() else "") + "R to start again"
 
 
 ## Seconds behind the time to beat (negative is ahead) at obstacle `number`.
