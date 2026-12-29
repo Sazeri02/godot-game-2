@@ -76,6 +76,7 @@ func _ready() -> void:
 			_line.text = "On %s, for %s" % [Catch.about().name, Catch.about().from.get_slice(",", 0)]
 		if Jumpoff.best() > 0.0:
 			column.add_child(UIKit.label("Your best clear: %s" % UIKit.clock(Jumpoff.best()), 24, UIKit.BIRO, UIKit.HAND))
+			column.add_child(UIKit.label("From 4 to 5 there's room between the wall and the first.", 24, UIKit.BIRO, UIKit.HAND))
 		if (HorseController as Script).get_script_property_list().any(
 				func(p: Dictionary) -> bool: return p.name == "hot"):
 			_controls = UIKit.label(_how(), 22, UIKit.PENCIL)
@@ -213,7 +214,7 @@ func _ride_the_rest(you: int) -> void:
 		var mine := result.duplicate()
 		var lead := Jumpoff.leader(_in(i - 1) + [mine])
 		if not lead.is_empty() and lead.has("splits"):
-			for at: int in [3, 8]:
+			for at: int in Jumpoff.check_elements():
 				await _beat()
 				if entry.splits.size() <= at or lead.splits.size() <= at:
 					break

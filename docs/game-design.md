@@ -126,6 +126,7 @@ The round most people play: `ui/jumpoff.gd`, `ui/screens/jumpoff_card.gd`.
 - The other riders' times, faults and splits come from rounds ridden by the test riders. Each has a style, and the start list shows the faults in their last five rounds.
 - Winning moves you up a class, four in all. The count of classes won running ends with the first one lost. Starting over part way through is a lost class.
 - After the round the card says where the time went: the stretch where the leader, or your own best, was quickest against you.
+- The course (`levels/courses/jumpoff.json`) has eight jumps and asks two questions: from 4 to 5, turn between the wall and the first fence or go round the first; from 6 to 7, turn inside the second or go round it. The first is worth about two seconds. A simulated rider with average hands goes clear less often on the inside; one with good hands loses nothing.
 - After a fence moves or the riding changes, raise `VERSION` in `ui/jumpoff.gd` and ride the rounds again with `levels/tools/ride_rounds.gd`, once for each style.
 
 ## 7. Ashbourne grand prix (built)

@@ -9,7 +9,7 @@ const COURSE_PATH := "res://levels/courses/jumpoff.json"
 const ROUNDS_PATH := "res://levels/courses/rounds/%s.json"
 ## Goes up when a fence moves or the riding changes, so times are never set
 ## against a round over another course.
-const VERSION := 2
+const VERSION := 3
 ## Everyone who turns up, and how they ride. A style is a file of rounds really
 ## ridden over this course by levels/tools/ride_rounds.gd.
 const RIDERS := {
@@ -33,7 +33,7 @@ const CLASSES := [
 	["Jess Tuckwell", "Kayleigh Mudge", "Tom Pring", "Priya Loveridge"],
 ]
 ## The gap is given twice, after these fences: one to settle by, one before the wall.
-const CHECKS := [4, 8]
+const CHECKS := [4, 6]
 ## Rounds shown beside a rider still to go.
 const FORM := 5
 ## A stretch is only worth mentioning if this much went there.
@@ -166,6 +166,12 @@ static func checks(against: Dictionary) -> Dictionary:
 		if course_now.fences[i].number in CHECKS and i < against.splits.size():
 			out[course_now.fences[i].number] = against.splits[i]
 	return out
+
+
+## Where those fences come among the elements, from 0, for reading splits.
+static func check_elements() -> Array:
+	var all := course().fences
+	return range(all.size()).filter(func(i: int) -> bool: return all[i].number in CHECKS)
 
 
 ## Said as the bell goes: what stands, and who can still answer you.
