@@ -82,6 +82,8 @@ func take(ride: RideRecording, horse: HorseController, half_ring: Vector2) -> Im
 	var picture := view.get_texture().get_image()
 	view.queue_free()
 	if is_instance_valid(horse):
+		for visual: ModelHorse in drawn:
+			visual.draw_by_frames()
 		horse.pose.copy_from(pose)
 		horse.show_recorded(stood, 1.0 / RideRecording.TICKS_PER_SECOND)
 		horse.speed = speed

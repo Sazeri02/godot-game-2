@@ -9,6 +9,8 @@ const META_PATH := "res://assets/horse/horse_meta.json"
 const CLOTH_REPEATS := 85.0
 ## How much of the horse's own speed the tail does not feel.
 const TAIL_SHELTER := 0.68
+## Metres in one frame that no horse covers on its own legs.
+const SET_DOWN := 2.0
 
 ## How each horse is turned out. "hair" tints the pale hair picture; without it the hair stays black.
 const LOOKS := {
@@ -68,6 +70,7 @@ var _horse := &"juniper"
 var _jacket := &"navy"
 var _tack := &"havana"
 var _pad := &""
+var _tail := SpringBoneSimulator3D.new()
 var _air := Node3D.new()
 var _was := Vector3.ZERO
 
@@ -204,7 +207,7 @@ func rub(on: bool) -> void:
 
 ## The dock follows the clip; the hair below it swings on its own, streams out at speed and settles after a landing.
 func _loosen_tail() -> void:
-	var swing := SpringBoneSimulator3D.new()
+	var swing := _tail
 	swing.name = "TailSwing"
 	skeleton.add_child(swing)
 	swing.setting_count = 1
@@ -240,7 +243,25 @@ func _along(root: float, tip: float) -> Curve:
 func _process(_delta: float) -> void:
 	var moved := global_position - _was
 	_was = global_position
+	# Set down somewhere else rather than ridden there: the hair goes along and starts again.
+	if moved.length_squared() > SET_DOWN * SET_DOWN:
+		_air.position += moved
+		_tail.reset()
+		return
 	_air.position += Vector3(moved.x, moved.y * 0.9, moved.z) * Vector3(TAIL_SHELTER, 1.0, TAIL_SHELTER)
+
+
+## Swings the tail on by `delta` at once, for someone posing the horse faster than frames come by: left
+## to the frames, it would be swung once across however far the horse had got. let_swing() hands it back.
+func swing_now(delta: float) -> void:
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	_process(delta)
+	skeleton.advance(delta)
+	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+
+
+func let_swing() -> void:
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
 
 
 func _bone(start: String) -> String:
