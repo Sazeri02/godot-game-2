@@ -8,6 +8,9 @@ var _state: Node
 const REASONS := {"circle": "crossed your track", "run_out": "ran out", "angle": "too crooked",
 	"line": "off your line", "pace": "too slow", "balance": "unbalanced", "distance": "bad distance",
 	"doubt": "wasn't sure"}
+## What brought the rail down, where the horse knows.
+const RAILS := {"long": "Took off too far away", "deep": "Got too close", "flat": "Too fast and flat",
+	"dull": "No leg on", "hand": "Still holding her", "turning": "Still turning", "early": "Asked too soon"}
 const WORDS := {"perfect": "Perfect", "good": "Good", "long": "A little long", "deep": "A little deep"}
 # Brighter than the menu colours: these are read at a glance over sky and trees.
 const AHEAD := Color(0.52, 1.0, 0.6)
@@ -247,7 +250,7 @@ func _on_fence_down(number: int) -> void:
 	_down[number] = true
 	_streak = 0
 	_paint(number, UIKit.FAULT)
-	_shout("Fence down", _and_again(""), BEHIND)
+	_shout("Fence down", _and_again(RAILS.get(String(_state.why_down(number)), "")), BEHIND)
 
 
 ## `said`, with the key to start over where there is a keyboard to press it on.

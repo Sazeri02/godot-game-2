@@ -272,6 +272,7 @@ func _on_jump_finished(jump: Dictionary) -> void:
 		return
 	var record := _record(fence)
 	record["quality"] = jump["quality"]
+	record["why"] = jump.get("why", &"")
 	if jump["rail_down"]:
 		_count_knockdown(fence)
 	_since_fence = 0.0
@@ -315,6 +316,8 @@ func _count_knockdown(fence: Node3D) -> void:
 		return
 	_knocked[fence] = true
 	_record(fence)["rail_down"] = true
+	if _horse != null and _horse.has_method(&"why_it_fell"):
+		_record(fence)["why"] = _horse.call(&"why_it_fell", fence)
 	jumping_faults += KNOCKDOWN_FAULTS
 	fence_down.emit(_record(fence)["fence"])
 
@@ -412,10 +415,18 @@ func _finish(reason: String) -> void:
 	round_finished.emit(result)
 
 
+## Why the rail at this number came down, as in HorseController, or nothing.
+func why_down(number: int) -> StringName:
+	for record: Dictionary in _records.values():
+		if record["fence"] == number and record["rail_down"]:
+			return record["why"]
+	return &""
+
+
 func _record(fence: Node3D) -> Dictionary:
 	if not _records.has(fence):
 		_records[fence] = {"fence": int(fence.get(&"number")), "element": _element(fence),
-				"quality": &"", "rail_down": false, "refusals": 0}
+				"quality": &"", "why": &"", "rail_down": false, "refusals": 0}
 	return _records[fence]
 
 

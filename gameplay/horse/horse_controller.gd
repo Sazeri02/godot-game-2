@@ -133,6 +133,7 @@ var _body_speed := 0.0
 var _armed_for := 0.0  ## seconds since the jump aid
 var _first_stride := false
 var _leg_heard := 0.0  ## seconds a leg that went through still speaks to her
+var _to_pass := 0.0  ## metres until the hind feet are over the fence
 var _hang := 0.0  ## metres her folded legs hang lower than they should, in this jump
 var _hand := 0.0  ## seconds the rider's hand will still be on the neck
 
@@ -152,9 +153,7 @@ func _ready() -> void:
 	if bond != null:
 		bond.racing = hot
 		bond.begin_round()
-	if is_ridden():
-		body = HorseBody.new()
-		_aids = RiderAids.new()
+	_give_a_body()
 	_spawn = global_transform
 	floor_snap_length = 0.35
 	_visual = HorseVisual.create()
@@ -224,6 +223,7 @@ func respawn(at: Variant = null) -> void:
 		# Nobody waits for a horse to pick up canter before every try.
 		speed = tuning.hot_speed.y
 		asked_gait = HorsePose.Gait.CANTER
+	_give_a_body()
 	if body != null:
 		speed = 6.0
 		body.start(speed, pose.lead)
@@ -236,6 +236,14 @@ func respawn(at: Variant = null) -> void:
 ## and seat move her.
 func is_ridden() -> bool:
 	return hot and not easy
+
+
+## Never in the middle of a round: `easy` counts from the next one.
+func _give_a_body() -> void:
+	if is_ridden() == (body != null):
+		return
+	body = HorseBody.new() if is_ridden() else null
+	_aids = RiderAids.new() if is_ridden() else null
 
 
 ## Draws one tick of a recorded round. Switch off physics processing first.
@@ -879,6 +887,11 @@ func _next_spot() -> float:
 	return at if asked or at - pose.stride_length < closest else INF
 
 
+## What the last jump lacked, if it was over this fence.
+func why_it_fell(fence: Node3D) -> StringName:
+	return _jump.get("why", &"") if _jump.get("fence") == fence else &""
+
+
 ## How low her legs still hang because there is no time to fold them.
 func _hanging() -> float:
 	return tuning.own_flat.y * maxf(speed - tuning.own_flat.x, 0.0)
@@ -898,7 +911,10 @@ func _asks_too_much() -> bool:
 	jump.ground_speed = maxf(speed, 1.0)
 	var needed := JumpSolver.push_to_clear(tuning, jump, at, approach.fence.height, approach.spread, _hanging())
 	var trust := bond.trust if bond != null else 0.5
-	return needed > body.push * (1.0 + lerpf(tuning.bravery.x, tuning.bravery.y, trust))
+	# She may take a rail with her, but no horse jumps to come down on top of one.
+	var goes := 2.0 * _push() / tuning.gravity * speed
+	return needed > body.push * (1.0 + lerpf(tuning.bravery.x, tuning.bravery.y, trust)) \
+			or goes < at + approach.spread + tuning.hoof_reach * 0.4
 
 
 func _reason_to_refuse() -> StringName:
@@ -952,6 +968,7 @@ func _take_off(margin_loss: float) -> void:
 		"error": _plan.error, "rail_down": false, "backwards": approach.backwards,
 		"asked": _jump_armed, "saved": was_saved, "why": why,
 	}
+	_to_pass = approach.distance + approach.spread + tuning.hoof_reach
 	_vertical = _plan.takeoff_speed
 	_came_in = speed
 	speed = _plan.ground_speed
@@ -1022,7 +1039,11 @@ func _fly(delta: float) -> void:
 	_vertical -= tuning.gravity * delta
 	move_and_slide()
 	_check_rails(before, global_position, heading)
+	_to_pass -= speed * delta
 	if _vertical < 0.0 and is_on_floor():
+		if body != null and _to_pass > 0.05:
+			# Down too soon, with her hind legs still on the wrong side. They go through it.
+			_check_rails(global_position, global_position + heading * _to_pass, heading)
 		_land()
 
 

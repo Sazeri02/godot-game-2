@@ -49,6 +49,7 @@ func _run() -> void:
 	await _test_first_meeting()
 	await _test_hand()
 	await _test_against_the_clock()
+	await _test_a_body_to_ride()
 	await _test_full_course()
 	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
@@ -680,8 +681,9 @@ func _test_hand() -> void:
 	_forget_bond()
 
 
-## The same horse ridden hot: speed is kept, sitting up turns tighter and stores power, feet can slide.
+## The same horse ridden hot with the easier riding: speed is kept, sitting up turns tighter and stores power, feet can slide.
 func _test_against_the_clock() -> void:
+	HorseController.easy = true
 	var circles := {}
 	for sit: float in [0.0, -1.0]:
 		await _new_world([])
@@ -768,6 +770,93 @@ func _test_against_the_clock() -> void:
 	_check(fell[0] == 0 and view._poles[0].freeze, "a rail rolls in its cups first")
 	await _ride_for(0.4, 0.0, 0.0)
 	_check(fell[0] == 1 and not view._poles[0].freeze, "and then falls")
+	HorseController.easy = false
+
+
+## The jump-off horse as a body: feet that push, a rider who can only ask.
+func _test_a_body_to_ride() -> void:
+	await _new_world([], true)
+	_check(_horse.body != null, "the jump-off horse has a body")
+	await _ride_for(1.0, 0.0, 0.0)
+	_check(_horse.pose.gait == HorsePose.Gait.CANTER, "she canters off")
+	await _ride_for(11.0, 0.0, 0.0)
+	_check(_horse.speed < 4.5, "nobody asks, so the canter runs out (%.1f m/s)" % _horse.speed)
+
+	# The same number of legs, given as the hind feet leave the ground or as they carry her.
+	var push := {}
+	for at: float in [0.48, 0.0]:
+		await _new_world([], true)
+		await _leg_at(at, 5.0)
+		push[at] = _horse.body.push
+	_check(push[0.48] > push[0.0] + 0.3, "a leg in her rhythm gives a better jump than one out of it %s" % push)
+	await _new_world([], true)
+	await _ride_for(5.0, 0.0, 1.0)
+	_check(_horse.body.push < push[0.48] - 0.3 and _horse.speed > 6.0,
+			"a leg that never lets go makes her run flat (%.2f at %.1f m/s)" % [_horse.body.push, _horse.speed])
+
+	await _new_world([], true)
+	await _leg_at(0.48, 3.0)
+	await _ride_for(0.5, 0.0, -1.0)
+	_check(_horse._aids.against < 0.1, "a short hand is only a hand")
+	await _ride_for(1.8, 0.0, -1.0)
+	_check(_horse._aids.against > 0.6, "one that never gives gets a neck set against it (%.2f)" % _horse._aids.against)
+
+	var across := {}
+	for pace: float in [5.0, 8.5]:
+		await _new_world([], true)
+		await _ride_for(0.5, 0.0, 0.0)
+		_horse.body.speed = pace
+		var from := _horse.global_position
+		var left := -_horse.global_basis.x
+		var ahead := -_horse.global_basis.z
+		var out := 0.0
+		for i in 150:
+			_horse.ride(1.0, 0.0)
+			await physics_frame
+			out = maxf(out, (_horse.global_position - from).dot(ahead))
+		across[pace] = out
+		if pace == 5.0:
+			_check((_horse.global_position - from).dot(left) > 4.0, "she comes round")
+	_check(across[8.5] > across[5.0] + 1.5, "pace carries her wide in a turn, in metres %s" % across)
+
+	# The same fence, met four ways: with a canter under her, and with one that has died.
+	var clear := {}
+	for asleep: bool in [false, true]:
+		clear[asleep] = 0
+		for z: float in [-34.0, -36.0, -38.0, -40.0]:
+			await _new_world([_fence(1, Vector3(0, 0, z), 1.2)], true)
+			var down := [false]
+			_horse.rail_knocked.connect(func(_f: Node3D) -> void: down[0] = true)
+			for i in 60 * 12:
+				var phase: float = _horse.pose.phase
+				var leg := not asleep and _horse.speed < 6.6 and phase > 0.46 and phase < 0.62 and _horse.distance_to_takeoff > 1.5
+				_horse.ride(0.0, 1.0 if leg else 0.0, _horse.distance_to_takeoff < 1.4)
+				await physics_frame
+				if not _jumps.is_empty() or not _refusals.is_empty():
+					break
+			await _ride_for(0.7, 0.0, 0.0)
+			clear[asleep] += int(not down[0] and not _jumps.is_empty())
+	_check(clear[false] == 4, "a canter with something in it jumps 1.20 m (%d of 4)" % clear[false])
+	_check(clear[true] <= 1, "a dead one does not (%d of 4)" % clear[true])
+
+	HorseController.easy = true
+	await _new_world([], true)
+	_check(_horse.body == null, "easier riding goes back to the horse that helps")
+	HorseController.easy = false
+
+
+## Canters on with a short leg every stride, given when the stride is at this point.
+func _leg_at(phase: float, seconds: float) -> void:
+	var left := 0
+	var was := 0.0
+	for i in roundi(seconds * 60.0):
+		var now: float = _horse.pose.phase
+		if fposmod(now - phase, 1.0) < fposmod(was - phase, 1.0):
+			left = 10
+		was = now
+		_horse.ride(0.0, 1.0 if left > 0 else 0.0)
+		left -= 1
+		await physics_frame
 
 
 func _heat() -> void:
@@ -923,7 +1012,7 @@ func _fence(number: int, at: Vector3, height: float, spread := 0.0) -> Node3D:
 	return fence
 
 
-func _new_world(fences: Array) -> void:
+func _new_world(fences: Array, hot := false) -> void:
 	if _world != null:
 		root.remove_child(_world)
 		_world.free()
@@ -938,6 +1027,7 @@ func _new_world(fences: Array) -> void:
 	for fence: Node3D in fences:
 		_world.add_child(fence)
 	_horse = HorseScene.instantiate()
+	_horse.hot = hot
 	_world.add_child(_horse)
 	root.add_child(_world)
 	_jumps.clear()
@@ -945,6 +1035,8 @@ func _new_world(fences: Array) -> void:
 	_horse.jump_finished.connect(func(j: Dictionary) -> void: _jumps.append(j))
 	_horse.refused.connect(func(_f: Node3D, reason: StringName) -> void: _refusals.append(reason))
 	_horse.ride(0.0, 0.0)
+	if hot:
+		_horse.respawn()
 	for i in 3:
 		await physics_frame
 

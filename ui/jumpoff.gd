@@ -8,7 +8,7 @@ const COURSE_PATH := "res://levels/courses/jumpoff.json"
 const ROUNDS_PATH := "res://levels/courses/rounds/%s.json"
 ## Goes up when a fence moves or the riding changes, so times are never set
 ## against a round over another course.
-const VERSION := 1
+const VERSION := 2
 ## Everyone who turns up, and how they ride. A style is a file of rounds really
 ## ridden over this course by levels/tools/ride_rounds.gd.
 const RIDERS := {
