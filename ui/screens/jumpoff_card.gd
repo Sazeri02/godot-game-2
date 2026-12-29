@@ -69,6 +69,7 @@ func _ready() -> void:
 		_line.text = level + (", %d won running" % Jumpoff.run() if Jumpoff.run() > 1 else "")
 		if Jumpoff.best() > 0.0:
 			column.add_child(UIKit.label("Your best clear: %s" % UIKit.clock(Jumpoff.best()), 24, UIKit.BIRO, UIKit.HAND))
+			column.add_child(UIKit.label("There's room inside the wall from 4 to 5.", 24, UIKit.BIRO, UIKit.HAND))
 		if (HorseController as Script).get_script_property_list().any(
 				func(p: Dictionary) -> bool: return p.name == "hot"):
 			_controls = UIKit.label(_how(), 22, UIKit.PENCIL)
