@@ -33,8 +33,10 @@ extends Camera3D
 @export var landing_drop := 0.34
 @export var shake := 0.05
 @export var rush_drop := 0.3
-## Time stretches by this much at the top of a perfect jump. 1 switches it off.
+## Time stretches by this much at the top of a perfect jump that meant something: a very big fence, or one
+## the horse did not want to jump. 1 switches it off.
 @export var hang_time := 0.68
+@export var hang_from := 1.45  ## metres, the lowest fence that counts as very big
 @export_flags_3d_physics var blockers := 1
 @export_group("Partnership")
 ## A horse with opinions is ridden from closer in and further out to the side, or its rider would
@@ -44,8 +46,16 @@ extends Camera3D
 @export var bond_aim := 0.3  ## how far off its shoulder it looks, so the horse stays in the picture
 @export var worry_step := 0.35
 @export var worry_fov := 7.0
+## Where it goes when the horse stands, in the horse's own space, and what it looks at: her head, her neck
+## within reach of a thumb, and whatever she has stopped at.
+@export var stand_spot := Vector3(2.9, 1.9, -2.1)
+@export var stop_spot := Vector3(2.9, 2.0, 0.55)  ## the same in front of a fence, clear of its wing
+@export var stand_target := Vector3(0.0, 1.45, -1.15)
+@export var stand_after := 0.5  ## seconds
+@export var stand_lag := 0.45
 
 var _horse: HorseController
+var _was_at := Vector3.ZERO
 var _yaw := 0.0
 var _look_yaw := 0.0
 var _ground := 0.0
@@ -60,6 +70,8 @@ var _normal_ticks := 60
 var _focus := 0.0
 var _roll := 0.0
 var _sway := 0.0
+var _stood := 0.0  ## seconds the horse has been standing
+var _beside := 0.0  ## 0..1, how far the view has come round to its head
 var _worry := 0.0  ## 0..1, how much the view leans in to see what the horse thinks
 
 
@@ -77,7 +89,7 @@ func _ready() -> void:
 		_trauma = maxf(_trauma, 0.45 * impact))
 	_horse.took_off.connect(func(_fence: Node3D, quality: StringName) -> void:
 		_dip.speed += 1.2
-		if quality == &"perfect":
+		if quality == &"perfect" and _matters():
 			_start_hanging())
 	_horse.rail_knocked.connect(func(_fence: Node3D) -> void: _trauma = maxf(_trauma, 0.4 + 0.6 * _horse.hit_strength))
 	_horse.refused.connect(func(_fence: Node3D, _reason: StringName) -> void: _trauma = maxf(_trauma, 0.8))
@@ -92,15 +104,19 @@ func snap() -> void:
 	_look_yaw = 0.0
 	_ground = _horse.global_position.y
 	_pull = 0.0
+	_was_at = _horse.global_position
+	_stood = 0.0
+	_beside = 0.0
 	_place(0.0, _horse.global_transform)
 
 
 func _process(delta: float) -> void:
 	_hang()
 	var at := _horse.get_global_transform_interpolated()
-	if at.origin.distance_to(global_position) > 25.0:
+	if at.origin.distance_to(_was_at) > 4.0:
 		snap()
 		return
+	_was_at = at.origin
 	_place(delta, at)
 
 
@@ -148,13 +164,39 @@ func _place(delta: float, horse: Transform3D) -> void:
 	# Aim well ahead of the horse so the ground before the fence stays in view.
 	var view := Basis(Vector3.UP, _yaw + _look_yaw)
 	var target := Vector3(horse.origin.x, _ground + 1.1, horse.origin.z) + view * Vector3(shoulder * aim, 0, -5.0)
-	look_at(target, Vector3.UP)
+	_come_round(delta, horse, target)
 	rotate_object_local(Vector3.BACK, _roll)
 	if _trauma > 0.0:
 		var jolt := _trauma * _trauma * shake
 		rotate_object_local(Vector3.RIGHT, jolt * sin(_clock * 61.0))
 		rotate_object_local(Vector3.BACK, jolt * 0.7 * sin(_clock * 47.0 + 1.0))
 	fov = lerpf(fov, base_fov + 11.0 * fast - 3.0 * _focus - worry_fov * _worry + 2.0 * _pull, _ease(0.4, delta))
+
+
+## Beside a horse that stands, behind one that goes. Only for a partnership: nobody else needs to see its face.
+func _come_round(delta: float, horse: Transform3D, target: Vector3) -> void:
+	var standing := _horse.bond != null and absf(_horse.speed) < 0.3 and _horse.accepts_input
+	_stood = _stood + delta if standing else 0.0
+	var wanted := float(standing and _stood > stand_after)
+	_beside = lerpf(_beside, wanted, _ease(stand_lag, delta))
+	if _beside < 0.001:
+		look_at(target, Vector3.UP)
+		return
+	var share := smoothstep(0.0, 1.0, _beside)
+	var level := Transform3D(Basis(Vector3.UP, horse.basis.get_euler().y), horse.origin)
+	var pivot := level * Vector3(0.0, 1.5, -0.6)
+	# Round her, not through her.
+	var from := global_position - pivot
+	var to := level * (stop_spot if _horse.has_stopped() else stand_spot) - pivot
+	var turned := from.normalized().slerp(to.normalized(), share) * lerpf(from.length(), to.length(), share)
+	global_position = _clear_of_walls(pivot, pivot + turned)
+	look_at(target.lerp(level * stand_target, share), Vector3.UP)
+
+
+func _matters() -> bool:
+	if _horse.bond != null:
+		return _horse.bond.was_worried()
+	return _horse.jumping_height() >= hang_from
 
 
 ## A perfect jump gets a breath of extra air. The round's clock slows with everything else, so it

@@ -7,7 +7,7 @@ const FIELDS: Array[StringName] = [&"gait", &"phase", &"lead", &"speed", &"strid
 	&"turn", &"look", &"balance", &"gather", &"refusing", &"jump_coming", &"airborne", &"flight", &"airtime",
 	&"pitch", &"since_landing", &"surge", &"impact",
 	&"stumble", &"hit",
-	&"ears", &"attention", &"doubt", &"tension", &"effort", &"pat"]
+	&"ears", &"attention", &"doubt", &"tension", &"effort", &"pat", &"stroke"]
 
 enum Gait { REIN_BACK, HALT, WALK, TROT, CANTER, GALLOP }
 
@@ -39,6 +39,7 @@ var doubt := 0.0  ## 0..1, backing off from what it sees
 var tension := 0.0  ## 0..1, how wound up it is
 var effort := 0.0  ## 0..1, how hard it is breathing
 var pat := 0.0  ## 1 as the rider reaches down to pat the neck, fading to 0
+var stroke := 0.0  ## 0..1, the rider's hand is moving along the neck of a standing horse
 
 
 func copy_from(other: HorsePose) -> void:

@@ -121,6 +121,8 @@ func _follow(pose: HorsePose) -> void:
 	pitch.target += 0.12 * unsure
 	neck.target -= unsure * (0.85 + 0.35 * sin(pose.phase * TAU))
 	rider.target -= 0.08 * unsure
+	# A hand on it while it stands: the neck comes down, a little more each time.
+	neck.target += 0.28 * pose.stroke
 	# Wound up: a higher, shorter neck.
 	neck.target -= 0.16 * maxf(pose.tension - 0.25, 0.0)
 	# A pat takes the rider's shoulders down over the neck for a moment.

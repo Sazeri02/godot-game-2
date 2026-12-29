@@ -21,6 +21,10 @@ signal noticed(what: Node3D, strength: float)
 ## It found something extra and cleared a fence the rider had got wrong.
 signal saved(fence: Node3D)
 signal patted
+## The rider's hand is on its neck while it stands. calm goes from 0 to 1.
+signal stroked(calm: float)
+## It has calmed right down. `thing` is what it had stopped at, or null.
+signal settled(thing: Node3D)
 ## It was wound up and has let it go, with a long breath out.
 signal eased
 
@@ -32,6 +36,11 @@ const LANDING_PHASE := 0.3
 const REFUSAL_TIME := 1.2
 ## After a stop the horse has to get this far from the fence before coming again counts, in metres.
 const FRESH_START := 6.0
+## Pats that settle a standing horse on a quiet day, and the least time between two of them.
+const PATS := 3.0
+const PAT_EVERY := 0.45
+## Seconds one pat takes to look at.
+const PAT_LASTS := 1.75
 ## Footfall times within one stride for each gait, in the order they land.
 const FOOTFALLS := {
 	HorsePose.Gait.REIN_BACK: {&"lh": 0.0, &"rf": 0.02, &"rh": 0.5, &"lf": 0.52},
@@ -54,6 +63,8 @@ var balance := 1.0
 var pose := HorsePose.new()
 ## A stride length the rider has set and left there, -1 shortest to 1 longest. Never changes gait.
 var stride_setting := 0.0
+## Is the rider holding that setting right now? A shorter stride left alone is not a pull.
+var hand_on := true
 ## Where the rider should be looking: the next fence on the course, or the finish. The judge sets it.
 var eyes_on: Node3D
 ## The fence the horse is looking at, or null. Refreshed every tick.
@@ -92,6 +103,8 @@ var _spawn: Transform3D
 var _visual: HorseVisual
 ## The partnership this horse is ridden in, or null.
 var bond: Bond
+var _since_pat := INF
+var _hand := 0.0  ## seconds the rider's hand will still be on the neck
 
 # Aids for this tick. Tests and replays call ride() instead of using Input.
 var _aid_steer := 0.0
@@ -453,6 +466,13 @@ func _look_for_fence() -> void:
 
 ## The jump aid means "at the next push-off", so it is only taken inside the last stride or so.
 func ask_to_jump() -> void:
+	if can_stroke():
+		if _since_pat > PAT_EVERY:
+			_since_pat = 0.0
+			pose.pat = 1.0
+			patted.emit()
+			_settle(1.0 / PATS)
+		return
 	if state == State.JUMPING:
 		_accept_late_aid()
 		return
@@ -461,7 +481,49 @@ func ask_to_jump() -> void:
 	elif bond != null and (approach == null or distance_to_takeoff > 12.0) \
 			and bond.pat(pose.since_landing, speed < 3.0):
 		pose.pat = 1.0
+		_since_pat = 0.0
 		patted.emit()
+
+
+## Is the horse standing where a hand can reach it?
+func can_stroke() -> bool:
+	return bond != null and bond.calm < 1.0 and absf(speed) < 0.3 and is_on_floor() \
+			and (state == State.RIDING or state == State.REFUSING and _refusal_time > 0.6)
+
+
+## Is it still in front of the fence it said no to?
+func has_stopped() -> bool:
+	return _stood_at != null
+
+
+## Height of the fence it is in the air over, or 0.
+func jumping_height() -> float:
+	return _jump_fence.height if _jump_fence != null else 0.0
+
+
+## Would the jump aid be a pat right now?
+func can_pat() -> bool:
+	return can_stroke() or bond != null and state == State.RIDING \
+			and (approach == null or distance_to_takeoff > 12.0) and bond.has_pat_due(pose.since_landing)
+
+
+## A hand moving along the neck. amount 1 settles a horse on a quiet day.
+func stroke(amount: float) -> void:
+	if amount <= 0.0 or not can_stroke():
+		return
+	_hand = 0.35
+	if _since_pat > PAT_LASTS:
+		_since_pat = 0.0
+		pose.pat = 1.0
+	_settle(amount)
+
+
+func _settle(amount: float) -> void:
+	var at: Node3D = _stood_at.node if _stood_at != null and is_instance_valid(_stood_at.node) else null
+	var done := bond.stroke(amount, at)
+	stroked.emit(bond.calm)
+	if done:
+		settled.emit(at)
 
 
 ## The rider was a blink late and the horse had already gone alone: give the lost push back.
@@ -681,7 +743,8 @@ func _refuse(delta: float) -> void:
 func _think(delta: float) -> void:
 	if state == State.RIDING:
 		var seen := bond.look(self, get_tree().get_nodes_in_group(&"spooks"),
-				clampf(_aid_pace + stride_setting, -1.0, 1.0), _aid_steer, _turn_load, delta)
+				clampf(_aid_pace + (stride_setting if hand_on or stride_setting > 0.0 else 0.0), -1.0, 1.0),
+				_aid_steer, _turn_load, delta)
 		if seen != null:
 			noticed.emit(seen, bond.worry(seen))
 	if bond.has_eased():
@@ -708,6 +771,9 @@ func _update_mind(delta: float) -> void:
 	pose.tension = lerpf(pose.tension, bond.tension, 1.0 - exp(-2.0 * delta))
 	pose.effort = bond.effort
 	pose.pat = move_toward(pose.pat, 0.0, delta / 1.2)
+	_since_pat += delta
+	_hand = maxf(_hand - delta, 0.0)
+	pose.stroke = move_toward(pose.stroke, float(_hand > 0.0), 3.0 * delta)
 
 
 # --- Looks -------------------------------------------------------------------------------------

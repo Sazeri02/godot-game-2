@@ -22,9 +22,23 @@ no meter on screen during a round, and with 20 m of clear approach about three s
    She then runs at fences on a longer, flatter stride. *Answer:* short holds, not one long pull; a big quiet
    turn; or just leave her alone in a steady canter. She blows out when it leaves her.
 
+## A hand on her neck
+Stroke her while she stands: rub a thumb along her neck, or press the jump button, which is a pat whenever there
+is nothing to jump. About three pats settle her, more if she came in wound up. If she had stopped at something she
+takes it in meanwhile, and it is smaller the next time. The view comes round to her head while she stands.
+
+On a phone the stride strip pushed up is the leg, and a quick flick down is a short hold.
+
+## The first meeting
+`Bond.meet(id, buzz)` instead of `ride_with`. She does not know her rider, so she stops at the first thing with 0.6
+spook or more, whoever rides. She has to be stroked before she listens. Then a leg takes her over at the second try,
+and at the third she goes whatever the rider does. An older partnership in the save file is left alone.
+Put her back with `respawn(transform)` after the horse's `settled(thing)` signal, 28 m from the fence. `stroked(calm)` counts from 0 to 1.
+`RoundState.forgiving` stops the judge from marking any of it.
+
 ## What moves trust
 - **Up:** a fence met well; something scary ridden straight and forward; a pat (jump button in the two
-  seconds after landing, with no fence close ahead); a quiet finish.
+  seconds after landing, with no fence close ahead); a quiet finish; standing with her until she has had a look.
 - **Down:** asking from a hopeless spot, a rail hit hard, a pull in the last stride, a crooked or crawling
   approach. Never down for something she chose herself.
 
@@ -42,6 +56,7 @@ no meter on screen during a round, and with 20 m of clear approach about three s
 | `doubt` | 0..1 | neck up, back tight, tail still, weight behind |
 | `tension` | 0..1 | tail swishing, jaw, sweat, quick breath |
 | `effort` | 0..1 | breathing: flanks and nostrils, slow to come down |
+| `stroke` | 0..1 | a hand moving along her neck while she stands: she lowers it and softens |
 
 Signals on the horse: `noticed(what: Node3D, strength)`, `saved(fence)`, `patted()`, `eased()` (she blows out,
 a good place for the snort). `BodyMotion` bends neck and trunk; ears,
