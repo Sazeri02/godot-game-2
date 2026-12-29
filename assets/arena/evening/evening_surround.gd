@@ -157,9 +157,10 @@ func _evening_light() -> void:
 	sun.shadow_blur = 1.0
 	sun.shadow_normal_bias = 3.0
 	sun.shadow_bias = 0.2
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if light_picture else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 30.0 if light_picture else 44.0
-	sun.directional_shadow_split_1 = 0.28
+	# One shadow map draws everything that casts once, not twice. From the saddle the ring
+	# is small enough that it stays as sharp as two.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 30.0 if light_picture else 34.0
 	# Brick and sand throw warm light back up.
 	var bounce := DirectionalLight3D.new()
 	bounce.name = "Bounce"
