@@ -10,7 +10,7 @@ const SEATED: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10]
 const SEATED_DYED: Array[int] = [11, 12, 2, 3, 4, 14, 15, 16, 17, 0, 9, 18]
 const STANDING: Array[int] = [20, 21, 22, 22, 26, 28, 23, 24, 25, 19, 27, 24]
 
-var _most := 20 if ArenaSurround.light_picture else 36
+var _most := 20 if ArenaSurround.light_picture else 28
 var _spots: Array[Transform3D] = []
 var _picks: Array[Color] = []
 var _group: Array[int] = [] # which light they stand in

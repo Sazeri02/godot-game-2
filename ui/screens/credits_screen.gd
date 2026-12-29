@@ -55,6 +55,21 @@ const CC_BY_WORKS := [
 	["Wood pigeon", "Wood Pigeon in the Rain", "naturenotesuk",
 		"https://freesound.org/s/816581/",
 		CC_BY, "Cut into short takes, filtered and levelled."],
+	["Clipped box by the fences", "Topiary bush - Bell shape - Sceaux Park", "Luis 3D",
+		"https://sketchfab.com/3d-models/topiary-bush-bell-shape-sceaux-park-ac98e638a0994e9e96884d7189af56eb",
+		CC_BY, "Its leaves turned into pictures, recoloured."],
+	["Purple flowers", "Geranium flower", "MyVisoin",
+		"https://sketchfab.com/3d-models/geranium-flower-e2b49bd91dcd4bc3aecbd65160a38756",
+		CC_BY, "Gathered into a clump and turned into a picture."],
+	["Conifers in tubs", "Cypress tree", "ElectroNick",
+		"https://sketchfab.com/3d-models/cypress-tree-249d8cb553a8469e9d645713f8e96ed1",
+		CC_BY, "Turned into a picture, recoloured."],
+	["Straw bales", "Hay bales", "Zbrojmistrz",
+		"https://sketchfab.com/3d-models/hay-bales-d6e087f9a2a9416c94918f0503943c17",
+		CC_BY, "Its straw picture, lightened, on our own bales."],
+	["Wheelbarrow", "Rusty Wheelbarrow", "MrM0lten",
+		"https://sketchfab.com/3d-models/rusty-wheelbarrow-2be2971dbfa742c292bfff11451d5bb8",
+		CC_BY, "Fewer triangles, smaller picture."],
 ]
 ## [what, link]
 const OTHERS := [
@@ -63,6 +78,8 @@ const OTHERS := [
 	["Hooves, poles, breath, applause and yard: recordings by people on Freesound (CC0), listed in assets/CREDITS.md", "https://freesound.org"],
 	["Loudspeaker of the next ring: Andy Minter, LibriVox (public domain)", "https://archive.org/details/some_experiences_of_irish_r_m_librivox"],
 	["Turf: ambientCG (CC0)", "https://ambientcg.com"],
+	["Hydrangeas: ffish.asia / floraZia.com (CC0)", "https://sketchfab.com/ffishAsia-and-floraZia"],
+	["Pots, tubs, buckets, trunk, broom, can and some plants: Poly Haven (CC0)", "https://polyhaven.com/models"],
 	["Typefaces: League Gothic, Kalam and Barlow Semi Condensed (SIL Open Font Licence)", "https://openfontlicense.org"],
 	["Made with Godot Engine (MIT licence)", "https://godotengine.org/license"],
 ]
