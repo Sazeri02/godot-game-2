@@ -7,13 +7,13 @@ const STATIONS := 11
 const STRAP := Vector2(0.0085, 0.0024)
 ## Places in the resting pose, in metres: the rings of the bit, left and right, and the rider's left fist.
 ## The head rests turned a little to one side, so the rings do not mirror each other.
-const BITS: Array[Vector3] = [Vector3(0.142, 1.722, 1.466), Vector3(-0.013, 1.687, 1.474)]
+const BITS: Array[Vector3] = [Vector3(0.145, 1.716, 1.476), Vector3(0.005, 1.699, 1.489)]
 const FIST := Vector3(0.077, 1.736, 0.735)
 const NECK: Array[StringName] = [&"DEF-neck_01_51", &"DEF-neck_02_50", &"DEF-neck_03_49", &"DEF-neck_04_48", &"DEF-neck_05_47", &"DEF-head_46"]
 ## Half width of the neck at each of those bones, the height of its widest part above the bone, and half its height.
-const WIDTH: Array[float] = [0.225, 0.185, 0.155, 0.142, 0.128, 0.118]
-const MIDDLE: Array[float] = [0.02, 0.03, 0.03, 0.02, 0.0, 0.0]
-const HEIGHT: Array[float] = [0.42, 0.33, 0.27, 0.24, 0.21, 0.19]
+const WIDTH: Array[float] = [0.246, 0.170, 0.159, 0.143, 0.142, 0.138]
+const MIDDLE: Array[float] = [-0.02, 0.01, 0.02, 0.01, 0.0, 0.0]
+const HEIGHT: Array[float] = [0.46, 0.35, 0.255, 0.24, 0.21, 0.18]
 
 var leather := StandardMaterial3D.new()
 var _skeleton: Skeleton3D
