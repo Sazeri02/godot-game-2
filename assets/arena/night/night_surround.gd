@@ -52,16 +52,17 @@ func _night_light() -> void:
 	env.fog_density = 0.0022
 	env.fog_sky_affect = 0.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.5
+	env.glow_intensity = 0.3
 	env.glow_bloom = 0.03
 	env.glow_hdr_threshold = 1.15
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 0.96
+	_lighten(env, 0.94)
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	_film(Vector3.ZERO, {"shade_tint": Vector3(0.93, 0.99, 1.10), "light_tint": Vector3(1.015, 1.0, 0.985), "contrast": 0.22, "saturation": 1.04, "vignette": 0.36})
+	_film(Vector3.ZERO, {"shade_tint": Vector3(0.93, 0.99, 1.10), "light_tint": Vector3(1.015, 1.0, 0.985), "contrast": 0.12, "saturation": 0.92, "vignette": 0.22})
 	# Lamps on every side: two strong enough to throw a shadow, two that shape the far side of the horse.
 	_lamp("Key", Vector3(-0.50, 0.70, 0.52), 1.08, Color(0.95, 0.97, 1.0), true)
 	_lamp("Cross", Vector3(0.62, 0.62, -0.48), 0.60, Color(0.93, 0.96, 1.0), true)
@@ -76,7 +77,7 @@ func _lamp(title: String, from: Vector3, energy: float, colour: Color, shadow: b
 	lamp.look_at_from_position(from * 10.0, Vector3.ZERO)
 	lamp.light_energy = energy
 	lamp.light_color = colour
-	lamp.shadow_enabled = shadow
+	lamp.shadow_enabled = shadow and not (light_picture and title != "Key")
 	lamp.shadow_blur = 1.6
 	lamp.shadow_normal_bias = 2.0
 	lamp.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL

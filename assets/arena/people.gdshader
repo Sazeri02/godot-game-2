@@ -52,6 +52,11 @@ void vertex() {
 	bright = INSTANCE_CUSTOM.z;
 	top_colour = TOPS[int(fract(luck * 91.7) * 16.0)] * (0.85 + 0.3 * fract(luck * 53.1));
 	hat_colour = HATS[int(fract(luck * 37.9) * 6.0)];
+	// Most people wear a cap, a dark hat or nothing much: straw is one in four.
+	if (fract(luck * 113.7) > 0.25) {
+		hat_colour = mix(vec3(0.10, 0.08, 0.07), vec3(0.34, 0.27, 0.21), fract(luck * 201.3));
+	}
+	top_colour = mix(vec3(dot(top_colour, vec3(0.33))), top_colour, 0.72) * 0.86;
 	// Hats become dark caps and hair at night.
 	hat_colour = mix(hat_colour, mix(vec3(0.05, 0.045, 0.05), vec3(0.20, 0.13, 0.08), fract(luck * 71.3)), evening);
 	top_colour = mix(top_colour, mix(vec3(dot(top_colour, vec3(0.33))), top_colour, 0.65) * 0.85, evening);

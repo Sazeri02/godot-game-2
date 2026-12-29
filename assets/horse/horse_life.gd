@@ -11,6 +11,9 @@ const RIDER_BACK: Array[String] = ["Rider_spine_01", "Rider_spine_02", "Rider_sp
 const LOWER_NECK := "DEF-neck_02"
 ## Where the hand lands, on the right of the neck in front of the withers.
 const PAT_SPOT := Vector3(0.14, 1.60, -0.72)
+## Where a stroke starts, behind the ears, measured on the bone in the middle of the neck.
+const CREST_BONE := "DEF-neck_04"
+const CREST_SPOT := Vector3(0.105, 1.86, -0.98)
 const PAT_TIME := 1.7
 ## Seconds of hard work to a full sweat, and of rest until the breath is quiet again.
 const SWEAT_TIME := 32.0
@@ -28,6 +31,8 @@ var _lengths: Dictionary = {}  ## an ear's long axis, in the horse's space
 var _given: Dictionary = {}
 var _left: Dictionary = {}
 var _pat_spot: Vector3
+var _crest_spot: Vector3
+var _ease := HorseAtEase.new()
 var _coat: ShaderMaterial
 var _time := 0.0
 var _breath := 0.0
@@ -70,6 +75,7 @@ func setup(skeleton: Skeleton3D, space: Node3D) -> void:
 	for each: String in ["DEF-ear_01.L", "DEF-ear_01.R"]:
 		_lengths[each] = (to_horse.basis * skeleton.get_bone_global_rest(_bones[each]).basis.y).normalized()
 	_pat_spot = (to_horse * skeleton.get_bone_global_rest(_bones[LOWER_NECK])).affine_inverse() * PAT_SPOT
+	_crest_spot = (to_horse * skeleton.get_bone_global_rest(_bones[CREST_BONE])).affine_inverse() * CREST_SPOT
 
 
 func wear_coat(coat: ShaderMaterial) -> void:
@@ -93,13 +99,22 @@ func live(pose: HorsePose, delta: float) -> void:
 	_listen_for_news()
 	var tension: float = _mood(pose, &"tension")
 	var doubt: float = _mood(pose, &"doubt")
+	_ease.live(pose, _mood(pose, &"stroke"), doubt, delta)
+	if _ease.blow:
+		snort()
 	_work(pose, tension, delta)
 	_breathe(pose, delta)
 	_move_ears(pose, doubt, tension, delta)
 	_look(pose, delta)
 	_move_face(tension, delta)
 	_move_tail(pose, doubt, tension, delta)
-	_pat_neck(_mood(pose, &"pat"), delta)
+	if _ease.stroke > 0.0:
+		_pat = PAT_TIME
+		if _ease.began and _known:
+			get_tree().call_group(&"arena_life", &"stroked")
+		_stroke_neck()
+	else:
+		_pat_neck(_mood(pose, &"pat"), delta)
 
 
 static func _mood(pose: HorsePose, field: StringName) -> float:
@@ -161,6 +176,8 @@ func _move_ears(pose: HorsePose, doubt: float, tension: float, delta: float) -> 
 			mood = -0.5
 		elif pose.gait == HorsePose.Gait.HALT:
 			mood = 0.55
+	mood = lerpf(mood, 0.05, _ease.calm)
+	mood = lerpf(mood, 1.0, _ease.curious)
 	# Now and then an ear turns back to the rider, more often when the horse is unsure.
 	_next_listen -= delta
 	if _next_listen < 0.0:
@@ -179,7 +196,8 @@ func _move_ears(pose: HorsePose, doubt: float, tension: float, delta: float) -> 
 			back = 0.0 if signf(attention) == hand else maxf(back, 0.75)
 		var wanted := Vector3(
 				lerpf(0.24, -0.10, pricked) + 0.30 * back + 0.95 * pinned,
-				lerpf(0.30, 0.02, pricked) + 0.12 * back - 0.05 * pinned,
+				lerpf(0.30, 0.02, pricked) + 0.12 * back - 0.05 * pinned
+				+ (0.42 if side == 0 else 0.30) * _ease.calm * (1.0 - _ease.curious),
 				lerpf(0.55, 0.0, pricked) + 1.55 * back + 0.15 * pinned)
 		if absf(attention) > 0.15 and back == 0.0:
 			wanted.z += clampf(absf(attention), 0.0, 1.0)
@@ -198,8 +216,13 @@ func _look(pose: HorsePose, delta: float) -> void:
 	if absf(to) < 0.02:
 		to = clampf(pose.look, -1.2, 1.2) * 0.22
 	_glance = lerpf(_glance, clampf(to, -1.3, 1.3), 1.0 - exp(-6.0 * delta))
+	_add(LOWER_NECK, Basis(Vector3.RIGHT, -_ease.lower * 0.42))
 	for i in UPPER_NECK.size():
-		_add(UPPER_NECK[i], Basis(Vector3.UP, _glance * 0.55 / UPPER_NECK.size()) * _nod(i))
+		var share := (_glance * 0.55 + _ease.turn) / UPPER_NECK.size()
+		# The neck comes down from its base; the head stays behind or pokes forward.
+		var down := -_ease.lower * 0.16 if i < 3 else _ease.poke
+		_add(UPPER_NECK[i], Basis(Vector3.UP, share) * Basis(Vector3.RIGHT, down)
+				* Basis(Vector3.BACK, _ease.tilt * float(i == 3)) * _nod(i))
 	for side: String in [".L", ".R"]:
 		_add("DEF-eye" + side, Basis(Vector3.UP, clampf(_glance * 0.6, -0.35, 0.35)))
 
@@ -220,16 +243,17 @@ func _move_face(tension: float, delta: float) -> void:
 		_blink = 0.0
 		_next_blink = randf_range(1.8, 5.5)
 	_blink = minf(_blink + delta / 0.24, 1.0)
-	var shut := sin(PI * _blink)
+	var shut := maxf(sin(PI * _blink), 0.42 * _ease.calm)
 	for side: String in [".L", ".R"]:
 		var hand := 1.0 if side == ".L" else -1.0
 		_add("DEF-lid_upper" + side, Basis(Vector3.BACK, hand * (0.85 * shut - 0.10 * tension)))
 		_add("DEF-lid_lower" + side, Basis(Vector3.BACK, hand * -0.25 * shut))
-		var flare := (0.10 + 0.5 * effort) * _breath + 0.7 * float(_snort < 1.0) * absf(sin(_snort * 20.0))
+		var flare := (0.10 + 0.5 * effort) * _breath + 0.5 * _ease.curious * absf(sin(_time * 9.0)) + 0.7 * float(_snort < 1.0) * absf(sin(_snort * 20.0))
 		var wide := Vector3(1.0 + 0.45 * flare, 1.0 + 0.15 * flare, 1.0 + 0.45 * flare)
 		_skeleton.set_bone_pose_scale(_bones["DEF-nostril_dilator" + side], wide)
 	# Mouthing the bit; an anxious horse grinds and gapes at it.
 	var chew := maxf(0.0, sin(_time * 7.0)) * smoothstep(0.35, 0.8, sin(_time * 0.7) + 0.35 * tension)
+	chew = maxf(chew, _ease.chew * (0.5 - 0.5 * cos(_time * 9.0)) * 2.6)
 	_add("DEF-jaw", Basis(Vector3.RIGHT, -(0.018 + 0.05 * tension) * chew - 0.06 * tension
 			- 0.05 * float(_snort < 1.0)))
 
@@ -245,6 +269,21 @@ func _move_tail(pose: HorsePose, doubt: float, tension: float, delta: float) -> 
 	var swing := sin((1.0 - _swish) * TAU) * sin(PI * _swish) * _swish_side * lerpf(0.35, 0.75, tension)
 	for bone in DOCK:
 		_add(bone, Basis(Vector3.UP, swing) * Basis(Vector3.RIGHT, -0.16 * doubt))
+
+
+## Lets go with the right hand and runs it down the crest, slowly, as often as the horse wants it.
+func _stroke_neck() -> void:
+	var there := smoothstep(0.0, 1.0, _ease.stroke)
+	var forward := there * lerpf(0.55, 1.0, _ease.slide)
+	for bone in RIDER_BACK:
+		_add(bone, Basis(Vector3.RIGHT, -0.17 * forward) * Basis(Vector3.UP, 0.09 * there))
+	_add("Rider_head", Basis(Vector3.RIGHT, 0.10 * there))
+	var low := _skeleton.get_bone_global_pose(_bones[LOWER_NECK]) * _pat_spot
+	var high := _skeleton.get_bone_global_pose(_bones[CREST_BONE]) * _crest_spot
+	# With her head still up the ears are out of reach: the hand goes higher as the neck comes down.
+	var spot := low.lerp(high, _ease.slide * lerpf(0.42, 0.72, smoothstep(0.2, 0.9, _ease.calm)))
+	spot += _to_horse().affine_inverse().basis * Vector3(0.035 * _ease.lift, 0.015 * _ease.lift, 0.0)
+	_reach(ARM, spot, there)
 
 
 ## Lets go with the right hand, claps the neck three times and takes the rein again.

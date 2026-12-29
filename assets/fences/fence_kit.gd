@@ -7,7 +7,7 @@ const STANDARD_HEIGHT := 1.75
 const STYLES := {"vertical": "WingPicket", "planks": "WingPicket", "oxer": "WingLattice", "triple": "WingLattice", "wall": "WingColumn"}
 ## The seven looks of the grand prix course. A fence whose accent is one of these gets the whole look.
 const THEMES: Array[Dictionary] = [
-	{"accent": Color(0.02, 0.05, 0.25), "second": Color(0.80, 0.48, 0.08), "wing": "WingTower", "bloom": Color(0.95, 0.62, 0.12)},
+	{"accent": Color(0.02, 0.05, 0.25), "second": Color(0.80, 0.48, 0.08), "wing": "WingLattice", "bloom": Color(0.95, 0.62, 0.12)},
 	{"accent": Color(0.62, 0.02, 0.04), "second": Color(0.92, 0.45, 0.55), "wing": "WingRose", "bloom": Color(0.85, 0.05, 0.12)},
 	{"accent": Color(0.0, 0.27, 0.32), "second": Color(0.92, 0.24, 0.12), "wing": "WingFan", "bloom": Color(0.98, 0.45, 0.30)},
 	{"accent": Color(0.88, 0.45, 0.02), "second": Color(0.05, 0.25, 0.08), "wing": "WingPicket", "bloom": Color(1.0, 0.68, 0.05)},
@@ -33,20 +33,21 @@ static func standard(accent: Color, style := "vertical", rails: Array = []) -> N
 	return node
 
 
-static func pole(width: float, accent: Color, bands := 9) -> Mesh:
+## `luck` (0 to 1) decides how worn this one is, and now and then it comes from another set altogether.
+static func pole(width: float, accent: Color, bands := 9, luck := 0.5) -> Mesh:
 	var mesh := CapsuleMesh.new()
 	mesh.radius = 0.05
 	mesh.height = width
 	mesh.radial_segments = 14
 	mesh.rings = 2
-	return _lie_down(mesh, _paint(accent, width, float(bands), 0.0, 0.0))
+	return _lie_down(mesh, _paint(accent, width, float(bands), 0.0, 0.0, luck))
 
 
 ## `size` is (depth, height).
-static func plank(width: float, size: Vector2, accent: Color) -> Mesh:
+static func plank(width: float, size: Vector2, accent: Color, luck := 0.5) -> Mesh:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, size.y, size.x)
-	mesh.material = _paint(accent, width, 1.0, 1.0, size.y / 2.0)
+	mesh.material = _paint(accent, width, 1.0, 1.0, size.y / 2.0, luck)
 	return mesh
 
 
@@ -142,7 +143,7 @@ static func gather(root: Node3D) -> void:
 		var joined := MeshInstance3D.new()
 		joined.mesh = (tools[key] as SurfaceTool).commit()
 		joined.material_override = materials[key]
-		if materials[key].shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		if materials[key] is BaseMaterial3D and materials[key].shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(joined)
 
@@ -165,7 +166,13 @@ static func _place_in(node: Node3D, root: Node3D) -> Transform3D:
 
 
 ## The same material with its colour moved to the vertices.
-static func _shared(look: BaseMaterial3D) -> BaseMaterial3D:
+static func _shared(look: BaseMaterial3D) -> Material:
+	# White paint and plain colours alike; brick and leaves keep their own pictures.
+	if (not look.albedo_texture or look.resource_name == "KitWhite") and look.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and not look.transparency:
+		var worn := ShaderMaterial.new()
+		worn.shader = load("res://assets/fences/weathered.gdshader")
+		worn.set_shader_parameter("wear", _wear_picture())
+		return worn
 	var material := look.duplicate() as BaseMaterial3D
 	material.albedo_color = Color.WHITE
 	material.vertex_color_use_as_albedo = true
@@ -222,7 +229,7 @@ static func _part(title: String, accent: Color, bloom := Color.WHITE) -> MeshIns
 	return node
 
 
-static func _paint(accent: Color, width: float, bands: float, is_plank: float, half_height: float) -> ShaderMaterial:
+static func _wear_picture() -> NoiseTexture2D:
 	if not _wear:
 		var noise := FastNoiseLite.new()
 		noise.frequency = 0.02
@@ -231,6 +238,13 @@ static func _paint(accent: Color, width: float, bands: float, is_plank: float, h
 		_wear.height = 256
 		_wear.seamless = true
 		_wear.noise = noise
+	return _wear
+
+
+static func _paint(accent: Color, width: float, bands: float, is_plank: float, half_height: float, luck := 0.5) -> ShaderMaterial:
+	_wear_picture()
+	if luck > 0.9:
+		accent = THEMES[int(luck * 997.0) % THEMES.size()].accent
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/fences/pole.gdshader")
 	m.set_shader_parameter("accent", accent)
@@ -240,6 +254,7 @@ static func _paint(accent: Color, width: float, bands: float, is_plank: float, h
 	m.set_shader_parameter("plank", is_plank)
 	m.set_shader_parameter("half_height", maxf(half_height, 0.01))
 	m.set_shader_parameter("wear", _wear)
+	m.set_shader_parameter("luck", luck)
 	return m
 
 

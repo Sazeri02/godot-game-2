@@ -7,6 +7,7 @@ uniform sampler2D sheet_b : source_color, filter_linear_mipmap;
 uniform float gain = 1.35;
 varying flat vec3 pick;
 varying flat float bright;
+varying flat float hue;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
@@ -19,6 +20,7 @@ void vertex() {
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 	pick = INSTANCE_CUSTOM.xyz;
 	bright = INSTANCE_CUSTOM.w;
+	hue = fract(root.x * 0.731 + root.z * 0.417);
 }
 
 void fragment() {
@@ -26,6 +28,9 @@ void fragment() {
 	vec4 a = texture(sheet_a, uv);
 	vec4 b = texture(sheet_b, uv);
 	vec4 c = pick.z > 0.5 ? b : a;
-	ALBEDO = c.rgb * gain * bright;
+	// No two trees are the same green: some yellow, some grey, one or two turning.
+	float g = dot(c.rgb, vec3(0.3, 0.6, 0.1));
+	vec3 leaf = mix(vec3(g), c.rgb, 0.70);
+	ALBEDO = leaf * mix(vec3(0.90, 0.98, 1.10), vec3(1.16, 1.0, 0.78), hue) * gain * bright;
 	ALPHA = c.a;
 }

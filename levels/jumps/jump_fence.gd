@@ -96,7 +96,9 @@ func _add_pole(at: Vector3, plank := Vector2.ZERO) -> void:
 	add_child(body)
 
 	var art := MeshInstance3D.new()
-	art.mesh = FenceKit.pole(width_m, accent) if plank == Vector2.ZERO else FenceKit.plank(width_m, plank, accent)
+	# The same pole is always worn the same way, so a course looks alike each time it is ridden.
+	var luck := fposmod(number * 0.618 + _poles.size() * 0.377 + at.x, 1.0)
+	art.mesh = FenceKit.pole(width_m, accent, 9, luck) if plank == Vector2.ZERO else FenceKit.plank(width_m, plank, accent, luck)
 	body.add_child(art)
 
 	var collider := CollisionShape3D.new()
