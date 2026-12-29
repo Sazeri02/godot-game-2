@@ -58,7 +58,7 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 40)
 	bar.add_child(row)
 	_time = _cell(row, "Time", "0.00", 130)
-	_cell(row, "Allowed", str(_allowed), 70).add_theme_color_override("font_color", UIKit.PENCIL)
+	_cell(row, "Allowed", str(_allowed), 70).add_theme_color_override("font_color", Color(UIKit.CHALK, 0.65))
 	if _leader > 0.0:
 		_cell(row, "To beat", UIKit.clock(_leader), 110).add_theme_color_override("font_color", UIKit.YELLOW)
 	_faults = _cell(row, "Faults", "0", 80)
@@ -233,7 +233,7 @@ func _cell(row: HBoxContainer, title: String, value: String, width: float) -> La
 	var cell := VBoxContainer.new()
 	cell.add_theme_constant_override("separation", -4)
 	cell.custom_minimum_size.x = width
-	cell.add_child(UIKit.caption(title))
+	cell.add_child(UIKit.caption(title, Color(UIKit.CHALK, 0.8)))
 	# Barlow's default figures are proportional; fix the cell width instead.
 	var number := UIKit.label(value, 46, UIKit.CHALK, UIKit.HEAD)
 	cell.add_child(number)
