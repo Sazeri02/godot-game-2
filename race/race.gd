@@ -42,6 +42,7 @@ func _ready() -> void:
 		if i > 0:
 			horse.visual._model.dress(FIELD[i - 1].jacket, &"havana", FIELD[i - 1].pad)
 		horses.append(horse)
+		_lighten(horse, i > 0)
 	HorseRoster.chosen = was
 	player = horses[0]
 	player.add_to_group(&"player_horse")
@@ -123,6 +124,15 @@ func _challenge(delta: float) -> void:
 			best = rival
 	for rival in rivals:
 		rival.duel = rival == best
+
+
+## Six horses at once: the others are drawn more simply, and their plaits not at all from a little way off.
+func _lighten(horse: RaceHorse, other: bool) -> void:
+	var light := ArenaSurround.light_picture
+	for node: GeometryInstance3D in horse.visual.find_children("*", "GeometryInstance3D", true, false):
+		node.lod_bias = (0.1 if light else 0.2) if other else (0.35 if light else 0.6)
+		if other and node.name == &"Plaits":
+			node.visibility_range_end = 6.0 if light else 10.0
 
 
 ## Tucked in close behind somebody the wind is theirs, and a horse likes company.

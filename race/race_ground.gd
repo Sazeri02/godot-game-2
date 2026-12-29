@@ -6,6 +6,7 @@ const ART := "res://race/art/"
 ## The sun stands low in the fog, ahead and to the left.
 const TO_SUN := Vector3(-0.573, 0.42, -0.704)
 const SHEET := Vector2(2.4, 1.8)  ## metres one hedge picture covers
+const LENGTH := 160.0  ## metres of course drawn or left out together
 const GRID := Rect2i(-52, -40, 104, 1420)  ## the metres that grass is drawn on
 
 var country: RaceCountry
@@ -117,17 +118,56 @@ func _paint(kind: String, tint := Color.WHITE, scale_by := 1.0, bumps := "") -> 
 	return _paints[key]
 
 
-func _show(tool: SurfaceTool, paint: Material, shadow := true, normals := true) -> MeshInstance3D:
+## `far`: metres from which it is not drawn any more, 0 for always.
+func _show(tool: SurfaceTool, paint: Material, shadow := true, normals := true, far := 0.0) -> Array[MeshInstance3D]:
 	if normals:
 		tool.generate_normals()
-	if normals:
 		tool.generate_tangents()
+	var out: Array[MeshInstance3D] = []
+	for arrays: Array in _lengths(tool.commit_to_arrays()):
+		out.append(_stretch(arrays, paint, shadow, far))
+	return out
+
+
+func _stretch(arrays: Array, paint: Material, shadow: bool, far := 0.0) -> MeshInstance3D:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var node := MeshInstance3D.new()
-	node.mesh = tool.commit()
+	node.mesh = mesh
 	node.material_override = paint
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = far
 	add_child(node)
 	return node
+
+
+## Cuts loose triangles into lengths of the course, so that what is behind the camera is not drawn.
+func _lengths(arrays: Array) -> Array:
+	var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if spots.size() < 6000 or arrays[Mesh.ARRAY_INDEX] != null:
+		return [arrays]
+	var parts := {}
+	var from := 0
+	var length := floori(spots[0].z / LENGTH)
+	for i in range(3, spots.size() + 3, 3):
+		var here := floori(spots[i].z / LENGTH) if i < spots.size() else 1 << 30
+		if here == length:
+			continue
+		if not parts.has(length):
+			parts[length] = []
+			parts[length].resize(Mesh.ARRAY_MAX)
+		for kind in arrays.size():
+			if arrays[kind] == null:
+				continue
+			var each := 4 if kind == Mesh.ARRAY_TANGENT else 1
+			var run: Variant = arrays[kind].slice(from * each, i * each)
+			if parts[length][kind] == null:
+				parts[length][kind] = run
+			else:
+				parts[length][kind] += run
+		from = i
+		length = here
+	return parts.values()
 
 
 func _tool(sharp := false) -> SurfaceTool:
@@ -167,27 +207,38 @@ func _box(tool: SurfaceTool, at: Transform3D, size: Vector3, tile := 1.0, shade 
 		_quad(tool, corners, [luck + Vector2(0, tall), luck, luck + Vector2(wide, 0), luck + Vector2(wide, tall)], c4)
 
 
-func _spread(mesh: Mesh, spots: Array[Transform3D], paint: Material, picks: PackedColorArray = [], shadow := true, custom := true) -> MultiMeshInstance3D:
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	if not picks.is_empty():
-		many.use_custom_data = custom
-		many.use_colors = not custom
-	many.mesh = mesh
-	many.instance_count = spots.size()
+func _spread(mesh: Mesh, spots: Array[Transform3D], paint: Material, picks: PackedColorArray = [], shadow := true, custom := true, far := 0.0, whole := false) -> Array[MultiMeshInstance3D]:
+	var parts := {}
 	for i in spots.size():
-		many.set_instance_transform(i, spots[i])
+		var length := 0 if whole else floori(spots[i].origin.z / LENGTH)
+		if not parts.has(length):
+			parts[length] = PackedInt32Array()
+		parts[length].append(i)
+	var out: Array[MultiMeshInstance3D] = []
+	for length: int in parts:
+		var chosen: PackedInt32Array = parts[length]
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
 		if not picks.is_empty():
-			if custom:
-				many.set_instance_custom_data(i, picks[i])
-			else:
-				many.set_instance_color(i, picks[i])
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = many
-	node.material_override = paint
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-	return node
+			many.use_custom_data = custom
+			many.use_colors = not custom
+		many.mesh = mesh
+		many.instance_count = chosen.size()
+		for k in chosen.size():
+			many.set_instance_transform(k, spots[chosen[k]])
+			if not picks.is_empty():
+				if custom:
+					many.set_instance_custom_data(k, picks[chosen[k]])
+				else:
+					many.set_instance_color(k, picks[chosen[k]])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = many
+		node.material_override = paint
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = far
+		add_child(node)
+		out.append(node)
+	return out
 
 
 func _on_ground(x: float, s: float, above := 0.0) -> Vector3:
@@ -218,15 +269,41 @@ static func columns() -> PackedFloat32Array:
 
 
 func _land() -> void:
-	var across := columns()
-	var along := rows()
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://race/land.gdshader")
+	paint.set_shader_parameter("ground", load(ART + "ground.jpg"))
+	paint.set_shader_parameter("bumps", load(ART + "ground_n.jpg"))
+	paint.set_shader_parameter("macro_tex", _macro)
+	paint.set_shader_parameter("half_width", RaceCountry.HALF)
+	var near := PackedFloat32Array()
+	var left := PackedFloat32Array()
+	var right := PackedFloat32Array()
+	for x in columns():
+		if absf(x) < 48.0:
+			near.append(x)
+		if x < -44.0:
+			left.append(x)
+		if x > 44.0:
+			right.append(x)
+	var fine := rows()
+	# Beyond the hedges a row every dozen metres is plenty. The seam is behind the thorn.
+	var coarse := PackedFloat32Array()
+	for i in fine.size():
+		if i == fine.size() - 1 or coarse.is_empty() or fine[i] - coarse[-1] > 11.0:
+			coarse.append(fine[i])
+	_field(near, fine, paint, 0.0)
+	_field(left, coarse, paint, -0.12)
+	_field(right, coarse, paint, -0.12)
+
+
+func _field(across: PackedFloat32Array, along: PackedFloat32Array, paint: Material, sunk: float) -> void:
 	var tool := _tool()
 	for s in along:
 		for x in across:
 			var kinds := country.cover(x, s) if absf(x) < 60.0 else PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
 			tool.set_color(Color(kinds[0], kinds[1], kinds[2], kinds[3]))
 			tool.set_uv2(Vector2(kinds[4], 0.0))
-			tool.add_vertex(_on_ground(x, s))
+			tool.add_vertex(_on_ground(x, s, sunk))
 	var n := across.size()
 	for j in along.size() - 1:
 		for i in n - 1:
@@ -234,17 +311,24 @@ func _land() -> void:
 			for k: int in [a, a + n, a + 1, a + 1, a + n, a + n + 1]:
 				tool.add_index(k)
 	tool.generate_normals()
-	var node := MeshInstance3D.new()
-	node.mesh = tool.commit()
-	var paint := ShaderMaterial.new()
-	paint.shader = load("res://race/land.gdshader")
-	paint.set_shader_parameter("ground", load(ART + "ground.jpg"))
-	paint.set_shader_parameter("bumps", load(ART + "ground_n.jpg"))
-	paint.set_shader_parameter("macro_tex", _macro)
-	paint.set_shader_parameter("half_width", RaceCountry.HALF)
-	node.material_override = paint
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
+	var arrays := tool.commit_to_arrays()
+	var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var from := 0
+	while from < along.size() - 1:
+		var to := from + 1
+		while to < along.size() - 1 and along[to] - along[from] < LENGTH * 0.75:
+			to += 1
+		var part := []
+		part.resize(Mesh.ARRAY_MAX)
+		for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV2]:
+			part[kind] = arrays[kind].slice(from * n, (to + 1) * n)
+		var every := (n - 1) * 6
+		var index := order.slice(from * every, to * every)
+		for i in index.size():
+			index[i] -= from * n
+		part[Mesh.ARRAY_INDEX] = index
+		_stretch(part, paint, false)
+		from = to
 
 
 func _grass() -> void:
@@ -262,10 +346,10 @@ func _grass() -> void:
 				bare = 1.0
 			growth.set_pixel(i, j, Color(1.0 - bare, kinds[1] * 0.9, 0.0))
 	var tool := _tool()
-	for i in 12:
+	for i in 9:
 		var foot := Vector3(_rng.randf_range(-0.19, 0.19), 0, _rng.randf_range(-0.19, 0.19))
 		var turn := _rng.randf() * TAU
-		var side := Vector3(cos(turn), 0, sin(turn)) * _rng.randf_range(0.005, 0.009)
+		var side := Vector3(cos(turn), 0, sin(turn)) * _rng.randf_range(0.006, 0.012)
 		var tall := _rng.randf_range(0.07, 0.21)
 		var bend := Vector3(sin(turn), 0, -cos(turn)) * tall * _rng.randf_range(0.2, 0.7)
 		tool.set_color(Color(0, 0, 0))
@@ -282,10 +366,10 @@ func _grass() -> void:
 	paint.set_shader_parameter("frame", Vector4(GRID.position.x, GRID.position.y, GRID.size.x, GRID.size.y))
 	paint.set_shader_parameter("patch_size", PATCH)
 	var spots: Array[Transform3D] = []
-	for i in (5500 if light else 15000):
+	for i in (3600 if light else 9500):
 		spots.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * _rng.randf_range(0.8, 1.3),
 				Vector3(_rng.randf() * PATCH, 0, _rng.randf() * PATCH)))
-	var node := _spread(tool.commit(), spots, paint, [], false)
+	var node := _spread(tool.commit(), spots, paint, [], false, true, 0.0, true)[0]
 	node.custom_aabb = AABB(Vector3(-2000, -100, -3000), Vector3(4000, 300, 6000))
 
 
@@ -329,7 +413,7 @@ func _hedgerows() -> void:
 	_show(sides, _leaves("hedge_side.webp"), false, false)
 	_sprays()
 	_show(tops, _leaves("hedge_top.webp"), false, false)
-	_show(wild, _leaves("hedge_wild.webp"), false, false)
+	_show(wild, _leaves("hedge_wild.webp"), false, false, 200.0 if light else 360.0)
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.035, 0.035, 0.02)
 	dark.roughness = 1.0
@@ -463,7 +547,7 @@ func _walls() -> void:
 				x += wide * 0.93
 	# The walls that keep the churchyards.
 	_show(tool, _paint("stone", Color.WHITE, 0.55, "stone_n"))
-	_spread(_cobble(), caps, _paint("stone", Color(1.1, 1.08, 1.0), 0.9))
+	_spread(_cobble(), caps, _paint("stone", Color(1.1, 1.08, 1.0), 0.9), [], true, true, 90.0 if light else 170.0)
 
 
 func _wall_piece(tool: SurfaceTool, line: Dictionary, x0: float, x1: float, tall: float) -> void:
@@ -495,8 +579,8 @@ func _cobble() -> ArrayMesh:
 	var ball := SphereMesh.new()
 	ball.radius = 0.5
 	ball.height = 1.0
-	ball.radial_segments = 8
-	ball.rings = 4
+	ball.radial_segments = 7
+	ball.rings = 3
 	var arrays := ball.get_mesh_arrays()
 	var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	for k: int in arrays[Mesh.ARRAY_INDEX]:
@@ -693,8 +777,9 @@ func _crowns(spots: Array[Transform3D], picks: PackedColorArray, trim := 1.0, pu
 	paint.set_shader_parameter("sheet", load("res://assets/arena/trees_a.webp"))
 	paint.set_shader_parameter("trim", trim)
 	paint.set_shader_parameter("pull", pull)
-	var node := _spread(card.commit(), sorted, paint, colours, false)
-	node.custom_aabb = AABB(Vector3(-2000, -100, -3000), Vector3(4000, 300, 6000))
+	# The cards are turned and set up in the shader, so each length has to say how far its trees reach.
+	for node in _spread(card.commit(), sorted, paint, colours, false):
+		node.custom_aabb = node.multimesh.get_aabb().grow(16.0)
 
 
 func _wood() -> void:
@@ -710,11 +795,11 @@ func _wood() -> void:
 		var tall := _rng.randf_range(5.5, 8.0) if not alone else 8.5
 		var bend := Vector3(_rng.randf_range(-0.35, 0.35), 0, _rng.randf_range(-0.3, 0.3))
 		var top := foot + Vector3(_rng.randf_range(-0.6, 0.6), tall, _rng.randf_range(-0.5, 0.5))
-		_trunk(trunks, foot, top, thing.r, thing.r * (0.62 if not alone else 0.35), 9, bend)
+		_trunk(trunks, foot, top, thing.r, thing.r * (0.62 if not alone else 0.35), 7, bend, 3)
 		for bough in (5 if alone else 3):
 			var turn := _rng.randf() * TAU
 			var from := foot.lerp(top, _rng.randf_range(0.45, 0.85) if alone else _rng.randf_range(0.62, 0.98)) + bend * 0.4
-			_trunk(trunks, from, from + Vector3(cos(turn) * 2.6, _rng.randf_range(1.8, 3.6), sin(turn) * 2.6), thing.r * 0.42, thing.r * 0.12, 5, Vector3(0, -0.2, 0), 3)
+			_trunk(trunks, from, from + Vector3(cos(turn) * 2.6, _rng.randf_range(1.8, 3.6), sin(turn) * 2.6), thing.r * 0.42, thing.r * 0.12, 4, Vector3(0, -0.2, 0), 2)
 		var crown := _rng.randf_range(12.0, 16.0) if not alone else 15.0
 		spots.append(Transform3D(Basis.from_scale(Vector3(crown * 0.80, crown, crown * 0.80)), foot + Vector3.UP * (tall * 0.42 if not alone else 1.6)))
 		var row: int = [0, 2, 1, 2, 0][_rng.randi() % 5]
@@ -726,8 +811,8 @@ func _wood() -> void:
 	_show(trunks, _paint("bark", Color.WHITE, 1.0, "bark_n"))
 	var plain := StandardMaterial3D.new()
 	plain.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var node := _show(shade, plain)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for node in _show(shade, plain):
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	_crowns(spots, picks, 0.80)
 
 
