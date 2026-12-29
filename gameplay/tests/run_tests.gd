@@ -591,6 +591,19 @@ func _test_first_meeting() -> void:
 		_check(is_equal_approx(tomorrow.trust, bond.trust) and tomorrow.known.size() == 1, "and remembers it")
 	_check(tries == {1.0: 2, 0.0: 3, -0.6: 3}, "leg gets her over at the second try, anything at the third %s" % tries)
 
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Bond.save_path))
+	Bond.meet(HorseRoster.BRAMBLE)
+	await _new_world([_wall(-28.0, 1.0, 0.75)])
+	var alone := 0
+	while _jumps.is_empty() and alone < 8:
+		alone += 1
+		_refusals.clear()
+		_horse.respawn()
+		await _ride_at_it(0.0)
+		if not _refusals.is_empty():
+			await _ride_for(6.0, 0.0, 0.0)
+	_check(alone == 4, "a rider who never strokes her gets over at the fourth try (%d)" % alone)
+
 	var old := Bond.ride_with(HorseRoster.BRAMBLE)
 	old.trust = 0.9
 	old._keep()

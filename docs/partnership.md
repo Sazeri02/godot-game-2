@@ -32,7 +32,7 @@ On a phone the stride strip pushed up is the leg, and a quick flick down is a sh
 ## The first meeting
 `Bond.meet(id, buzz)` instead of `ride_with`. She does not know her rider, so she stops at the first thing with 0.6
 spook or more, whoever rides. She has to be stroked before she listens. Then a leg takes her over at the second try,
-and at the third she goes whatever the rider does. An older partnership in the save file is left alone.
+and at the third she goes whatever the rider does. A rider who never strokes her gets over at the fourth. An older partnership in the save file is left alone.
 Put her back with `respawn(transform)` after the horse's `settled(thing)` signal, 28 m from the fence. `stroked(calm)` counts from 0 to 1.
 `RoundState.forgiving` stops the judge from marking any of it.
 

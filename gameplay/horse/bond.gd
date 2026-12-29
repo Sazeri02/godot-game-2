@@ -54,6 +54,7 @@ var stranger := false
 
 var _meeting := false  # until it has jumped the first thing it stopped at
 var _keeps := true
+var _stops := 0  # in this first meeting
 var _looks := {}  # kind of thing -> times it has stood and taken it in this round or meeting
 
 var _reassured := 0.0
@@ -267,6 +268,11 @@ func stopped(number: int, reason: StringName) -> void:
 	_tighten(0.2)
 	_good_jump = false
 	calm = 0.0
+	_stops += 1
+	if _meeting and _stops >= 3 and source != null:
+		# Never stroked, but it has seen the thing three times now. Nobody is left standing here.
+		stranger = false
+		known[_kind(source)] = 1.0
 	match reason:
 		&"doubt":
 			_change(-0.02, number, "Stopped at the %s. She needed more leg." % _name(_kind(source)))
