@@ -274,6 +274,10 @@ static func _block(parent: Node3D, size: Vector3, y: float, colour: Color, rough
 	m.roughness = roughness
 	mesh.material = m
 	var node := MeshInstance3D.new()
-	node.mesh = mesh
+	# As a plain mesh, so that gather() wears it down with the rest of the fence.
+	var tool := SurfaceTool.new()
+	tool.append_from(mesh, 0, Transform3D())
+	tool.set_material(m)
+	node.mesh = tool.commit()
 	node.position.y = y
 	parent.add_child(node)

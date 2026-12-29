@@ -86,7 +86,8 @@ func _on_round_finished(result: Dictionary) -> void:
 		_stir(0.3, 0.0)
 	else:
 		_stir(1.6, 0.9 if result.get("clear", false) else 0.12)
-		if result.get("clear", false):
+		# Paper cannons belong to the evening show; a county show has clapping.
+		if result.get("clear", false) and get_parent() is NightSurround:
 			_fire_cannons()
 
 
