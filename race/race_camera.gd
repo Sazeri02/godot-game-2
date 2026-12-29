@@ -17,6 +17,7 @@ var _clock := 0.0
 var _fast := 0.0
 var _low := 0.0
 var _home_for := 0.0
+var _over := 0.0  ## stood up to see over whoever is galloping where the picture is taken from
 var _rough := FastNoiseLite.new()
 
 
@@ -72,6 +73,14 @@ func _process(delta: float) -> void:
 	var behind := Basis(Vector3.UP, _way * 1.12)
 	var spot := Vector3(from.x, _floor, from.z) + behind * Vector3(side, up - 0.42 * _fast - 1.45 * _low + clampf(_dip.value, -0.75, 0.5) + stride * 0.055,
 			back - 0.55 * _fast + 0.8 * _low)
+	var race := get_parent() as Race
+	if race != null:
+		var full := 0.0
+		for other in race.horses:
+			if other != horse:
+				full = maxf(full, smoothstep(2.9, 1.3, Vector2(other.position.x - spot.x, (other.position.z - spot.z) * 0.8).length()))
+		_over = lerpf(_over, full, 1.0 - exp(-delta * 5.0))
+		spot.y += 1.05 * _over
 	# Never under the turf.
 	var under := horse.country.height(spot.x, -spot.z)
 	spot.y = maxf(spot.y, under + lerpf(0.75, 0.35, _low))
