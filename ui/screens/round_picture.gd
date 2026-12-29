@@ -41,6 +41,7 @@ func _ready() -> void:
 		print_.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		print_.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(print_)
+	add_child(UIKit.foot_shade())
 	var inset := Touch.insets(get_viewport())
 	var sheet := PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", UIKit.panel())
