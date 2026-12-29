@@ -570,7 +570,7 @@ func _lose_her_feet() -> void:
 	stumbled.emit(0.8)
 	if bond != null:
 		bond.stumbled(0.8)
-	_unseat(0.5, &"slipped")
+	_unseat(0.5 if body != null else 0.25, &"slipped")
 
 
 ## 0..1, how far the horse has opened up into a gallop.
@@ -1303,6 +1303,8 @@ func _unseat(amount: float, how: StringName) -> void:
 func _climb_back(delta: float) -> void:
 	var pull := absf(_yaw_rate) * speed
 	var worse := clampf((pull - tuning.slips_at) / 3.0, -1.0, 1.0)
+	if body == null:
+		worse = minf(worse, -0.6)  # Easier riding forgives a turn.
 	if worse > 0.0:
 		unseated += worse * 0.9 * delta
 		if unseated >= 1.0:

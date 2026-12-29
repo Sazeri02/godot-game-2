@@ -146,7 +146,7 @@ extends Resource
 ## for every m/s.
 @export var own_flat := Vector2(6.8, 0.055)
 ## Share of the push that is lost when the rider does not go with her, or still holds her in front.
-@export var left_behind := 0.05
+@export var left_behind := 0.13
 @export var held_back := 0.06
 ## Share by which a fence can ask more than she has before she says no: at no trust, and at full trust.
 @export var bravery := Vector2(0.28, 0.46)
@@ -156,7 +156,7 @@ extends Resource
 ## How much of a turn she takes on herself to stay on her line to a fence: at no trust, and at full trust.
 @export var locks_on := Vector2(0.2, 1.1)
 ## Share of a stride she gives or takes by herself to meet a fence, from this many metres out.
-@export var own_eye := Vector2(0.07, 11.0)
+@export var own_eye := Vector2(0.045, 11.0)
 @export var own_long := 1.45  ## furthest before the ideal spot that she will go when she is asked
 @export var own_late_grace := 0.07
 
