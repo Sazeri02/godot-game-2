@@ -78,15 +78,22 @@ func _ready() -> void:
 	go.custom_minimum_size = Vector2(440, 72)
 	go.pressed.connect(go_pressed.emit)
 	column.add_child(go)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 10)
+	column.add_child(foot)
 	# Room for one more thing to do after a round.
 	var extra := VBoxContainer.new()
 	extra.name = "Extra"
 	extra.visible = false
+	extra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	extra.size_flags_stretch_ratio = 2.0
 	extra.child_entered_tree.connect(func(_node: Node) -> void: extra.visible = true)
-	column.add_child(extra)
+	foot.add_child(extra)
 	var menu := UIKit.button("Menu")
+	menu.custom_minimum_size.x = 160
+	menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	menu.pressed.connect(menu_pressed.emit)
-	column.add_child(menu)
+	foot.add_child(menu)
 	go.grab_focus.call_deferred()
 	if after:
 		_ride_the_rest(you)
@@ -174,7 +181,8 @@ func _say(up_to: int) -> void:
 		if result.faults == 0 and best_before > 0.0 and result.time < best_before:
 			said += ", your best yet"
 	var lead := Jumpoff.leader(_in(up_to))
-	_lost.text = Jumpoff.where_lost(result, lead, legs_before)
+	_lost.text = Jumpoff.where_lost(result, lead, legs_before) if Jumpoff.guest.is_empty() \
+		else Jumpoff.against_guest(result)
 	_lost.visible = not _lost.text.is_empty()
 	if left > 0:
 		said += (". " if not said.is_empty() else "") + "%d to go" % left

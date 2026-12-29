@@ -74,6 +74,9 @@ static func draw(at_level := level()) -> Array:
 			"trouble": today[1], "splits": today[2], "time": today[2][-1] if today[2].size() > 0 else 0.0,
 			"form": all.slice(1, 1 + FORM).map(func(r: Array) -> int: return int(r[0]))})
 	order.shuffle()
+	if not guest.is_empty():
+		# Five rows is what a phone has room for.
+		order.pop_back()
 	var you := {"you": true, "name": "You", "horse": "Bramble"}
 	# The first time you go last and know what you have to do.
 	var place := order.size() if at_level == 0 and best() == 0.0 else randi_range(0, order.size())
@@ -83,6 +86,14 @@ static func draw(at_level := level()) -> Array:
 		visitor.guest = true
 		order.insert(place, visitor)
 	return order
+
+
+## How you stand against the guest, whoever won the class.
+static func against_guest(result: Dictionary) -> String:
+	var said := "You beat %s" if beat(result, guest) else "%s is still ahead of you"
+	if not is_out(result) and result.faults == guest.faults:
+		said += " by %.2f" % absf(result.time - guest.time)
+	return said.replace("%s", guest.name)
 
 
 static func _ridden(style: String) -> Array:
