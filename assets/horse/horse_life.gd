@@ -280,7 +280,8 @@ func _stroke_neck() -> void:
 	_add("Rider_head", Basis(Vector3.RIGHT, 0.10 * there))
 	var low := _skeleton.get_bone_global_pose(_bones[LOWER_NECK]) * _pat_spot
 	var high := _skeleton.get_bone_global_pose(_bones[CREST_BONE]) * _crest_spot
-	var spot := low.lerp(high, _ease.slide * 0.8)
+	# With her head still up the ears are out of reach: the hand goes higher as the neck comes down.
+	var spot := low.lerp(high, _ease.slide * lerpf(0.42, 0.72, smoothstep(0.2, 0.9, _ease.calm)))
 	spot += _to_horse().affine_inverse().basis * Vector3(0.035 * _ease.lift, 0.015 * _ease.lift, 0.0)
 	_reach(ARM, spot, there)
 
