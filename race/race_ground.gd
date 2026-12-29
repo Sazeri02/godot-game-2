@@ -1,0 +1,919 @@
+class_name RaceGround
+extends Node3D
+## Draws the country between the churches on a foggy November morning. RaceCountry says what is where.
+
+const ART := "res://race/art/"
+## The sun stands low in the fog, ahead and to the left.
+const TO_SUN := Vector3(-0.573, 0.42, -0.704)
+const SHEET := Vector2(2.4, 1.8)  ## metres one hedge picture covers
+const GRID := Rect2i(-52, -40, 104, 1420)  ## the metres that grass is drawn on
+
+var country: RaceCountry
+var light := ArenaSurround.light_picture
+var crowd: ShaderMaterial
+
+var _rng := RandomNumberGenerator.new()
+var _macro: Texture2D
+var _paints := {}
+var _spots: Array[Transform3D] = []
+var _picks := PackedColorArray()
+
+
+func _init(over: RaceCountry) -> void:
+	country = over
+
+
+func _ready() -> void:
+	_rng.seed = 12
+	_make_macro()
+	_light()
+	_land()
+	_grass()
+	_hedgerows()
+	_walls()
+	_timber()
+	_water()
+	_wood()
+	_far_trees()
+	_bales()
+	_churches()
+	_people()
+	_flags()
+
+
+# --- Light and materials ----------------------------------------------------------------------
+
+func _make_macro() -> void:
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.012
+	noise.fractal_octaves = 4
+	var picture := noise.get_seamless_image(256, 256)
+	picture.generate_mipmaps()
+	_macro = ImageTexture.create_from_image(picture)
+
+
+func _light() -> void:
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = load("res://race/sky.gdshader")
+	sky_material.set_shader_parameter("panorama", load(ART + "sky.jpg"))
+	# The sun is at 0.47 across the picture and has to stand over TO_SUN.
+	sky_material.set_shader_parameter("turn", 0.47 - (atan2(TO_SUN.x, -TO_SUN.z) / TAU + 0.5))
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 1.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.0
+	env.tonemap_white = 3.0
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.66, 0.69, 0.72)
+	env.fog_density = 0.0032
+	env.fog_sun_scatter = 0.06
+	env.fog_sky_affect = 0.0
+	env.fog_height = 3.0
+	env.fog_height_density = 0.025
+	var world := WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.name = "Sun"
+	add_child(sun)
+	sun.look_at_from_position(TO_SUN * 10.0, Vector3.ZERO)
+	sun.light_color = Color(1.0, 0.945, 0.86)
+	sun.light_energy = 1.7
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.6
+	sun.shadow_opacity = 0.92
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if light else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 34.0 if light else 62.0
+	sun.directional_shadow_split_1 = 0.25
+	RenderingServer.directional_shadow_atlas_set_size(2048 if light else 4096, true)
+	if not light:
+		var film := ArenaFilm.new()
+		film.to_sun = TO_SUN
+		add_child(film)
+
+
+func _paint(kind: String, tint := Color.WHITE, scale_by := 1.0, bumps := "") -> StandardMaterial3D:
+	var key := "%s%s%s" % [kind, tint, scale_by]
+	if not _paints.has(key):
+		var paint := StandardMaterial3D.new()
+		paint.albedo_texture = load(ART + kind + ".jpg")
+		paint.albedo_color = tint
+		paint.uv1_scale = Vector3.ONE * scale_by
+		paint.roughness = 0.92
+		paint.metallic_specular = 0.2
+		paint.vertex_color_use_as_albedo = true
+		if bumps != "":
+			paint.normal_enabled = true
+			paint.normal_texture = load(ART + bumps + ".jpg")
+			paint.normal_scale = 1.2
+		_paints[key] = paint
+	return _paints[key]
+
+
+func _show(tool: SurfaceTool, paint: Material, shadow := true, normals := true) -> MeshInstance3D:
+	if normals:
+		tool.generate_normals()
+	if normals:
+		tool.generate_tangents()
+	var node := MeshInstance3D.new()
+	node.mesh = tool.commit()
+	node.material_override = paint
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
+
+
+func _tool(sharp := false) -> SurfaceTool:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_color(Color.WHITE)
+	if sharp:
+		tool.set_smooth_group(-1)
+	return tool
+
+
+## Four corners, clockwise from the bottom left as you look at the front.
+func _quad(tool: SurfaceTool, corners: Array[Vector3], uvs: Array[Vector2], colours: Array[Color] = []) -> void:
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		if not colours.is_empty():
+			tool.set_color(colours[i])
+		tool.set_uv(uvs[i])
+		tool.add_vertex(corners[i])
+
+
+## A box with its picture laid on in metres.
+func _box(tool: SurfaceTool, at: Transform3D, size: Vector3, tile := 1.0, shade := Color.WHITE) -> void:
+	var h := size * 0.5
+	var luck := Vector2(_rng.randf(), _rng.randf())
+	for face: Array in [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.UP, Vector3.FORWARD],
+			[Vector3.FORWARD, Vector3.UP, Vector3.RIGHT], [Vector3.BACK, Vector3.UP, Vector3.LEFT],
+			[Vector3.RIGHT, Vector3.FORWARD, Vector3.UP], [Vector3.RIGHT, Vector3.BACK, Vector3.DOWN]]:
+		var u: Vector3 = face[0]
+		var v: Vector3 = face[1]
+		var n: Vector3 = face[2]
+		var wide := absf(u.dot(size)) * tile
+		var tall := absf(v.dot(size)) * tile
+		var corners: Array[Vector3] = []
+		for c: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
+			corners.append(at * ((u * c.x + v * c.y + n) * h))
+		var c4: Array[Color] = [shade, shade, shade, shade]
+		_quad(tool, corners, [luck + Vector2(0, tall), luck, luck + Vector2(wide, 0), luck + Vector2(wide, tall)], c4)
+
+
+func _spread(mesh: Mesh, spots: Array[Transform3D], paint: Material, picks: PackedColorArray = [], shadow := true, custom := true) -> MultiMeshInstance3D:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	if not picks.is_empty():
+		many.use_custom_data = custom
+		many.use_colors = not custom
+	many.mesh = mesh
+	many.instance_count = spots.size()
+	for i in spots.size():
+		many.set_instance_transform(i, spots[i])
+		if not picks.is_empty():
+			if custom:
+				many.set_instance_custom_data(i, picks[i])
+			else:
+				many.set_instance_color(i, picks[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.material_override = paint
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
+
+
+func _on_ground(x: float, s: float, above := 0.0) -> Vector3:
+	return RaceCountry.world(x, s, country.height(x, s) + above)
+
+
+# --- The land ---------------------------------------------------------------------------------
+
+static func rows() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var s := -130.0
+	while s < 2200.0:
+		out.append(s)
+		var fine := absf(s - 322.0) < 4.0 or absf(s - 350.0) < 4.0 or absf(s - 478.0) < 7.0 or absf(s - 826.0) < 3.0 or absf(s - 1139.0) < 5.0
+		s += 0.7 if fine else (2.6 if s > -20.0 and s < 1310.0 else (8.0 if s < 1500.0 else 45.0))
+	return out
+
+
+static func columns() -> PackedFloat32Array:
+	var out := PackedFloat32Array([0.0])
+	var x := 2.4
+	while x < 1000.0:
+		out.append(x)
+		out.append(-x)
+		x += 2.4 if x < 50.0 else (9.0 if x < 130.0 else 50.0)
+	out.sort()
+	return out
+
+
+func _land() -> void:
+	var across := columns()
+	var along := rows()
+	var tool := _tool()
+	for s in along:
+		for x in across:
+			var kinds := country.cover(x, s) if absf(x) < 60.0 else PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+			tool.set_color(Color(kinds[0], kinds[1], kinds[2], kinds[3]))
+			tool.set_uv2(Vector2(kinds[4], 0.0))
+			tool.add_vertex(_on_ground(x, s))
+	var n := across.size()
+	for j in along.size() - 1:
+		for i in n - 1:
+			var a := j * n + i
+			for k: int in [a, a + n, a + 1, a + 1, a + n, a + n + 1]:
+				tool.add_index(k)
+	tool.generate_normals()
+	var node := MeshInstance3D.new()
+	node.mesh = tool.commit()
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://race/land.gdshader")
+	paint.set_shader_parameter("ground", load(ART + "ground.jpg"))
+	paint.set_shader_parameter("bumps", load(ART + "ground_n.jpg"))
+	paint.set_shader_parameter("macro_tex", _macro)
+	paint.set_shader_parameter("half_width", RaceCountry.HALF)
+	node.material_override = paint
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+func _grass() -> void:
+	const PATCH := 34.0
+	var lie := Image.create_empty(GRID.size.x, GRID.size.y, false, Image.FORMAT_RF)
+	var growth := Image.create_empty(GRID.size.x, GRID.size.y, false, Image.FORMAT_RGB8)
+	for j in GRID.size.y:
+		for i in GRID.size.x:
+			var x := float(GRID.position.x + i)
+			var s := float(GRID.position.y + j)
+			lie.set_pixel(i, j, Color(country.height(x, s), 0, 0))
+			var kinds := country.cover(x, s)
+			var bare := maxf(maxf(kinds[0], kinds[4]), maxf(kinds[2] * 0.9, kinds[3]))
+			if absf(s - RaceCountry.brook(x)) < 2.6:
+				bare = 1.0
+			growth.set_pixel(i, j, Color(1.0 - bare, kinds[1] * 0.9, 0.0))
+	var tool := _tool()
+	for i in 12:
+		var foot := Vector3(_rng.randf_range(-0.19, 0.19), 0, _rng.randf_range(-0.19, 0.19))
+		var turn := _rng.randf() * TAU
+		var side := Vector3(cos(turn), 0, sin(turn)) * _rng.randf_range(0.005, 0.009)
+		var tall := _rng.randf_range(0.07, 0.21)
+		var bend := Vector3(sin(turn), 0, -cos(turn)) * tall * _rng.randf_range(0.2, 0.7)
+		tool.set_color(Color(0, 0, 0))
+		tool.add_vertex(foot - side)
+		tool.set_color(Color(1, 0, 0))
+		tool.add_vertex(foot + bend + Vector3.UP * tall)
+		tool.set_color(Color(0, 0, 0))
+		tool.add_vertex(foot + side)
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://race/tufts.gdshader")
+	paint.set_shader_parameter("lie", ImageTexture.create_from_image(lie))
+	paint.set_shader_parameter("growth", ImageTexture.create_from_image(growth))
+	paint.set_shader_parameter("macro_tex", _macro)
+	paint.set_shader_parameter("frame", Vector4(GRID.position.x, GRID.position.y, GRID.size.x, GRID.size.y))
+	paint.set_shader_parameter("patch_size", PATCH)
+	var spots: Array[Transform3D] = []
+	for i in (5500 if light else 15000):
+		spots.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * _rng.randf_range(0.8, 1.3),
+				Vector3(_rng.randf() * PATCH, 0, _rng.randf() * PATCH)))
+	var node := _spread(tool.commit(), spots, paint, [], false)
+	node.custom_aabb = AABB(Vector3(-2000, -100, -3000), Vector3(4000, 300, 6000))
+
+
+# --- Hedges -----------------------------------------------------------------------------------
+
+func _leaves(picture: String, tint := Color.WHITE) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://race/leaves.gdshader")
+	paint.set_shader_parameter("sheet", load(ART + picture))
+	paint.set_shader_parameter("tint", tint)
+	return paint
+
+
+func _hedgerows() -> void:
+	var sides := _tool()
+	var tops := _tool()
+	var wild := _tool()
+	var core := _tool()
+	for line in RaceCountry.LINES:
+		for part: Array in line.parts:
+			if part[2] in [&"brush", &"bullfinch", &"ditch"]:
+				var spots := PackedVector2Array()
+				var steps := maxi(ceili((part[1] - part[0]) / 1.2), 1)
+				for i in steps + 1:
+					var x := lerpf(part[0], part[1], float(i) / steps)
+					spots.append(Vector2(x, RaceCountry.line_at(line, x)))
+				_hedge(sides, tops, core, spots, part[3], 1.0)
+				if part[2] == &"bullfinch":
+					_whips(wild, spots, part[3])
+	# Thorn along both sides, let go years ago.
+	for side: float in [-1.0, 1.0]:
+		var spots := PackedVector2Array()
+		var s := -40.0
+		while s < 1300.0:
+			spots.append(Vector2(side * (RaceCountry.HALF + 0.8 + 0.5 * sin(s * 0.11)), s))
+			s += 1.6
+		if side < 0.0:
+			spots.reverse()
+		_hedge(sides, tops, core, spots, 2.7, 1.5, true)
+		_whips(wild, spots, 2.6, 0.7)
+	_show(sides, _leaves("hedge_side.webp"), false, false)
+	_sprays()
+	_show(tops, _leaves("hedge_top.webp"), false, false)
+	_show(wild, _leaves("hedge_wild.webp"), false, false)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.035, 0.035, 0.02)
+	dark.roughness = 1.0
+	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_show(core, dark)
+
+
+## Sheets of leaves along `spots` (x and s), one behind the other, with a dark heart so nothing shines through.
+func _hedge(sides: SurfaceTool, tops: SurfaceTool, core: SurfaceTool, spots: PackedVector2Array, tall: float, thick: float, rough := false) -> void:
+	var run := 0.0
+	for i in spots.size() - 1:
+		var a := spots[i]
+		var b := spots[i + 1]
+		var long := a.distance_to(b)
+		var on := (b - a) / long
+		var out := Vector2(-on.y, on.x)
+		var ha := tall * (1.0 + (0.13 if rough else 0.045) * sin(a.x * 0.8 + a.y * 0.37) + (0.10 if rough else 0.0) * sin(a.y * 0.13))
+		var hb := tall * (1.0 + (0.13 if rough else 0.045) * sin(b.x * 0.8 + b.y * 0.37) + (0.10 if rough else 0.0) * sin(b.y * 0.13))
+		for sheet in 4:
+			var deep := sheet / 3.0
+			var off := out * thick * (deep - 0.12)
+			var shift := sheet * 0.37
+			var shade := 0.35 * sin(deep * PI)
+			# The picture is dense up to four fifths of its height, and ragged above.
+			var over := 1.22
+			var low := 0.0
+			while low < tall * over - 0.05:
+				var from := maxf(tall * over - low - SHEET.y, 0.0)
+				var v1 := minf((tall * over - low) / SHEET.y, 1.0)
+				var top_row := low == 0.0
+				var v0 := 0.025 if top_row else 0.22
+				if not top_row:
+					v1 = minf(v0 + (tall * over - low) / SHEET.y, 0.95)
+				var step := (v1 - v0) * SHEET.y
+				var y1a := (tall * over - low) * ha / tall
+				var y1b := (tall * over - low) * hb / tall
+				var y0a := maxf(y1a - step * ha / tall, -0.15)
+				var y0b := maxf(y1b - step * hb / tall, -0.15)
+				var ga := _on_ground(a.x + off.x, a.y + off.y)
+				var gb := _on_ground(b.x + off.x, b.y + off.y)
+				var ua := run / SHEET.x + shift
+				var ub := (run + long) / SHEET.x + shift
+				var c := Color(shade, 1.0 if top_row else 0.0, 0)
+				_quad(sides, [ga + Vector3.UP * y0a, ga + Vector3.UP * y1a, gb + Vector3.UP * y1b, gb + Vector3.UP * y0b],
+						[Vector2(ua, v1), Vector2(ua, v0), Vector2(ub, v0), Vector2(ub, v1)], [c, c, c, c])
+				low += step
+				if from <= 0.0:
+					break
+		for layer in 2:
+			var share := 0.97 - 0.09 * layer
+			var c := Color(0.25 * layer, 0.3, 0)
+			var near_a := _on_ground(a.x - out.x * 0.12 * thick, a.y - out.y * 0.12 * thick, ha * share)
+			var near_b := _on_ground(b.x - out.x * 0.12 * thick, b.y - out.y * 0.12 * thick, hb * share)
+			var far_a := _on_ground(a.x + out.x * 0.9 * thick, a.y + out.y * 0.9 * thick, ha * share)
+			var far_b := _on_ground(b.x + out.x * 0.9 * thick, b.y + out.y * 0.9 * thick, hb * share)
+			var u := run / SHEET.x + layer * 0.43
+			_quad(tops, [near_a, far_a, far_b, near_b], [Vector2(u, 0.9), Vector2(u, 0.1), Vector2(u + long / SHEET.x, 0.1), Vector2(u + long / SHEET.x, 0.9)], [c, c, c, c])
+		var in_a := _on_ground(a.x + out.x * 0.12 * thick, a.y + out.y * 0.12 * thick)
+		var in_b := _on_ground(b.x + out.x * 0.12 * thick, b.y + out.y * 0.12 * thick)
+		var on_a := _on_ground(a.x + out.x * 0.64 * thick, a.y + out.y * 0.64 * thick)
+		var on_b := _on_ground(b.x + out.x * 0.64 * thick, b.y + out.y * 0.64 * thick)
+		var up_a := Vector3.UP * ha * 0.86
+		var up_b := Vector3.UP * hb * 0.86
+		var none: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+		_quad(core, [in_a - Vector3.UP * 0.2, in_a + up_a, in_b + up_b, in_b - Vector3.UP * 0.2], none)
+		_quad(core, [in_a + up_a, on_a + up_a, on_b + up_b, in_b + up_b], none)
+		_quad(core, [on_b - Vector3.UP * 0.2, on_b + up_b, on_a + up_a, on_a - Vector3.UP * 0.2], none)
+		# Where it has grown out since it was last cut.
+		for k in ceili(long * (2.0 if rough else 4.5)):
+			var t := _rng.randf()
+			var p := a.lerp(b, t)
+			var y := lerpf(ha, hb, t)
+			var top := _rng.randf() < (0.4 if rough else 0.5)
+			var off := out * thick * (_rng.randf_range(-0.05, 0.85) if top else -0.16)
+			var up := y * (0.97 if top else _rng.randf_range(0.25, 0.92))
+			var size := _rng.randf_range(0.55, 0.95) * (1.35 if rough else 1.0)
+			var turn := Basis(Vector3.UP, atan2(-on.x, on.y) - PI / 2.0 + _rng.randf_range(-0.9, 0.9)) * Basis(Vector3.RIGHT, _rng.randf_range(-0.7, 0.2)) * Basis(Vector3.BACK, _rng.randf_range(-0.5, 0.5))
+			_spots.append(Transform3D(turn.scaled(Vector3(size * 1.2, size, 1)), _on_ground(p.x + off.x, p.y + off.y, up)))
+			_picks.append(Color(_rng.randf(), _rng.randf_range(0.05, 0.4), 0.0 if top else 0.25, 0))
+		run += long
+
+
+## The loose ends of a hedge, on the face and along the top.
+func _sprays() -> void:
+	var card := _tool()
+	_quad(card, [Vector3(-0.5, -0.5, 0), Vector3(-0.5, 0.5, 0), Vector3(0.5, 0.5, 0), Vector3(0.5, -0.5, 0)], [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)])
+	card.generate_normals()
+	var paint := _leaves("hedge_side.webp")
+	paint.set_shader_parameter("spray", true)
+	_spread(card.commit(), _spots, paint, _picks, false)
+
+
+## Thin stuff a horse goes through rather than over.
+func _whips(tool: SurfaceTool, spots: PackedVector2Array, from: float, share := 1.0) -> void:
+	var run := 0.0
+	for i in spots.size() - 1:
+		var a := spots[i]
+		var b := spots[i + 1]
+		var long := a.distance_to(b)
+		for sheet in 3:
+			var off := 0.1 + 0.3 * sheet
+			var ga := _on_ground(a.x, a.y + off, from - 0.35)
+			var gb := _on_ground(b.x, b.y + off, from - 0.35)
+			var tall := Vector3.UP * (1.75 + 0.35 * sin(run * 0.35 + sheet * 2.0)) * share
+			var u := run / 2.1 + sheet * 0.31
+			var c := Color(0.1, 1.0, 0)
+			_quad(tool, [ga, ga + tall, gb + tall, gb], [Vector2(u, 1), Vector2(u, 0.05), Vector2(u + long / 2.1, 0.05), Vector2(u + long / 2.1, 1)], [c, c, c, c])
+		run += long
+
+
+# --- Stone and timber -------------------------------------------------------------------------
+
+func _walls() -> void:
+	var tool := _tool()
+	var caps: Array[Transform3D] = []
+	for line in RaceCountry.LINES:
+		for part: Array in line.parts:
+			if part[2] != &"wall":
+				continue
+			var steps := maxi(ceili((part[1] - part[0]) / 0.8), 1)
+			for i in steps:
+				var x0 := lerpf(part[0], part[1], float(i) / steps)
+				var x1 := lerpf(part[0], part[1], float(i + 1) / steps)
+				_wall_piece(tool, line, x0, x1, part[3] - 0.18)
+			var x: float = part[0] + 0.1
+			while x < part[1]:
+				var s := RaceCountry.line_at(line, x) + 0.24
+				var turn := Basis(Vector3.UP, _rng.randf_range(-0.2, 0.2)) * Basis(Vector3.BACK, _rng.randf_range(-0.22, 0.22)) * Basis(Vector3.RIGHT, _rng.randf_range(-0.15, 0.15))
+				var wide := _rng.randf_range(0.14, 0.26)
+				caps.append(Transform3D(turn.scaled(Vector3(wide, _rng.randf_range(0.20, 0.33), _rng.randf_range(0.42, 0.56))), _on_ground(x, s, part[3] - 0.07 + 0.05 * sin(x * 1.7))))
+				x += wide * 0.93
+	# The walls that keep the churchyards.
+	_show(tool, _paint("stone", Color.WHITE, 0.55, "stone_n"))
+	_spread(_cobble(), caps, _paint("stone", Color(1.1, 1.08, 1.0), 0.9))
+
+
+func _wall_piece(tool: SurfaceTool, line: Dictionary, x0: float, x1: float, tall: float) -> void:
+	const FOOT := 0.32
+	const HEAD := 0.22
+	var mid := 0.24
+	var s0 := RaceCountry.line_at(line, x0) + mid
+	var s1 := RaceCountry.line_at(line, x1) + mid
+	var g0 := _on_ground(x0, s0)
+	var g1 := _on_ground(x1, s1)
+	var t0 := tall + 0.05 * sin(x0 * 1.7)
+	var t1 := tall + 0.05 * sin(x1 * 1.7)
+	for way: float in [1.0, -1.0]:
+		var foot := Vector3(0, -0.3, FOOT * way)
+		var head := Vector3(0, 0, HEAD * way)
+		var corners: Array[Vector3] = [g0 + foot, g0 + head + Vector3.UP * t0, g1 + head + Vector3.UP * t1, g1 + foot]
+		var uvs: Array[Vector2] = [Vector2(x0, tall + 0.3), Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, tall + 0.3)]
+		if way < 0.0:
+			corners.reverse()
+			uvs.reverse()
+		_quad(tool, corners, uvs)
+	_quad(tool, [g0 + Vector3(0, t0, HEAD), g0 + Vector3(0, t0, -HEAD), g1 + Vector3(0, t1, -HEAD), g1 + Vector3(0, t1, HEAD)],
+			[Vector2(x0, 0.4), Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, 0.4)])
+
+
+## A rough stone, one unit across.
+func _cobble() -> ArrayMesh:
+	var tool := _tool()
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 8
+	ball.rings = 4
+	var arrays := ball.get_mesh_arrays()
+	var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for k: int in arrays[Mesh.ARRAY_INDEX]:
+		var v := spots[k]
+		var square := v / maxf(maxf(absf(v.x), absf(v.y)), absf(v.z)) * 0.5
+		v = v.lerp(square, 0.62)
+		v += Vector3(sin(v.y * 31.0), sin(v.z * 27.0), sin(v.x * 33.0)) * 0.025
+		tool.set_uv(Vector2(v.x + v.z, v.y))
+		tool.add_vertex(v)
+	tool.generate_normals()
+	return tool.commit()
+
+
+func _beam(tool: SurfaceTool, a: Vector3, b: Vector3, thick: Vector2, shade: Color) -> void:
+	var on := (b - a).normalized()
+	var side := on.cross(Vector3.UP).normalized() if absf(on.y) < 0.9 else Vector3.RIGHT
+	var up := side.cross(on).normalized()
+	_box(tool, Transform3D(Basis(side, up, -on), (a + b) * 0.5), Vector3(thick.x, thick.y, a.distance_to(b)), 1.3, shade)
+
+
+func _timber() -> void:
+	var tool := _tool(true)
+	var logs := _tool()
+	for line in RaceCountry.LINES:
+		for part: Array in line.parts:
+			var tall: float = part[3]
+			if part[2] == &"rails":
+				var x: float = part[0]
+				var before := Vector3.ZERO
+				while x <= part[1] + 0.1:
+					var post := _on_ground(minf(x, part[1]), RaceCountry.line_at(line, x))
+					var grey := Color.WHITE * _rng.randf_range(0.75, 1.1)
+					_beam(tool, post - Vector3.UP * 0.3, post + Vector3(_rng.randf_range(-0.03, 0.03), tall + 0.12, 0), Vector2(0.15, 0.12), grey)
+					if before != Vector3.ZERO:
+						for rail in 3:
+							var y := tall * (0.96 - 0.33 * rail) - 0.05
+							grey = Color.WHITE * _rng.randf_range(0.8, 1.2)
+							_beam(tool, before + Vector3(-0.1, y + _rng.randf_range(-0.03, 0.03), 0.10), post + Vector3(0.1, y + _rng.randf_range(-0.03, 0.03), 0.10), Vector2(0.06, 0.13), grey)
+					before = post
+					x += 2.4
+			elif part[2] == &"log":
+				var r := tall * 0.5 + 0.02
+				var s: float = line.s + r * 0.7
+				var a := _on_ground(part[0], s, r - 0.04)
+				var b := _on_ground(part[1], s, r - 0.04)
+				_trunk(logs, a, b, r, r * 0.84, 14)
+	# A bridge over the brook, and gateposts where there is a way through.
+	for i in 11:
+		var x := 24.7 + i * 0.38
+		var s := RaceCountry.brook(26.5)
+		_box(tool, Transform3D(Basis(), Vector3(x, country.height(26.5, s - 3.6) + 0.05, -s)), Vector3(0.36, 0.09, 6.6), 1.0, Color.WHITE * _rng.randf_range(0.7, 1.0))
+	for gate: Vector2 in [Vector2(-28.2, 8), Vector2(-23.8, 8), Vector2(23.8, 12), Vector2(28.2, 12)]:
+		var post := _on_ground(gate.x, RaceCountry.line_at(RaceCountry.LINES[int(gate.y)], gate.x) + 0.3)
+		_beam(tool, post - Vector3.UP * 0.3, post + Vector3.UP * 1.55, Vector2(0.24, 0.24), Color.WHITE * 0.85)
+	_show(tool, _paint("timber", Color(1.5, 1.45, 1.35)))
+	_show(logs, _paint("bark", Color(1.25, 1.15, 1.0), 1.0, "bark_n"))
+
+
+## A round, tapering, slightly knobbly length of tree with a sawn end.
+func _trunk(tool: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, round: int, bend := Vector3.ZERO, rings := 5) -> void:
+	var on := (b - a).normalized()
+	var side := on.cross(Vector3.UP if absf(on.y) < 0.9 else Vector3.BACK).normalized()
+	var up := side.cross(on)
+	var luck := _rng.randf() * 9.0
+	var last: Array[Vector3] = []
+	for ring in rings + 1:
+		var t := float(ring) / rings
+		var mid := a.lerp(b, t) + bend * sin(t * PI)
+		var r := lerpf(ra, rb, t)
+		if absf(on.y) > 0.9 and ring == 0:
+			r *= 1.55  # the spread of the roots
+		var now: Array[Vector3] = []
+		for k in round + 1:
+			var angle := TAU * (k % round) / round
+			var knob := 1.0 + 0.07 * sin(angle * 3.0 + luck + t * 4.0) + 0.04 * sin(angle * 5.0 - luck)
+			now.append(mid + (side * cos(angle) + up * sin(angle)) * r * knob)
+		if ring > 0:
+			var v0 := (t - 1.0 / rings) * a.distance_to(b) * 0.4
+			var v1 := t * a.distance_to(b) * 0.4
+			for k in round:
+				var u0 := float(k) / round
+				var u1 := float(k + 1) / round
+				_quad(tool, [last[k], now[k], now[k + 1], last[k + 1]], [Vector2(u0, v0), Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0)])
+		last = now
+	for k in round:
+		tool.set_uv(Vector2(0.4, 0.4))
+		for v: Vector3 in [b + bend * 0.0, last[k + 1], last[k]]:
+			tool.add_vertex(v)
+
+
+func _bales() -> void:
+	var square := _tool(true)
+	var round := _tool()
+	for line in RaceCountry.LINES:
+		for part: Array in line.parts:
+			if part[2] == &"bales":
+				var x: float = part[0] + 1.2
+				while x < part[1]:
+					var at := _on_ground(x, line.s + 0.55, part[3] * 0.5 - 0.03)
+					_box(square, Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.05, 0.05)), at), Vector3(2.34, part[3], 1.15), 0.9, Color.WHITE * _rng.randf_range(0.85, 1.1))
+					x += 2.4
+	for thing in country.things:
+		if thing.kind == &"bale":
+			var at := _on_ground(thing.x, thing.s, 0.68)
+			var on := Vector3(cos(thing.turn), 0, sin(thing.turn)) * 0.62
+			_trunk(round, at - on, at + on, 0.75, 0.75, 18, Vector3.ZERO, 1)
+			_trunk(round, at + on, at - on, 0.75, 0.75, 18, Vector3.ZERO, 1)
+	_show(square, _paint("straw"))
+	_show(round, _paint("straw", Color(0.95, 0.93, 0.9), 2.0))
+
+
+# --- Water ------------------------------------------------------------------------------------
+
+func _water() -> void:
+	var tool := _tool()
+	var x := -RaceCountry.HALF - 24.0
+	while x < RaceCountry.HALF + 24.0:
+		for strip: Array in [[RaceCountry.brook(x), RaceCountry.brook(x + 3.0), 2.7, -0.42], [1071.0, 1071.0, 11.5, -0.33]]:
+			var bank0: float = country.height(x, strip[0] - 14.0 if strip[2] > 5.0 else strip[0] - 3.4)
+			var bank1: float = country.height(x + 3.0, strip[1] - 14.0 if strip[2] > 5.0 else strip[1] - 3.4)
+			if strip[2] > 5.0:
+				bank0 = country.height(x, 1071.0) + 0.55
+				bank1 = country.height(x + 3.0, 1071.0) + 0.55
+			var a := RaceCountry.world(x, strip[0], bank0 + strip[3])
+			var b := RaceCountry.world(x + 3.0, strip[1], bank1 + strip[3])
+			var w := Vector3(0, 0, strip[2])
+			_quad(tool, [a + w, a - w, b - w, b + w], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+		x += 3.0
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://race/water.gdshader")
+	paint.set_shader_parameter("macro_tex", _macro)
+	tool.generate_normals()
+	var node := MeshInstance3D.new()
+	node.mesh = tool.commit()
+	node.material_override = paint
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+# --- Trees ------------------------------------------------------------------------------------
+
+const ROW_OF := {"lime": 0, "beech": 1, "oak": 2, "birch": 3}
+
+func _crowns(spots: Array[Transform3D], picks: PackedColorArray, trim := 1.0) -> void:
+	# Farthest from the start first, so nearer ones are drawn over them.
+	var order := range(spots.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return spots[a].origin.z < spots[b].origin.z)
+	var sorted: Array[Transform3D] = []
+	var colours := PackedColorArray()
+	for i: int in order:
+		sorted.append(spots[i])
+		colours.append(picks[i])
+	var card := _tool()
+	_quad(card, [Vector3(-0.5, 0, 0), Vector3(-0.5, 1, 0), Vector3(0.5, 1, 0), Vector3(0.5, 0, 0)], [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)])
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://race/tree.gdshader")
+	paint.set_shader_parameter("sheet", load("res://assets/arena/trees_a.webp"))
+	paint.set_shader_parameter("trim", trim)
+	var node := _spread(card.commit(), sorted, paint, colours, false)
+	node.custom_aabb = AABB(Vector3(-2000, -100, -3000), Vector3(4000, 300, 6000))
+
+
+func _wood() -> void:
+	var trunks := _tool()
+	var shade := _tool()
+	var spots: Array[Transform3D] = []
+	var picks := PackedColorArray()
+	for thing in country.things:
+		if thing.kind != &"trunk" and thing.kind != &"oak":
+			continue
+		var alone: bool = thing.kind == &"oak"
+		var foot := _on_ground(thing.x, thing.s, -0.15)
+		var tall := _rng.randf_range(5.5, 8.0) if not alone else 4.6
+		var bend := Vector3(_rng.randf_range(-0.35, 0.35), 0, _rng.randf_range(-0.3, 0.3))
+		var top := foot + Vector3(_rng.randf_range(-0.6, 0.6), tall, _rng.randf_range(-0.5, 0.5))
+		_trunk(trunks, foot, top, thing.r, thing.r * 0.62, 9, bend)
+		for bough in (5 if alone else 3):
+			var turn := _rng.randf() * TAU
+			var from := foot.lerp(top, _rng.randf_range(0.62, 0.98)) + bend * 0.4
+			_trunk(trunks, from, from + Vector3(cos(turn) * 2.6, _rng.randf_range(1.8, 3.6), sin(turn) * 2.6), thing.r * 0.42, thing.r * 0.12, 5, Vector3(0, -0.2, 0), 3)
+		var crown := _rng.randf_range(12.0, 16.0) if not alone else 15.0
+		spots.append(Transform3D(Basis.from_scale(Vector3(crown * 0.80, crown, crown * 0.80)), foot + Vector3.UP * (tall * 0.42)))
+		var row: int = [0, 2, 1, 2, 0][_rng.randi() % 5]
+		picks.append(Color(_rng.randi() % 6, row, _rng.randf(), _rng.randf_range(0.7, 0.95)))
+		# What the crown keeps the sun from.
+		for blob in (5 if alone else 3):
+			var at := top + Vector3(_rng.randf_range(-3.4, 3.4), _rng.randf_range(0.5, 5.0), _rng.randf_range(-3.4, 3.4))
+			_leaf_shadow(shade, at, _rng.randf_range(1.2, 2.3))
+	_show(trunks, _paint("bark", Color.WHITE, 1.0, "bark_n"))
+	var plain := StandardMaterial3D.new()
+	plain.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var node := _show(shade, plain)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_crowns(spots, picks, 0.80)
+
+
+func _leaf_shadow(tool: SurfaceTool, at: Vector3, r: float) -> void:
+	for i in 16:
+		var spot := at + Vector3(_rng.randfn(0, 0.55), _rng.randfn(0, 0.4), _rng.randfn(0, 0.55)) * r
+		var a := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.5, 0.5), _rng.randf_range(-1, 1)).normalized() * r * 0.36
+		var b := a.cross(Vector3.UP + Vector3(_rng.randf(), 0, _rng.randf())).normalized() * r * 0.36
+		for v: Vector3 in [spot - a, spot + b, spot + a]:
+			tool.set_uv(Vector2.ZERO)
+			tool.add_vertex(v)
+
+
+## Hedgerow oaks and copses between here and the fog.
+func _far_trees() -> void:
+	var spots: Array[Transform3D] = []
+	var picks := PackedColorArray()
+	var add := func(x: float, s: float, tall: float, small := false) -> void:
+		spots.append(Transform3D(Basis.from_scale(Vector3(tall * 0.72, tall, tall * 0.72)), _on_ground(x, s, -0.5 - tall * 0.03)))
+		picks.append(Color(_rng.randi() % 6, [0, 2, 1, 2, 3][_rng.randi() % 5], _rng.randf(), _rng.randf_range(0.75, 1.0)))
+	for side: float in [-1.0, 1.0]:
+		var s := -60.0
+		while s < 1330.0:
+			if not RaceCountry.in_wood(s):
+				add.call(side * _rng.randf_range(RaceCountry.HALF + 3.0, RaceCountry.HALF + 7.0), s, _rng.randf_range(7.0, 13.0))
+			s += _rng.randf_range(9.0, 48.0)
+	# The wood goes on to both sides.
+	for i in 170:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		add.call(side * (RaceCountry.HALF + 10.0 + 150.0 * pow(_rng.randf(), 1.6)), _rng.randf_range(684.0, 826.0), _rng.randf_range(11.0, 17.0))
+	# Along the edges of the fields drawn in land.gdshader.
+	for i in (260 if light else 460):
+		var cell := Vector2(_rng.randi_range(-7, 7), _rng.randi_range(-17, 2))
+		var along := _rng.randf()
+		var q := (cell + (Vector2(along, 0) if _rng.randf() < 0.5 else Vector2(0, along))) * Vector2(150.0, 115.0)
+		var p := Vector2(0.97 * q.x + 0.24 * q.y, -0.24 * q.x + 0.97 * q.y)
+		if absf(p.x) > RaceCountry.HALF + 14.0 and -p.y > -120.0:
+			add.call(p.x, -p.y, _rng.randf_range(6.0, 14.0))
+	for i in 26:
+		var middle := Vector2(_rng.randf_range(90.0, 600.0) * (1.0 if _rng.randf() < 0.5 else -1.0), _rng.randf_range(100.0, 1900.0))
+		for k in 9:
+			add.call(middle.x + _rng.randfn(0, 14.0), middle.y + _rng.randfn(0, 9.0), _rng.randf_range(9.0, 15.0))
+	_crowns(spots, picks)
+
+
+# --- Churches ---------------------------------------------------------------------------------
+
+func _churches() -> void:
+	var stone := _tool(true)
+	var roof := _tool(true)
+	var dark := _tool(true)
+	_church(stone, roof, dark, Vector3(0, 0, -1354.0), 0.0, 27.0, 1.25)
+	_church(stone, roof, dark, Vector3(-14, 0, 62.0), PI, 0.0)
+	for house: Array in [[-58, 1262, 0.3], [-49, 1300, -0.2], [54, 1276, -0.5], [63, 1312, 0.4], [46, 1330, 0.1], [-62, 1336, 0.8]]:
+		_cottage(stone, roof, dark, house[0], house[1], house[2])
+	# The wall round the churchyard, and the stones in it.
+	var graves := _tool(true)
+	for i in 42:
+		var x := _rng.randf_range(-30.0, 30.0)
+		var s := _rng.randf_range(1326.0, 1352.0)
+		if absf(x) < 8.0:
+			continue
+		var tall := _rng.randf_range(0.7, 1.2)
+		_box(graves, Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.2, 0.2)) * Basis(Vector3.BACK, _rng.randf_range(-0.12, 0.12)) * Basis(Vector3.RIGHT, _rng.randf_range(-0.14, 0.14)), _on_ground(x, s, tall * 0.42)), Vector3(_rng.randf_range(0.5, 0.75), tall, 0.13), 0.8, Color.WHITE * _rng.randf_range(0.7, 1.15))
+	_show(graves, _paint("church"))
+	_show(stone, _paint("church", Color.WHITE, 0.42))
+	_show(roof, _paint("slates", Color.WHITE, 0.45))
+	var night := StandardMaterial3D.new()
+	night.albedo_color = Color(0.035, 0.037, 0.042)
+	night.roughness = 0.35
+	_show(dark, night)
+
+
+func _church(stone: SurfaceTool, roof: SurfaceTool, dark: SurfaceTool, at: Vector3, turn: float, spire: float, size := 1.0) -> void:
+	at.y = country.height(at.x, -at.z) - 0.4
+	var place := Transform3D(Basis(Vector3.UP, turn) * size, at)
+	var box := func(tool: SurfaceTool, spot: Vector3, size: Vector3, shade := 1.0) -> void:
+		_box(tool, place * Transform3D(Basis(), spot), size, 1.0, Color(shade, shade, shade))
+	# The tower in three stages, each a little narrower, with a string course at every step.
+	box.call(stone, Vector3(0, 6.0, 0), Vector3(8.0, 12.0, 8.0))
+	box.call(stone, Vector3(0, 12.15, 0), Vector3(8.4, 0.35, 8.4), 1.15)
+	box.call(stone, Vector3(0, 16.0, 0), Vector3(7.6, 8.0, 7.6))
+	box.call(stone, Vector3(0, 20.1, 0), Vector3(8.0, 0.35, 8.0), 1.15)
+	box.call(stone, Vector3(0, 23.4, 0), Vector3(7.2, 6.8, 7.2))
+	box.call(stone, Vector3(0, 26.9, 0), Vector3(7.9, 0.45, 7.9), 1.15)
+	for side in 4:
+		var around := Basis(Vector3.UP, side * PI / 2.0)
+		for i in 5:
+			_box(stone, place * Transform3D(around, around * Vector3(-3.0 + i * 1.5, 27.6, 3.6)), Vector3(0.85, 1.0, 0.4), 1.0)
+		for edge: float in [-1.0, 1.0]:
+			# Clasping buttresses, stepping in as they go up.
+			_box(stone, place * Transform3D(around, around * Vector3(edge * 3.55, 5.5, 4.35)), Vector3(0.95, 11.0, 0.9), 1.0)
+			_box(stone, place * Transform3D(around, around * Vector3(edge * 3.45, 14.0, 4.1)), Vector3(0.85, 7.0, 0.6), 1.0)
+			_arch(dark, place * Transform3D(around, around * Vector3(edge * 1.35, 21.3, 3.64)), 1.05, 3.6)
+		_arch(dark, place * Transform3D(around, around * Vector3(0, 14.5, 3.84)), 0.8, 2.4)
+		_box(stone, place * Transform3D(around, around * Vector3(3.5, 28.6, 3.5)), Vector3(0.6, 3.0, 0.6), 1.0)
+	_arch(dark, place * Transform3D(Basis(), Vector3(0, 0.6, 4.05)), 2.2, 4.4)
+	_arch(dark, place * Transform3D(Basis(), Vector3(0, 6.8, 4.05)), 2.4, 4.6)
+	if spire > 0.0:
+		var last: Array[Vector3] = []
+		for k in 9:
+			var angle := TAU * (k + 0.5) / 8.0
+			last.append(Vector3(cos(angle), 0, sin(angle)) * 3.5 + Vector3.UP * 27.0)
+		var tip := Vector3.UP * (27.0 + spire)
+		for band in 6:
+			var t0 := band / 6.0
+			var t1 := (band + 1) / 6.0
+			var tone := Color.WHITE * (1.0 if band % 2 == 0 else 0.93)
+			for k in 8:
+				_quad(stone, [place * last[k + 1].lerp(tip, t0), place * last[k + 1].lerp(tip, t1), place * last[k].lerp(tip, t1), place * last[k].lerp(tip, t0)],
+						[Vector2(k * 2.7, spire * (1 - t0)), Vector2(k * 2.7, spire * (1 - t1)), Vector2(k * 2.7 + 2.7 * (1 - t1), spire * (1 - t1)), Vector2(k * 2.7 + 2.7 * (1 - t0), spire * (1 - t0))], [tone, tone, tone, tone])
+		_box(dark, place * Transform3D(Basis(), tip + Vector3.UP * 0.8), Vector3(0.09, 2.2, 0.09))
+		_box(dark, place * Transform3D(Basis(), tip + Vector3.UP * 1.3), Vector3(0.9, 0.09, 0.09))
+	# Nave and aisles behind it.
+	box.call(stone, Vector3(0, 4.6, -16.0), Vector3(8.6, 9.2, 24.0))
+	box.call(stone, Vector3(0, 2.6, -16.0), Vector3(16.5, 5.2, 20.0))
+	_gable(roof, stone, place * Transform3D(Basis(), Vector3(0, 9.2, -16.0)), Vector3(9.4, 5.2, 24.4))
+	for edge: float in [-1.0, 1.0]:
+		var a := Vector3(edge * 8.7, 5.0, -5.8)
+		var b := Vector3(edge * 4.3, 7.4, -5.8)
+		var long := Vector3(0, 0, -20.4)
+		var corners: Array[Vector3] = [place * a, place * b, place * (b + long), place * (a + long)]
+		if edge > 0.0:
+			corners.reverse()
+		_quad(roof, corners, [Vector2(0, 5), Vector2(0, 0), Vector2(20, 0), Vector2(20, 5)])
+		_arch(dark, place * Transform3D(Basis(), Vector3(edge * 6.2, 1.4, -5.95)), 1.2, 2.6)
+		for i in 5:
+			_arch(dark, place * Transform3D(Basis(Vector3.UP, edge * PI / 2.0), Vector3(edge * 8.3, 1.4, -8.0 - i * 4.0)), 1.3, 2.8)
+
+
+## A pointed window or door, a finger's width before the wall.
+func _arch(tool: SurfaceTool, at: Transform3D, wide: float, tall: float) -> void:
+	var rim: Array[Vector3] = [Vector3(-wide / 2, 0, 0), Vector3(-wide / 2, tall * 0.62, 0), Vector3(-wide * 0.36, tall * 0.82, 0), Vector3(0, tall, 0),
+		Vector3(wide * 0.36, tall * 0.82, 0), Vector3(wide / 2, tall * 0.62, 0), Vector3(wide / 2, 0, 0)]
+	for i in rim.size() - 1:
+		tool.set_uv(Vector2.ZERO)
+		for v: Vector3 in [Vector3(0, tall * 0.4, 0), rim[i], rim[i + 1]]:
+			tool.add_vertex(at * v)
+	tool.set_uv(Vector2.ZERO)
+	for v: Vector3 in [Vector3(0, tall * 0.4, 0), rim[-1], rim[0]]:
+		tool.add_vertex(at * v)
+
+
+func _gable(roof: SurfaceTool, stone: SurfaceTool, at: Transform3D, size: Vector3) -> void:
+	var x := size.x * 0.5
+	var z := size.z * 0.5
+	var slant := Vector2(x, size.y).length()
+	for edge: float in [-1.0, 1.0]:
+		var corners: Array[Vector3] = [at * Vector3(edge * (x + 0.25), -0.25, z), at * Vector3(0, size.y, z), at * Vector3(0, size.y, -z), at * Vector3(edge * (x + 0.25), -0.25, -z)]
+		if edge > 0.0:
+			corners.reverse()
+		_quad(roof, corners, [Vector2(0, slant), Vector2(0, 0), Vector2(size.z, 0), Vector2(size.z, slant)])
+		stone.set_color(Color.WHITE)
+		var end: Array[Vector3] = [Vector3(-x + 0.4, 0, edge * (z - 0.25)), Vector3(0, size.y - 0.2, edge * (z - 0.25)), Vector3(x - 0.4, 0, edge * (z - 0.25))]
+		if edge < 0.0:
+			end.reverse()
+		for v in end:
+			stone.set_uv(Vector2(v.x, -v.y))
+			stone.add_vertex(at * v)
+
+
+func _cottage(stone: SurfaceTool, roof: SurfaceTool, dark: SurfaceTool, x: float, s: float, turn: float) -> void:
+	var place := Transform3D(Basis(Vector3.UP, turn + PI / 2.0), _on_ground(x, s, -0.5))
+	_box(stone, place * Transform3D(Basis(), Vector3(0, 2.6, 0)), Vector3(6.4, 5.2, 11.0), 1.0, Color.WHITE * _rng.randf_range(0.85, 1.25))
+	_gable(roof, stone, place * Transform3D(Basis(), Vector3(0, 5.2, 0)), Vector3(6.6, 3.4, 11.4))
+	for end: float in [-1.0, 1.0]:
+		_box(stone, place * Transform3D(Basis(), Vector3(0, 9.0, end * 4.7)), Vector3(0.8, 2.0, 1.2), 1.0, Color.WHITE * 0.8)
+		for row in 2:
+			for i in 3:
+				_box(dark, place * Transform3D(Basis(), Vector3(end * 3.2, 1.6 + row * 2.3, -3.4 + i * 3.4)), Vector3(0.06, 1.1, 0.95))
+
+
+# --- People -----------------------------------------------------------------------------------
+
+func _people() -> void:
+	var places: Array[Vector2] = []
+	for i in 95:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		places.append(Vector2(side * (10.5 + 7.0 * pow(_rng.randf(), 2.0)), _rng.randf_range(1226.0, 1312.0)))
+	for i in 24:
+		places.append(Vector2(_rng.randf_range(-24.0, 24.0), _rng.randf_range(1308.0, 1318.0)))
+	for i in 22:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		places.append(Vector2(side * _rng.randf_range(13.0, 24.0), _rng.randf_range(-14.0, 26.0)))
+	# Whoever walked out to a fence stands beside it, well to the side.
+	for line in RaceCountry.LINES.slice(0, 13):
+		for i in _rng.randi_range(1, 5):
+			var side := -1.0 if _rng.randf() < 0.5 else 1.0
+			places.append(Vector2(side * _rng.randf_range(31.0, 34.0), line.s + _rng.randf_range(3.5, 9.0)))
+	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y > b.y)
+	var spots: Array[Transform3D] = []
+	var picks := PackedColorArray()
+	for at in places:
+		spots.append(Transform3D(Basis.from_scale(Vector3(1.328, 2.0, 1.328) * _rng.randf_range(0.88, 0.98)), _on_ground(at.x, at.y, -0.03)))
+		picks.append(Color(18 + _rng.randi() % 9, _rng.randf(), _rng.randf_range(0.8, 1.05), 0))
+	crowd = ShaderMaterial.new()
+	crowd.shader = load("res://assets/arena/people.gdshader")
+	crowd.set_shader_parameter("sheet", load("res://assets/arena/people.webp"))
+	crowd.set_shader_parameter("dye", load("res://assets/arena/people_dye.webp"))
+	crowd.set_shader_parameter("evening", 0.8)
+	crowd.set_shader_parameter("light", Vector3(0.82, 0.84, 0.88))
+	crowd.set_shader_parameter("clapping", 0.2)
+	var card := _tool()
+	_quad(card, [Vector3(-0.5, 0, 0), Vector3(-0.5, 1, 0), Vector3(0.5, 1, 0), Vector3(0.5, 0, 0)], [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)])
+	_spread(card.commit(), spots, crowd, picks, false)
+
+
+## Red on the right, white on the left: the way in at the finish, and the two at the last fence.
+func _flags() -> void:
+	var poles := _tool()
+	var cloth := _tool()
+	for pair: Array in [[-8.0, 1296.0], [8.0, 1296.0], [-13.0, 1215.4], [13.0, 1215.4], [-13.0, 0.0], [13.0, 0.0]]:
+		var foot := _on_ground(pair[0], pair[1])
+		_beam(poles, foot, foot + Vector3.UP * 3.4, Vector2(0.05, 0.05), Color(1.3, 1.3, 1.25))
+		var c := Color(0.62, 0.035, 0.03) if pair[0] > 0.0 else Color(0.82, 0.82, 0.78)
+		var a := foot + Vector3(0.03, 3.35, 0)
+		for i in 4:
+			var u := Vector3(0.2, -0.02, 0.05 * (1 if i % 2 == 0 else -1))
+			_quad(cloth, [a + Vector3.DOWN * 0.55, a, a + u, a + u + Vector3.DOWN * 0.55], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [c, c, c, c])
+			a += u
+	_show(poles, _paint("timber"))
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.roughness = 0.9
+	_show(cloth, paint)
