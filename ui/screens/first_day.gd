@@ -27,7 +27,6 @@ var _shade: ColorRect
 var _clock := 0.0
 var _turning_back := false
 var _waiting := false
-var _marker: Control
 
 
 func _ready() -> void:
@@ -59,10 +58,10 @@ func _ready() -> void:
 	_button.pressed.connect(ride_off)
 	add_child(_button)
 
-	_marker = NextMarker.new()
-	_marker.horse = horse
-	add_child(_marker)
-	move_child(_marker, 0)
+	var marker := NextMarker.new()
+	marker.horse = horse
+	add_child(marker)
+	move_child(marker, 0)
 
 	for gate: String in ["Start", "Finish"]:
 		(arena.get_node("Course/" + gate) as Node3D).visible = false
@@ -104,7 +103,8 @@ func _on_jump(result: Dictionary) -> void:
 	elif step in [Step.TO_WALL, Step.AGAIN] and result.fence == arena.fences[1]:
 		step = Step.OVER
 		_clock = 0.0
-		_marker.visible = false
+		# Nothing left to point at.
+		horse.eyes_on = null
 		_say("She's over. Give her a pat: Space.", "She's over. Give her a pat: tap Jump.")
 
 
@@ -112,6 +112,8 @@ func _on_refused(fence: Node3D, _reason: StringName) -> void:
 	if fence == arena.fences[1] and step in [Step.TO_WALL, Step.AGAIN]:
 		step = Step.STOPPED
 		_clock = 0.0
+		# Her ears say where she is looking; the number would sit under the words.
+		horse.eyes_on = null
 		_say("She's stopped. Don't pull her about.\nRub her neck: Space.",
 			"She's stopped. Don't pull her about.\nRub her neck with your thumb.")
 	elif step == Step.FIRST_FENCE:
