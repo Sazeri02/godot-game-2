@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bkv7h23aygeog"
-path="res://.godot/imported/plants.webp-b6f4de2f25b94ccedcb472fc44df029c.ctex"
+uid="uid://dmi7swlb5qmyw"
+path="res://.godot/imported/dressing.webp-8ba2c128d42d407c8c030eec7779b872.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/arena/evening/plants.webp"
-dest_files=["res://.godot/imported/plants.webp-b6f4de2f25b94ccedcb472fc44df029c.ctex"]
+source_file="res://assets/arena/evening/dressing.webp"
+dest_files=["res://.godot/imported/dressing.webp-8ba2c128d42d407c8c030eec7779b872.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
