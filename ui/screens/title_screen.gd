@@ -11,9 +11,6 @@ const Catch := preload("res://ui/catch_ride.gd")
 const Credits := preload("res://ui/screens/credits_screen.gd")
 const Touch := preload("res://ui/touch.gd")
 
-## The race over open country, once there is one.
-var race := false
-
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -36,8 +33,7 @@ func _ready() -> void:
 
 	var first := _row(column, "Ride Bramble", true)
 	first.pressed.connect(ride_pressed.emit)
-	if race:
-		_row(column, "Church to church", true).pressed.connect(race_pressed.emit)
+	_row(column, "Church to church", true).pressed.connect(race_pressed.emit)
 	for id: StringName in Catch.HORSES:
 		var about: Dictionary = Catch.HORSES[id]
 		_row(column, "Ride %s for %s" % [about.name, about.by]).pressed.connect(catch_pressed.emit.bind(id))
