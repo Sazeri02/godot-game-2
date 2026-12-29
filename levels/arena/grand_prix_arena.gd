@@ -9,6 +9,7 @@ const FenceScene := preload("res://levels/jumps/jump_fence.tscn")
 const SURROUNDS := {
 	"ashbourne": "res://assets/arena/arena_surround.tscn",
 	"floodlit": "res://assets/arena/night/night_surround.tscn",
+	"evening": "res://assets/arena/evening/evening_surround.tscn",
 }
 const HALF_X := 40.0
 const HALF_Z := 30.0

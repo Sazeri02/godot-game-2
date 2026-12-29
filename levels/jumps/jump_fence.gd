@@ -143,9 +143,10 @@ func _build_dressing() -> void:
 		flag.position = Vector3(side * x, 1.8, 0)
 		flag.scale.x = side
 		add_child(flag)
-		var planter := FenceKit.planter(number, accent)
-		planter.position = Vector3(side * 2.95, 0, 0)
-		add_child(planter)
+		if FenceKit.small_planters:
+			var planter := FenceKit.planter(number, accent)
+			planter.position = Vector3(side * 2.95, 0, 0)
+			add_child(planter)
 	var board := FenceKit.number_board(str(number) + element, accent)
 	# The second part of a combination has its board closer in.
 	board.position = Vector3(x + 0.85, 0, 0.2 if element == "B" or element == "C" else 0.6)
