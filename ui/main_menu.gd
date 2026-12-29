@@ -22,6 +22,7 @@ const School := preload("res://levels/courses/school.gd")
 const SchoolLesson := preload("res://ui/screens/school_lesson.gd")
 const FreeRide := preload("res://ui/screens/free_ride.gd")
 const Phone := preload("res://ui/phone.gd")
+const HorsesScreen := preload("res://ui/screens/horses_screen.gd")
 const PracticeScreen := preload("res://ui/screens/practice_screen.gd")
 const OpeningCard := preload("res://ui/screens/opening_card.gd")
 const FirstDay := preload("res://ui/screens/first_day.gd")
@@ -153,8 +154,23 @@ func show_title() -> void:
 	var title := TitleScreen.new()
 	title.jumpoff_pressed.connect(show_jumpoff)
 	title.practice_pressed.connect(show_practice)
-	title.story_pressed.connect(show_opening)
+	title.horses_pressed.connect(show_horses)
 	_ui.add_child(title)
+
+
+## Bramble and whoever is next to her, by the rail of the evening ring.
+func show_horses() -> void:
+	course = Jumpoff.course()
+	course.fences = []
+	_load_arena()
+	for gate: String in ["Start", "Finish"]:
+		(arena.get_node("Course/" + gate) as Node3D).visible = false
+	var screen := HorsesScreen.new()
+	screen.arena = arena
+	screen.ride_pressed.connect(show_jumpoff)
+	screen.story_pressed.connect(show_opening)
+	screen.back_pressed.connect(show_title)
+	_ui.add_child(screen)
 
 
 func show_practice() -> void:
@@ -739,7 +755,7 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is JumpoffCard and c.verdict.is_empty() or c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom):
+			func(c: Node) -> bool: return c is JumpoffCard and c.verdict.is_empty() or c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom or c is HorsesScreen):
 		get_viewport().set_input_as_handled()
 		if _is_jumpoff():
 			_again()
