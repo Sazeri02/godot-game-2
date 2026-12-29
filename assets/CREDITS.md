@@ -17,21 +17,91 @@ Every third-party asset in `assets/`, with creator, source and licence. CC-BY en
 | `arena/sand_*.jpg` | Poly Haven | [Dense Sand](https://polyhaven.com/a/dense_sand) | CC0 | Resized |
 | `arena/turf_*.jpg` | ambientCG | [Grass 004](https://ambientcg.com/view?id=Grass004) | CC0 | Re-encoded |
 | Concrete in `arena/structures.glb`, brick in `fences/fence_parts.glb` | Poly Haven | [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02), [Brick Wall 006](https://polyhaven.com/a/brick_wall_006) | CC0 | Resized |
-| `audio/`: Hooves (sand layer), landing | bruno.auzet | [Freesound 539175](https://freesound.org/s/539175/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Pole fall 1 | Manim8 | [Freesound 577455](https://freesound.org/s/577455/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Pole fall 2 | EugeneEverett | [Freesound 596484](https://freesound.org/s/596484/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Pole rattle | agaisgsbs | [Freesound 803551](https://freesound.org/s/803551/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Snort 1, 2 | bruno.auzet | [Freesound 538697](https://freesound.org/s/538697/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Snort 3 | craigsmith | [Freesound 437111](https://freesound.org/s/437111/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Breath | metaepitome | [Freesound 275388](https://freesound.org/s/275388/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Heavy landing, take-off, tack, neck-stroking, sliding and rolling-rail sounds | Made for this game | Synthesised | Own work | Short cheers are cut from the cheer and applause below |
+| `audio/`: horse snort 2.wav | ERH | [Freesound 32043](https://freesound.org/s/32043/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: 20070918.galloping.horse.wav | dobroide | [Freesound 41180](https://freesound.org/s/41180/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: Farrier - Hammering Horseshoe | SilverPadfoot | [Freesound 180238](https://freesound.org/s/180238/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: Farrier - Hammering Horseshoe | SilverPadfoot | [Freesound 180243](https://freesound.org/s/180243/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: Haarapääsky, laulu, kesä / A swallow, barn swallow singing on a wire, some distant other birds in the bg | YleArkisto | [Freesound 267269](https://freesound.org/s/267269/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: Horse Nicker 2.wav | GoodListener | [Freesound 322449](https://freesound.org/s/322449/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: Horse Snort 2.wav | GoodListener | [Freesound 322454](https://freesound.org/s/322454/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: latch_close (2).flac | Troutpack | [Freesound 590114](https://freesound.org/s/590114/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: Horse In Harness | Thimblerig | [Freesound 642555](https://freesound.org/s/642555/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: Mumbling crowd - people talking background sound | imagefilm.berlin | [Freesound 746444](https://freesound.org/s/746444/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: Wood Pigeon in the Rain | naturenotesuk | [Freesound 816581](https://freesound.org/s/816581/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | 200221-WeanBekker | [Freesound 543699](https://freesound.org/s/543699/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | 5ro4 | [Freesound 701275](https://freesound.org/s/701275/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Adielees9 | [Freesound 331167](https://freesound.org/s/331167/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Alexbuk | [Freesound 391794](https://freesound.org/s/391794/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | AlexTerziyski | [Freesound 754955](https://freesound.org/s/754955/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | anagar | [Freesound 267930](https://freesound.org/s/267930/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Awesoman | [Freesound 129344](https://freesound.org/s/129344/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Bansemer | [Freesound 160494](https://freesound.org/s/160494/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | BeeProductive | [Freesound 383160](https://freesound.org/s/383160/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | benfree | [Freesound 130568](https://freesound.org/s/130568/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Breviceps | [Freesound 462362](https://freesound.org/s/462362/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | bruno.auzet | [Freesound 714265](https://freesound.org/s/714265/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | CaptainVideo890 | [Freesound 106237](https://freesound.org/s/106237/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | CHallSmith | [Freesound 870627](https://freesound.org/s/870627/), [Freesound 870630](https://freesound.org/s/870630/), [Freesound 870634](https://freesound.org/s/870634/), [Freesound 870651](https://freesound.org/s/870651/), [Freesound 870717](https://freesound.org/s/870717/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | ChristopherJngs | [Freesound 861370](https://freesound.org/s/861370/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | craigsmith | [Freesound 479679](https://freesound.org/s/479679/), [Freesound 479792](https://freesound.org/s/479792/), [Freesound 480774](https://freesound.org/s/480774/), [Freesound 481831](https://freesound.org/s/481831/), [Freesound 481925](https://freesound.org/s/481925/), [Freesound 486219](https://freesound.org/s/486219/), [Freesound 486294](https://freesound.org/s/486294/), [Freesound 675056](https://freesound.org/s/675056/), [Freesound 675421](https://freesound.org/s/675421/), [Freesound 675425](https://freesound.org/s/675425/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | cyoung510 | [Freesound 522330](https://freesound.org/s/522330/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | D4XX | [Freesound 607224](https://freesound.org/s/607224/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | deadrobotmusic | [Freesound 610008](https://freesound.org/s/610008/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | deleted_user_2104797 | [Freesound 324897](https://freesound.org/s/324897/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | DrFahrts | [Freesound 848369](https://freesound.org/s/848369/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Duasun | [Freesound 321889](https://freesound.org/s/321889/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Elements-Library | [Freesound 683788](https://freesound.org/s/683788/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | EpicWizard | [Freesound 345312](https://freesound.org/s/345312/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | felix.blume | [Freesound 705299](https://freesound.org/s/705299/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | freemaster2 | [Freesound 670176](https://freesound.org/s/670176/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Garuda1982 | [Freesound 531429](https://freesound.org/s/531429/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | genghisattenborough | [Freesound 744595](https://freesound.org/s/744595/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | IENBA | [Freesound 488472](https://freesound.org/s/488472/), [Freesound 536187](https://freesound.org/s/536187/), [Freesound 851733](https://freesound.org/s/851733/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | itmightgetloud | [Freesound 829456](https://freesound.org/s/829456/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Joao_Janz | [Freesound 504383](https://freesound.org/s/504383/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | jonccox | [Freesound 231317](https://freesound.org/s/231317/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | JORDI77RS | [Freesound 611604](https://freesound.org/s/611604/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | klakmart | [Freesound 108276](https://freesound.org/s/108276/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | KrystianPawlowski | [Freesound 584891](https://freesound.org/s/584891/), [Freesound 584894](https://freesound.org/s/584894/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Kubuzz | [Freesound 347036](https://freesound.org/s/347036/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | kyles | [Freesound 451942](https://freesound.org/s/451942/), [Freesound 451958](https://freesound.org/s/451958/), [Freesound 637241](https://freesound.org/s/637241/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | leo153 | [Freesound 535629](https://freesound.org/s/535629/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | leonelmail | [Freesound 504626](https://freesound.org/s/504626/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Luisa_Sanchez | [Freesound 816802](https://freesound.org/s/816802/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | mhtaylor67 | [Freesound 126041](https://freesound.org/s/126041/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | michael_grinnell | [Freesound 464400](https://freesound.org/s/464400/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | mihnelis | [Freesound 868247](https://freesound.org/s/868247/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | mike_stranks | [Freesound 434847](https://freesound.org/s/434847/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | mrrap4food | [Freesound 619007](https://freesound.org/s/619007/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | NapierFreesound | [Freesound 710871](https://freesound.org/s/710871/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | nicoproson | [Freesound 862876](https://freesound.org/s/862876/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Nox_Sound | [Freesound 554128](https://freesound.org/s/554128/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | obbus | [Freesound 676730](https://freesound.org/s/676730/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Oscar de Ávila | [Freesound 139325](https://freesound.org/s/139325/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | pblzr | [Freesound 512874](https://freesound.org/s/512874/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | pluralz | [Freesound 735565](https://freesound.org/s/735565/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Profispiesser | [Freesound 550918](https://freesound.org/s/550918/), [Freesound 583057](https://freesound.org/s/583057/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | rabban625 | [Freesound 436461](https://freesound.org/s/436461/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | RealSquink | [Freesound 788015](https://freesound.org/s/788015/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | reg7783 | [Freesound 322192](https://freesound.org/s/322192/), [Freesound 322193](https://freesound.org/s/322193/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | rombart | [Freesound 316728](https://freesound.org/s/316728/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | RutgerMuller | [Freesound 104013](https://freesound.org/s/104013/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | semccab | [Freesound 154399](https://freesound.org/s/154399/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | serøutōnin--deprivəd | [Freesound 854489](https://freesound.org/s/854489/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | ShangusBurger | [Freesound 763880](https://freesound.org/s/763880/), [Freesound 763884](https://freesound.org/s/763884/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Sheyvan | [Freesound 521675](https://freesound.org/s/521675/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | SoundsForHim | [Freesound 395567](https://freesound.org/s/395567/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | swiftoid | [Freesound 182504](https://freesound.org/s/182504/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | tomstales | [Freesound 413070](https://freesound.org/s/413070/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Topschool | [Freesound 443214](https://freesound.org/s/443214/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | trezz77 | [Freesound 546676](https://freesound.org/s/546676/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | unfa | [Freesound 857862](https://freesound.org/s/857862/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Vrymaa | [Freesound 734628](https://freesound.org/s/734628/), [Freesound 734668](https://freesound.org/s/734668/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | Wakerone | [Freesound 417554](https://freesound.org/s/417554/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | WhiteFire43 | [Freesound 641391](https://freesound.org/s/641391/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Ride, poles, stand and yard | zeteny_zpx | [Freesound 575904](https://freesound.org/s/575904/) | CC0 | Cut into short takes, filtered, levelled |
+| `audio/`: Loudspeaker of the next ring | Andy Minter (LibriVox) | [Some Experiences of an Irish R.M.](https://archive.org/details/some_experiences_of_irish_r_m_librivox) | Public domain | Short phrases, sent through a horn and off brick walls |
 | `audio/`: Bell | Hano_van_Dalen | [Freesound 767307](https://freesound.org/s/767307/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Gasp | ShangusBurger | [Freesound 763875](https://freesound.org/s/763875/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Gasp (big) | RadioCounseling | [Freesound 635110](https://freesound.org/s/635110/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Applause | Valerie-Vivegnis | [Freesound 862957](https://freesound.org/s/862957/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Cheer | AlaskaRobotics | [Freesound 221568](https://freesound.org/s/221568/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Crowd murmur | brunoboselli | [Freesound 634880](https://freesound.org/s/634880/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Birds | nick121087 | [Freesound 234315](https://freesound.org/s/234315/) | CC0 | Trimmed, filtered or layered |
 
 The low thud and the grass in the hoofbeats and the rushing air are synthesised. The farmyard, lorry park, grandstand, tents, boards, towers and fences are our own Blender models. All sponsor names are invented.
 

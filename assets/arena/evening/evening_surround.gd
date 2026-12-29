@@ -46,6 +46,12 @@ func _ready() -> void:
 		_dress.call_deferred()
 
 
+## Where people are, for the sound: [place, share of the crowd, how near the ring].
+func crowd_places() -> Array:
+	return [[Vector3(-31, 3, -6), 0.9, 0.4], [Vector3(-31, 3, 8), 0.9, 0.4], [Vector3(-14.4, 1.6, 21.5), 0.8, 0.8],
+		[Vector3(1, 1.6, 21.5), 0.8, 0.8], [Vector3(14.4, 1.6, 21.5), 0.8, 0.8], [Vector3(6, 1.6, -19), 0.4, 1.0], [Vector3(26, 1.6, 4), 0.35, 1.0]]
+
+
 func _exit_tree() -> void:
 	FenceKit.small_planters = true
 

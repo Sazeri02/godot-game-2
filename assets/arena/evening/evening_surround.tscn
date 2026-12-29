@@ -10,6 +10,7 @@ script = ExtResource("1")
 [node name="Audio" type="Node" parent="."]
 script = ExtResource("2")
 ambience_db = -5.0
+walled = true
 
 [node name="Life" type="Node3D" parent="."]
 script = ExtResource("3")
