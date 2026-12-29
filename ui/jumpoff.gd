@@ -86,7 +86,8 @@ static func draw(at_level := level()) -> Array:
 			"trouble": today[1], "splits": today[2], "time": today[2][-1] if today[2].size() > 0 else 0.0,
 			"form": all.slice(1, 1 + FORM).map(func(r: Array) -> int: return int(r[0]))})
 	order.shuffle()
-	if not guest.is_empty():
+	var visitor := visiting().duplicate()
+	if not visitor.is_empty():
 		# Five rows is what a phone has room for.
 		order.pop_back()
 	var you := {"you": true, "name": "You", "horse": Catch.about().get("name", "Bramble"),
@@ -94,11 +95,16 @@ static func draw(at_level := level()) -> Array:
 	# The first time you go last and know what you have to do.
 	var place := order.size() if at_level == 0 and best() == 0.0 else randi_range(0, order.size())
 	order.insert(place, you)
-	if not guest.is_empty():
-		var visitor := guest.duplicate()
+	if not visitor.is_empty():
 		visitor.guest = true
 		order.insert(place, visitor)
 	return order
+
+
+## The guest, if you are on the horse they rode. On any other it is no contest.
+static func visiting() -> Dictionary:
+	var on := Catch.id if Catch.id else HorseRoster.BRAMBLE
+	return guest if guest.get("horse_id", &"") == on else {}
 
 
 ## How you stand against the guest, whoever won the class.

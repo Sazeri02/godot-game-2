@@ -312,7 +312,11 @@ func show_challenge(guest: Dictionary) -> void:
 	# A time over other fences is no use to anybody.
 	card.stale = guest.version != Jumpoff.VERSION
 	Jumpoff.guest = {} if card.stale else guest
-	card.go_pressed.connect(show_jumpoff)
+	card.go_pressed.connect(func() -> void:
+		if guest.horse_id == HorseRoster.BRAMBLE:
+			show_jumpoff()
+		else:
+			show_catch(guest.horse_id))
 	card.learn_pressed.connect(start_first_day)
 	card.menu_pressed.connect(func() -> void:
 		Jumpoff.guest = {}
@@ -323,15 +327,17 @@ func show_challenge(guest: Dictionary) -> void:
 ## A button on the card after a round, to send that round to somebody.
 func _offer_send(card: Control, result: Dictionary) -> void:
 	var extra := card.find_child("Extra", true, false)
-	# A sent round is on Bramble until links can say which horse it was.
-	if not extra or result.get("eliminated", false) or Catch.id:
+	if not extra or result.get("eliminated", false):
 		return
-	var to: String = Jumpoff.guest.get("name", "")
+	var to: String = Jumpoff.visiting().get("name", "")
+	var on := Catch.id if Catch.id else HorseRoster.BRAMBLE
+	# As this round was ridden: the setting may have been changed since.
+	var easier := not (_horse as HorseController).body
 	var send := UIKit.button("Send it back to %s" % to if to else "Send this round")
 	send.pressed.connect(func() -> void:
 		var sending := SendCard.new()
-		sending.entry = {"name": "", "horse": "Bramble", "faults": result.faults, "time": result.time,
-			"splits": result.get("splits", [])}
+		sending.entry = {"name": "", "horse": Challenge.horse_name(on), "horse_id": on, "easier": easier,
+			"faults": result.faults, "time": result.time, "splits": result.get("splits", [])}
 		sending.course_version = Jumpoff.VERSION
 		sending.ride = _state.recording
 		sending.horse = _horse as HorseController

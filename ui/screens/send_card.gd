@@ -10,7 +10,7 @@ const Photographer := preload("res://ui/share/photographer.gd")
 const PhotoPrint := preload("res://ui/share/photo_print.gd")
 const Touch := preload("res://ui/touch.gd")
 
-## name, horse, faults, time, splits.
+## name, horse, horse_id, easier, faults, time, splits.
 var entry: Dictionary
 var course_version := 1
 var ride: RideRecording
@@ -75,6 +75,7 @@ func _photograph(right: float) -> void:
 	_print.time = entry.time
 	_print.faults = entry.faults
 	_print.rider = entry.name
+	_print.horse = entry.horse
 	_print.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_print)
 	var width := minf(room.x - 560.0 - right - 40.0, (room.y - 90.0) * 1.28)
@@ -138,7 +139,7 @@ func _send() -> void:
 
 func _keep_photo() -> void:
 	if _file:
-		SendOut.picture(_file, "bramble-%s.jpg" % UIKit.clock(entry.time).replace(".", "-"), _tell)
+		SendOut.picture(_file, "%s-%s.jpg" % [entry.horse.to_lower(), UIKit.clock(entry.time).replace(".", "-")], _tell)
 
 
 func _tell(what: String) -> void:
