@@ -58,6 +58,7 @@ func _process(delta: float) -> void:
 			_find_hooves()
 			_horse.connect(&"rail_knocked", _on_rail_knocked)
 			_horse.connect(&"refused", _on_refused)
+			_horse.connect(&"rider_fell", _on_rider_fell)
 	if not is_instance_valid(_round):
 		_round = get_tree().get_first_node_in_group(&"round_state")
 		if _round:
@@ -122,6 +123,24 @@ func _on_refused(_fence: Node3D, _reason: StringName) -> void:
 		_leave_print(_hoof(leg), 1.0)
 		_burst(_hoof(leg), 1.5)
 		await get_tree().create_timer(0.09, false).timeout
+
+
+## The sand takes the rider's weight too.
+func _on_rider_fell(_how: StringName) -> void:
+	_stir(0.0, 0.0)
+	var thumps := 0
+	for i in 240:
+		await get_tree().process_frame
+		if not is_instance_valid(_horse) or not _horse.is_inside_tree() or _horse.get("state") != HorseController.State.FALLEN:
+			return
+		var at: Vector3 = _horse.call(&"rider_place")
+		if at.y < _horse.global_position.y + 0.5:
+			at.y = 0.0
+			_burst(at, 2.6 - thumps * 0.6)
+			thumps += 1
+			if thumps > 2:
+				return
+			await get_tree().create_timer(0.14, false).timeout
 
 
 ## Dust and flakes of paint where the hoof met the pole.

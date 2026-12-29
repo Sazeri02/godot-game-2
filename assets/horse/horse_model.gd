@@ -271,6 +271,11 @@ func _bone(start: String) -> String:
 	return ""
 
 
+## The reins without a rider's hands on them.
+func drop_reins(let_go: bool) -> void:
+	_reins.dropped = let_go
+
+
 func _show_rider() -> void:
 	for part: String in ["Rider", "RiderShadow"]:
 		(find_child(part, true, false) as Node3D).visible = rider_visible

@@ -16,3 +16,18 @@ static func create() -> HorseVisual:
 ## Called every physics tick.
 func apply_pose(_pose: HorsePose, _delta: float) -> void:
 	pass
+
+
+## The rider comes off, with this speed and spin in the world.
+func throw_rider(_velocity: Vector3, _spin: Vector3, _ground: Variant = null, _walls: Array[Plane] = []) -> void:
+	pass
+
+
+## Back in the saddle.
+func mount_rider() -> void:
+	pass
+
+
+## Where a rider who has come off is, or null.
+func rider_place() -> Variant:
+	return null

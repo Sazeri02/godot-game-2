@@ -41,18 +41,28 @@ extends Camera3D
 @export_group("Against the clock")
 ## Low and close behind a hot horse, and looking well round the corner: the next fence has to be on the
 ## screen before the turn to it is ridden.
-@export var hot_view := Vector3(3.5, 2.35, 1.15)
-@export var hot_fov := 66.0
+@export var hot_view := Vector3(3.35, 1.95, 1.0)
+@export var hot_fov := 50.0
 @export var hot_interest := 0.75
 @export var hot_limit := 0.95
 @export var hot_bank := 0.12
-@export var hot_aim := 0.65  ## metres above the ground: more turf, less sky
+@export var hot_aim := 1.35  ## metres above the ground
+## Going at a fence it sinks to this height, under the top rail, and in the air it stays there until the
+## fence has to be passed. Then it goes over after her, this far above the rails, and comes down behind her.
+@export var low_eye := 1.12
+@export var over_rails := 0.42
+@export var sinks_from := 15.0  ## metres before the fence
+## Degrees of view that open up from a canter to flat out.
+@export var hot_rush := 17.0
+@export var hot_near := 0.55  ## metres it closes up on her before a fence
 ## With nothing between the rider and her body the view rides along: it rises and falls with the canter, hangs
 ## back when she goes and closes up when she comes back, and tips with her in a turn.
 @export var ridden_sway := 0.08
 @export var ridden_lag := 0.055  ## metres for every m/s2
 @export var ridden_bank := 0.3  ## share of her lean
 @export var peck_drop := 0.55
+@export var fall_distance := 2.9  ## metres it keeps from a rider on the ground
+@export var fall_pace := 0.42  ## what time slows to as the rider leaves the saddle
 @export_group("Partnership")
 ## A horse with opinions is ridden from closer in and further out to the side, or its rider would
 ## hide the head and ears that say what it thinks. x is distance, y height, z shoulder.
@@ -88,6 +98,16 @@ var _aim_height := 1.1
 var _sway := 0.0
 var _stood := 0.0  ## seconds the horse has been standing
 var _beside := 0.0  ## 0..1, how far the view has come round to its head
+var _over: Node3D  ## the fence it still has to get over itself
+var _over_depth := 0.0
+var _over_top := 0.0
+var _eye := 0.0  ## its own height, when it rides low
+var _fall := 0.0  ## and how fast that changes
+var _watching := -1.0  ## seconds since the rider came off, or -1
+var _from_here := false  ## she stopped and stands in the way: look over her, not through her
+var _drift := Vector3.ZERO  ## the speed it still has when it lets the horse go
+var _last := Vector3.ZERO
+var _seen := Vector3.ZERO  ## what it looks at
 var _worry := 0.0  ## 0..1, how much the view leans in to see what the horse thinks
 
 
@@ -116,8 +136,11 @@ func _ready() -> void:
 	_horse.landed.connect(func(impact: float) -> void:
 		_dip.speed -= landing_drop * impact * 24.0
 		_trauma = maxf(_trauma, 0.45 * impact))
-	_horse.took_off.connect(func(_fence: Node3D, quality: StringName) -> void:
+	_horse.took_off.connect(func(fence: Node3D, quality: StringName) -> void:
 		_dip.speed += 1.2
+		_over = fence
+		_over_top = _horse.jumping_height()
+		_over_depth = _horse.jumping_spread()
 		if quality == &"perfect" and _matters():
 			_start_hanging())
 	_horse.rail_knocked.connect(func(_fence: Node3D) -> void: _trauma = maxf(_trauma, 0.4 + 0.6 * _horse.hit_strength))
@@ -126,6 +149,13 @@ func _ready() -> void:
 		_trauma = maxf(_trauma, strength)
 		if _horse.body != null:
 			_dip.speed -= peck_drop * strength * 11.0)
+	_horse.rider_fell.connect(func(how: StringName) -> void:
+		_watching = 0.0
+		_from_here = how == &"stopped"
+		_trauma = 0.7
+		_stop_hanging()
+		if _horse.is_physics_processing():
+			_start_hanging())
 	snap()
 	make_current()
 
@@ -136,20 +166,154 @@ func snap() -> void:
 	_look_yaw = 0.0
 	_ground = _horse.global_position.y
 	_pull = 0.0
+	_over = null
+	_eye = height
+	_fall = 0.0
 	_was_at = _horse.global_position
 	_stood = 0.0
 	_beside = 0.0
+	_watching = -1.0
 	_place(0.0, _horse.global_transform)
+	_last = global_position
+	_drift = Vector3.ZERO
 
 
 func _process(delta: float) -> void:
 	_hang()
 	var at := _horse.get_global_transform_interpolated()
+	if _watching >= 0.0:
+		if _horse.state == HorseController.State.FALLEN:
+			_watch_the_fall(delta)
+			return
+		_stop_hanging()
+		snap()
+		return
 	if at.origin.distance_to(_was_at) > 4.0:
 		snap()
 		return
 	_was_at = at.origin
 	_place(delta, at)
+	if delta > 0.0:
+		_drift = _drift.lerp((global_position - _last) / delta, _ease(0.1, delta))
+		_seen = global_position - global_basis.z * 5.0
+	_last = global_position
+
+
+## The horse goes on without anybody. The view stays with the one on the ground: it runs out its speed, down
+## near the sand, and keeps its distance.
+func _watch_the_fall(delta: float) -> void:
+	_watching += delta
+	_trauma = move_toward(_trauma, 0.0, delta * 1.8)
+	_clock += delta
+	var who := _horse.rider_place()
+	_drift *= exp(-(6.0 if _from_here else 1.7) * delta)
+	var spot := global_position + _drift * delta
+	var off := (spot - who) * Vector3(1, 0, 1)
+	if off.length() < fall_distance:
+		spot += off.normalized() * (fall_distance - off.length()) * _ease(0.12, delta)
+	elif off.length() > fall_distance + 0.8 and not _from_here:
+		spot -= off.normalized() * (off.length() - fall_distance - 0.8) * _ease(0.28, delta)
+	if _from_here:
+		# Out to the side of her quarters.
+		var beside := _horse.global_transform.affine_inverse() * spot
+		beside.x = lerpf(beside.x, 1.7, _ease(0.45, delta))
+		beside.z = lerpf(beside.z, 2.3, _ease(0.3, delta))
+		spot = _horse.global_transform * beside
+	spot.y = lerpf(spot.y, _horse.global_position.y + 3.1 if _from_here else who.y * 0.25 + 0.75, _ease(0.35, delta))
+	if not _from_here:
+		# Round the horse, not through her.
+		var by := _horse.global_transform.affine_inverse() * spot
+		if absf(by.z) < 2.3 and absf(by.x) < 1.5 and by.y < 2.6:
+			var side := signf((_horse.global_transform.affine_inverse() * who).x)
+			by.x = lerpf(by.x, 1.5 * (side if side != 0.0 else 1.0), _ease(0.07, delta))
+			by.y = lerpf(by.y, 2.6, _ease(0.12, delta))
+			spot = _horse.global_transform * by
+	for wall in _horse.boards:
+		spot += wall.normal * maxf(0.9 - wall.distance_to(spot), 0.0)
+	global_position = _clear_of_walls(who + Vector3.UP * 0.4, spot)
+	_seen = _seen.lerp(who + Vector3.UP * 0.12, _ease(0.1, delta))
+	if global_position.distance_to(_seen) > 0.3:
+		look_at(_seen, Vector3.UP)
+	_roll = lerpf(_roll, 0.0, _ease(0.4, delta))
+	_jolt()
+	fov = lerpf(fov, 46.0, _ease(0.5, delta))
+
+
+## Where a low view has to be right now: down behind her quarters, and up in time for whatever she has just
+## jumped. It falls like anything else does, so it lands after her.
+func _low_eye(delta: float, horse: Transform3D) -> float:
+	var near := 0.0
+	var fence := _horse.approach
+	if fence != null and _horse.speed > 3.0:
+		near = 1.0 - smoothstep(4.0, sinks_from, fence.distance)
+	if _horse.pose.airborne:
+		near = 1.0
+	var wanted := lerpf(height, low_eye, near)
+	if is_instance_valid(_over):
+		var at := _over.global_transform.affine_inverse() * global_position
+		if at.z < -_over_depth - 0.5 or at.z > 9.0 or absf(at.x) > 4.0:
+			_over = null
+		else:
+			var up := 1.0 - smoothstep(0.35, 2.6, at.z)
+			wanted = maxf(wanted, lerpf(low_eye, _over.global_position.y + _over_top + over_rails, up))
+	if delta <= 0.0:
+		_eye = wanted
+		return _eye
+	if wanted > _eye:
+		_eye = lerpf(_eye, wanted, _ease(0.09, delta))
+		_fall = 0.0
+	else:
+		_fall += 9.0 * delta
+		var next := maxf(_eye - _fall * delta, lerpf(_eye, wanted, _ease(0.12, delta)))
+		if next <= wanted + 0.03 and _fall > 1.5:
+			_dip.speed -= 1.1
+			_fall = 0.0
+		_eye = maxf(next, wanted)
+	return _eye + horse.origin.y * (0.0 if _horse.pose.airborne else 1.0)
+
+
+## Low and close behind a horse that is going somewhere.
+func _chase(delta: float, horse: Transform3D, heading: float) -> void:
+	var pose := _horse.pose
+	var fence := _horse.approach
+	var near := 0.0
+	var wanted := pose.turn * 0.34 + clampf(pose.look * next_interest, -next_limit, next_limit)
+	if fence != null and fence.distance > 1.5:
+		near = 1.0 - smoothstep(5.0, 24.0, fence.distance)
+		var to_fence := fence.fence.node.global_position - horse.origin
+		var bearing := wrapf(atan2(-to_fence.x, -to_fence.z) - heading, -PI, PI)
+		wanted = lerpf(wanted, clampf(bearing, -0.6, 0.6), near * 0.6)
+	if InputMap.has_action(&"look_left"):
+		wanted += Input.get_axis(&"look_right", &"look_left") * 1.2
+	_look_yaw = lerpf(_look_yaw, wanted, _ease(0.2, delta))
+	_focus = lerpf(_focus, near, _ease(0.35, delta))
+	var fast := clampf((pose.speed - 4.5) / 5.0, 0.0, 1.2)
+	_roll = lerpf(_roll, pose.lean * ridden_bank * 1.4, _ease(0.2, delta))
+	var riding := pose.gait >= HorsePose.Gait.CANTER and not pose.airborne
+	_sway = lerpf(_sway, sin(pose.phase * TAU - 2.6) * stride_sway * (0.8 + 0.6 * fast) if riding else 0.0, _ease(0.05, delta))
+	_worry = lerpf(_worry, clampf(pose.doubt * 3.0, 0.0, 1.0) if not pose.airborne else 0.0, _ease(0.4, delta))
+	var back := distance - hot_near * _focus - worry_step * _worry + 0.3 * fast + 0.35 * _pull + _sway * 1.5
+	if not pose.airborne:
+		back += clampf(pose.surge * ridden_lag * 1.6, -0.5, 0.5)
+	var behind := Basis(Vector3.UP, _yaw + _look_yaw * 0.45)
+	var eye := _low_eye(delta, horse) + clampf(_dip.value, -0.55, 0.3) + _sway
+	var pivot := Vector3(horse.origin.x, _ground + 1.6, horse.origin.z)
+	var spot := Vector3(horse.origin.x, maxf(eye, 0.45), horse.origin.z) + behind * Vector3(shoulder, 0.0, back)
+	global_position = _clear_of_walls(pivot, spot)
+	var view := Basis(Vector3.UP, _yaw + _look_yaw)
+	# In the air it looks up at her, on the ground along her neck at what is coming.
+	var up := _ground + _aim_height + 0.45 * _pull + clampf(_dip.value, -0.55, 0.3) * 0.35
+	var target := Vector3(horse.origin.x, up, horse.origin.z) + view * Vector3(shoulder * aim, 0, -5.0)
+	_come_round(delta, horse, target)
+	fov = lerpf(fov, base_fov + hot_rush * fast - 4.0 * _focus * (1.0 - _pull) - worry_fov * _worry, _ease(0.3, delta))
+
+
+func _jolt() -> void:
+	rotate_object_local(Vector3.BACK, _roll)
+	if _trauma > 0.0:
+		var jolt := _trauma * _trauma * shake
+		rotate_object_local(Vector3.RIGHT, jolt * sin(_clock * 61.0))
+		rotate_object_local(Vector3.BACK, jolt * 0.7 * sin(_clock * 47.0 + 1.0))
 
 
 func _place(delta: float, horse: Transform3D) -> void:
@@ -167,6 +331,10 @@ func _place(delta: float, horse: Transform3D) -> void:
 	if not pose.airborne:
 		_trauma = maxf(_trauma, minf(absf(_horse.slide) * 1.6, 0.6))
 	_clock += delta
+	if _horse.hot:
+		_chase(delta, horse, heading)
+		_jolt()
+		return
 
 	# Look where the ride is going: into the bend, then toward the fence.
 	# Before that, toward the next fence, so the player knows where to turn while still in the air.
@@ -201,11 +369,7 @@ func _place(delta: float, horse: Transform3D) -> void:
 	var view := Basis(Vector3.UP, _yaw + _look_yaw)
 	var target := Vector3(horse.origin.x, _ground + _aim_height, horse.origin.z) + view * Vector3(shoulder * aim, 0, -5.0)
 	_come_round(delta, horse, target)
-	rotate_object_local(Vector3.BACK, _roll)
-	if _trauma > 0.0:
-		var jolt := _trauma * _trauma * shake
-		rotate_object_local(Vector3.RIGHT, jolt * sin(_clock * 61.0))
-		rotate_object_local(Vector3.BACK, jolt * 0.7 * sin(_clock * 47.0 + 1.0))
+	_jolt()
 	fov = lerpf(fov, base_fov + 11.0 * fast - 3.0 * _focus - worry_fov * _worry + 2.0 * _pull, _ease(0.4, delta))
 
 
@@ -247,6 +411,12 @@ func _start_hanging() -> void:
 
 func _hang() -> void:
 	if not _hanging:
+		return
+	if _watching >= 0.0:
+		if _watching > 0.85 or not _horse.is_physics_processing():
+			_stop_hanging()
+		else:
+			_stretch(lerpf(fall_pace, 1.0, smoothstep(0.35, 0.85, _watching)))
 		return
 	var pose := _horse.pose
 	if not pose.airborne or not _horse.is_physics_processing():

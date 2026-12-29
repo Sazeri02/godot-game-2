@@ -19,6 +19,8 @@ var number: int
 var height: float
 var spread: float
 var width: float
+## Nothing on it gives: timber, stone or a bank, as out in the country.
+var solid := false
 var _poles: Array[RigidBody3D] = []
 
 
@@ -28,6 +30,7 @@ func _init(fence: Node3D) -> void:
 	height = _read(&"height_m", 1.1)
 	spread = _read(&"spread_m", 0.0)
 	width = _read(&"width_m", 3.6)
+	solid = bool(_read(&"solid", false))
 	for body in fence.find_children("*", "RigidBody3D", true, false):
 		if body.is_in_group(&"poles"):
 			_poles.append(body)
@@ -63,6 +66,14 @@ func hoof_clearance(from: Vector3, to: Vector3, hit: Dictionary) -> float:
 	var a := inverse * from
 	var b := inverse * to
 	var clearance := INF
+	if solid:
+		for z: float in [0.0, -spread]:
+			if (a.z - z) * (b.z - z) > 0.0 or is_equal_approx(a.z, b.z):
+				continue
+			var at := a.lerp(b, (z - a.z) / (b.z - a.z))
+			if absf(at.x) <= width * 0.5 and at.y - height < clearance:
+				clearance = at.y - height
+				hit["offset"] = at.x
 	for pole in _poles:
 		if not is_instance_valid(pole) or not pole.freeze:
 			continue
@@ -102,6 +113,23 @@ func knock(hit: Dictionary, push: Vector3, strength: float) -> void:
 		below.apply_impulse((along * 0.12 + Vector3.UP * 0.4) * below.mass, across * 0.5)
 	elif below != null:
 		_shake(below, 0.3 + 0.7 * strength)
+
+
+## Half a tonne goes through the middle of it, and everything on this side of it goes too.
+func smash(push: Vector3, offset: float) -> void:
+	var side := node.global_basis.x.normalized()
+	var n := 0
+	for pole in _poles:
+		if not is_instance_valid(pole) or not pole.freeze:
+			continue
+		_loosen(pole)
+		n += 1
+		# Each one leaves in its own way: an end swings round, another goes up, the low ones are ploughed along.
+		var odd := fposmod(n * 0.618, 1.0)
+		var high := clampf((node.global_transform.affine_inverse() * pole.global_position).y / maxf(height, 0.5), 0.0, 1.0)
+		var along := Vector3(push.x, 0.0, push.z) * lerpf(0.35, 0.85, odd)
+		pole.linear_velocity = along + Vector3.UP * lerpf(0.4, 3.4, high * odd)
+		pole.angular_velocity = Vector3.UP * lerpf(-3.5, 3.5, odd) * signf(offset + 0.01) - side * lerpf(2.0, 8.0, high)
 
 
 ## A touch that leaves the rail up: it hops and rolls in its cups.
