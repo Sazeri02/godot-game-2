@@ -29,6 +29,8 @@ static func easier() -> bool:
 	return file.get_value("riding", "easier", false)
 
 
+## Only saves it. The round you are in was started the other way and is kept as that, so the menu
+## calls apply() when the next one begins.
 static func easier_button() -> Button:
 	var node := UIKit.button("")
 	var refresh := func() -> void:
@@ -39,7 +41,6 @@ static func easier_button() -> Button:
 		file.load(SAVE_PATH)
 		file.set_value("riding", "easier", not easier())
 		file.save(SAVE_PATH)
-		apply()
 		refresh.call())
 	return node
 

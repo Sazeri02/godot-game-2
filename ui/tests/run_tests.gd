@@ -57,8 +57,51 @@ func _initialize() -> void:
 	Jumpoff.guest = {}
 	check(Jumpoff.best() == 0.0 and Jumpoff.level() == 0 and Jumpoff.run() == 0, "Bramble's record is untouched")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
+	await _switch_in_the_middle(Career, Jumpoff)
 	print("ui: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	quit(1 if _failed else 0)
+
+
+## Easier riding switched in the pause menu counts from the next go. A round is kept as it was ridden.
+func _switch_in_the_middle(Career: GDScript, Jumpoff: GDScript) -> void:
+	var RidingHelp := load("res://ui/riding_help.gd")
+	var settings := ConfigFile.new()
+	settings.load(RidingHelp.SAVE_PATH)
+	var before: bool = RidingHelp.easier()
+	var won := {"faults": 0, "time": 30.0, "clear": true, "eliminated": false, "splits": []}
+	for easier: bool in [true, false]:
+		settings.set_value("riding", "easier", easier)
+		settings.save(RidingHelp.SAVE_PATH)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
+		var menu: Node = load("res://ui/main_menu.tscn").instantiate()
+		root.add_child(menu)
+		await _settle()
+		menu.show_jumpoff()
+		await _settle()
+		menu.start_round()
+		await _settle()
+		var how := "easier" if easier else "full"
+		check((menu._horse.body == null) == easier, "she is ridden with %s riding" % how)
+		var button: Button = RidingHelp.easier_button()
+		button.pressed.emit()
+		button.free()
+		Jumpoff.record(won, menu._order)
+		var kept := ConfigFile.new()
+		kept.load(Career.save_path)
+		var keys := Array(kept.get_section_keys("jumpoff")).filter(func(k: String) -> bool: return k.begins_with("best"))
+		check(keys.size() == 1 and keys[0].ends_with("_easier") == easier, "a round with %s riding is kept as one: %s" % [how, keys])
+		menu._again()
+		await _settle()
+		check((menu._horse.body == null) != easier, "and the switch counts from the next go")
+		menu.free()
+	settings.set_value("riding", "easier", before)
+	settings.save(RidingHelp.SAVE_PATH)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
+
+
+func _settle() -> void:
+	for i in 5:
+		await process_frame
 
 
 func check(ok: bool, what: String) -> void:
