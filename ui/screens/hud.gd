@@ -17,6 +17,10 @@ var _allowed := 0
 var _fences := 0
 ## The time to beat, and how far along the track each obstacle stands (0 to 1).
 var _leader := 0.0
+## Obstacle number to the time to beat there. Where set, the gap stands beside
+## the clock at those fences and nothing is said about it elsewhere.
+var checks := {}
+var _gap: Label
 var _marks: Array[float] = []
 var _time: Label
 var _faults: Label
@@ -58,6 +62,16 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 40)
 	bar.add_child(row)
 	_time = _cell(row, "Time", "0.00", 130)
+	if not checks.is_empty():
+		var cell := _time.get_parent()
+		var beside := HBoxContainer.new()
+		beside.add_theme_constant_override("separation", 10)
+		cell.add_child(beside)
+		_time.reparent(beside)
+		_time.custom_minimum_size.x = 110
+		_gap = UIKit.label("", 30, UIKit.CHALK, UIKit.HEAD)
+		_gap.custom_minimum_size.x = 60
+		beside.add_child(_gap)
 	_cell(row, "Allowed", str(_allowed), 70).add_theme_color_override("font_color", Color(UIKit.CHALK, 0.65))
 	if _leader > 0.0:
 		_cell(row, "To beat", UIKit.clock(_leader), 110).add_theme_color_override("font_color", UIKit.YELLOW)
@@ -181,6 +195,8 @@ func _on_jump(result: Dictionary) -> void:
 	elif result.get("rail_down", false):
 		_streak = 0
 		_paint(_last_number, UIKit.FAULT)
+		if checks.has(_last_number) and _state and _gap:
+			_gap.text = "%+.1f" % (_state.time - checks[_last_number])
 		_shout("Fence down", "R to start again", BEHIND)
 	else:
 		_streak += 1
@@ -190,7 +206,9 @@ func _on_jump(result: Dictionary) -> void:
 			get_tree().call_group("arena_life", "excite", 0.35)
 		if _last_number == _fences and _shown_faults == 0:
 			get_tree().call_group("arena_life", "excite", 0.6)
-		var split := _split(_last_number)
+		if checks.has(_last_number) and _state and _gap:
+			_gap.text = "%+.1f" % (_state.time - checks[_last_number])
+		var split := NAN if _gap else _split(_last_number)
 		var detail := "%d in a row" % _streak if _streak > 1 else ""
 		var colour := UIKit.CHALK
 		if not is_nan(split):

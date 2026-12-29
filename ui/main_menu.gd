@@ -492,6 +492,8 @@ func _ring_hud(state: RoundState, horse: Node3D, allowed := 0.0, leader := 0.0, 
 		leader = _rival.time
 	var hud := Hud.new()
 	hud.setup(state, allowed, course.obstacle_count(), leader, _marks(ridden))
+	if _is_jumpoff():
+		hud.checks = Jumpoff.checks(_rival)
 	_ui.add_child(hud)
 	_ui.move_child(hud, 0)
 	if horse:

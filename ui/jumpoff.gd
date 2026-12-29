@@ -4,13 +4,29 @@ extends RefCounted
 
 const Career := preload("res://ui/career.gd")
 const COURSE_PATH := "res://levels/courses/jumpoff.json"
-## Set from the riding test riders: a beginner usually takes 36 s, a very good
-## rider 31.
+## From three clear rounds by the riding test riders on this course. `splits` is
+## the clock at each element, 1 to 9 with 7A and 7B, then the finish. Ride them
+## again if a fence moves.
 const RIVALS := [
-	{"name": "Liz Pring", "horse": "Old Sergeant", "time": 36.8},
-	{"name": "Gary Mudge", "horse": "Dolly Mixture", "time": 33.4},
-	{"name": "Jess Tuckwell", "horse": "Mudlark", "time": 31.2},
+	{"name": "Liz Pring", "horse": "Old Sergeant", "time": 36.13,
+		"splits": [1.38, 3.60, 8.45, 14.08, 17.17, 21.45, 25.00, 26.10, 30.17, 35.43, 36.13]},
+	{"name": "Gary Mudge", "horse": "Dolly Mixture", "time": 33.37,
+		"splits": [1.28, 2.83, 6.95, 12.32, 15.47, 19.75, 23.33, 24.55, 28.10, 32.77, 33.37]},
+	{"name": "Jess Tuckwell", "horse": "Mudlark", "time": 31.08,
+		"splits": [1.32, 3.40, 6.83, 11.78, 14.75, 18.25, 21.58, 22.67, 26.07, 30.62, 31.08]},
 ]
+## The gap is given twice, after these fences: one to settle by, one before the wall.
+const CHECKS := [4, 8]
+
+
+## Obstacle number to the rival's clock there, for the fences where the gap is shown.
+static func checks(against: Dictionary) -> Dictionary:
+	var course_now := course()
+	var out := {}
+	for i in course_now.fences.size():
+		if course_now.fences[i].number in CHECKS:
+			out[course_now.fences[i].number] = against.splits[i]
+	return out
 
 
 static func course() -> CourseData:

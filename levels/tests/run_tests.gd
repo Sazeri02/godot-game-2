@@ -247,6 +247,10 @@ func _jumpoff(_store: Script) -> void:
 	check(inside and course.ring == Vector2(25, 18), "the jump-off stays in its small ring")
 	check(CourseData.from_dict(course.to_dict()).ring == course.ring, "the ring survives a copy")
 	var rival: Dictionary = jumpoff.rival()
+	for r: Dictionary in jumpoff.RIVALS:
+		check(r.splits.size() == course.fences.size() + 1 and r.splits[-1] == r.time,
+			"%s has a split for every element" % r.name)
+	check(jumpoff.checks(rival).keys() == [4, 8], "the gap is shown after 4 and 8")
 	var clear := {"eliminated": false, "faults": 0, "clear": true, "time": rival.time - 1.0}
 	check(jumpoff.verdict(clear, rival, false)[0] == "You win", "clear and quicker wins")
 	check(jumpoff.verdict({"eliminated": false, "faults": 4, "time": 30.0}, rival, true)[1].begins_with("At the wall"),
