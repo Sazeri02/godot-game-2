@@ -25,6 +25,9 @@ const PULL := -0.5
 ## A hold shorter than this steadies the horse, a longer one is a fight.
 const LONG_PULL := 0.9
 const PAT_WINDOW := 2.0
+## A horse that does not know its rider yet stops at anything with this much spook, however it is ridden.
+const TOO_MUCH := 0.6
+const STRANGER_TRUST := 0.2
 
 ## The partnership being ridden, or null when the horse is only a horse.
 static var current: Bond
@@ -44,6 +47,14 @@ var source: Node3D
 var bearing := 0.0
 ## What changed the horse's mind this round: {fence, change, words}.
 var story: Array[Dictionary] = []
+## 0..1, how far stroking has settled a standing horse. Gone once it moves off.
+var calm := 0.0
+## They have only just met, and the rider's leg means nothing to it yet.
+var stranger := false
+
+var _meeting := false  # until it has jumped the first thing it stopped at
+var _keeps := true
+var _looks := {}  # kind of thing -> times it has stood and taken it in this round or meeting
 
 var _reassured := 0.0
 var _worst := 0.0  # how bad this thing would have been without the rider
@@ -54,6 +65,7 @@ var _wound_up := false
 var _patted := true
 var _good_jump := false
 var _since_stop := INF
+var _tightest := 0.0  # the most wound up it has been this round
 
 
 ## Rounds from now on are ridden as a partnership with this horse.
@@ -66,6 +78,19 @@ static func ride_with(id: StringName, buzz := 0.0) -> Bond:
 	return current
 
 
+## The first ride on a horse. It stops at the first thing it does not like, has to be stroked before it
+## listens, and by the third try goes whatever the rider does. A partnership already saved is left alone.
+static func meet(id: StringName, buzz := 0.0) -> Bond:
+	ride_with(id, buzz)
+	var file := ConfigFile.new()
+	current._keeps = file.load(save_path) != OK or not file.has_section(id)
+	current._meeting = true
+	current.stranger = true
+	current.trust = STRANGER_TRUST
+	current.known = {}
+	return current
+
+
 ## Rounds from now on are ridden on a horse without opinions.
 static func ride_alone() -> void:
 	current = null
@@ -74,10 +99,14 @@ static func ride_alone() -> void:
 ## A new round: the horse keeps its trust and its memory, and has calmed down.
 func begin_round() -> void:
 	tension = atmosphere * lerpf(1.2, 0.8, trust)
+	_tightest = 0.0
 	effort = 0.0
 	story.clear()
 	_since_stop = INF
 	_wound_up = false
+	calm = 0.0
+	if not _meeting:
+		_looks.clear()
 	_forget_source()
 	_patted = true
 	_good_jump = false
@@ -98,6 +127,8 @@ func look(rider: HorseController, spooks: Array[Node], pace: float, steer: float
 	_since_stop += delta
 	_feel_the_hand(pace, delta)
 	_wind_down(rider, pace, turning, delta)
+	if absf(rider.speed) > 1.5:
+		calm = 0.0
 	if source == null:
 		doubt = move_toward(doubt, 0.0, 1.5 * delta)
 		bearing = 0.0
@@ -111,8 +142,10 @@ func look(rider: HorseController, spooks: Array[Node], pace: float, steer: float
 	elif pace < -0.25:
 		_reassured += PULL * delta
 		_answered -= delta
-	_reassured = clampf(_reassured, -0.2, 0.9)
-	var fright := worry(source) * _nearness(rider)
+	_reassured = clampf(_reassured, 0.0 if _meeting else -0.2, 0.9)
+	if stranger and _read_spook(source) >= TOO_MUCH:
+		_reassured = 0.0
+	var fright := worry(source) * _nearness(rider) * (1.0 - 0.85 * calm)
 	doubt = clampf(fright - _reassured, 0.0, 1.0)
 	_worst = maxf(_worst, fright)
 	return source if fresh else null
@@ -134,6 +167,11 @@ func rush() -> float:
 
 func is_worried_by(thing: Node3D) -> bool:
 	return worry(thing) > NOTICES_AT and _read_spook(thing) > 0.0
+
+
+## Did it have to be talked into the fence it is jumping?
+func was_worried() -> bool:
+	return _worst > 0.3
 
 
 ## Metres per second the horse adds to, or takes off, the pace it was asked for.
@@ -189,11 +227,11 @@ func jumped(jump: Dictionary, hit: float) -> void:
 	_good_jump = not jump.rail_down and jump.asked and error < 0.7
 	_patted = false
 	if jump.get("saved", false):
-		_change(-0.03, jump.number, "She got you out of trouble. That is what trust is for.")
+		_change(-0.03, jump.number, "She got you out of that one.")
 	elif jump.asked and error > 0.9:
-		_change(-0.035, jump.number, "You asked from too %s, and she had to scramble." % ("far off" if jump.error > 0.0 else "close"))
+		_change(-0.035, jump.number, "Too %s. She had to scramble." % ("long" if jump.error > 0.0 else "deep"))
 	elif _pulled > 0.25:
-		_change(-0.02, jump.number, "You were still pulling when she wanted to jump.")
+		_change(-0.02, jump.number, "Still pulling at take-off.")
 	elif not jump.rail_down and jump.asked and error < 0.35:
 		_change(0.02, jump.number, "")
 	elif not jump.rail_down and jump.asked:
@@ -201,18 +239,22 @@ func jumped(jump: Dictionary, hit: float) -> void:
 	if hit > 0.4:
 		_tighten(0.4 * hit)
 		if error > 0.5:
-			_change(-0.02, jump.number, "That rail hurt, and the distance was yours.")
+			_change(-0.02, jump.number, "She hit that hard.")
 	if was_afraid:
 		var kind := _kind(source)
 		var first: bool = known.get(kind, 0.0) < 0.2
 		known[kind] = minf(known.get(kind, 0.0) + (0.4 if not jump.rail_down else 0.15), 1.0)
 		var size := minf(_worst / 0.5, 1.0)
 		if _answered < 0.3:
-			_change(0.012 * size, jump.number, "She looked hard at the %s, and went on her own courage." % _name(kind))
+			_change(0.012 * size, jump.number, "Had a good look at the %s. Went anyway." % _name(kind))
 		elif first:
-			_change(0.055 * size, jump.number, "She didn't like the look of the %s. You rode her at it and she went." % _name(kind))
+			_change(0.055 * size, jump.number, "Backed off the %s, then went when you put your leg on." % _name(kind))
 		else:
-			_change(0.03 * size, jump.number, "The %s again, and she believed you." % _name(kind))
+			_change(0.03 * size, jump.number, "Looked at the %s. Less than last time." % _name(kind) if known[kind] < 0.9 else "")
+		if _meeting and not stranger:
+			_meeting = false
+			trust = maxf(trust, FIRST_TRUST)
+			known[kind] = 0.4  # She has done it once. She will still look at the next one.
 		_forget_source()
 	_keep()
 
@@ -224,15 +266,16 @@ func stopped(number: int, reason: StringName) -> void:
 		return
 	_tighten(0.2)
 	_good_jump = false
+	calm = 0.0
 	match reason:
 		&"doubt":
-			_change(-0.02, number, "She wasn't sure about the %s, and nobody told her it was all right." % _name(_kind(source)))
+			_change(-0.02, number, "Stopped at the %s. She needed more leg." % _name(_kind(source)))
 		&"angle", &"line":
-			_change(-0.04, number, "She couldn't see where you wanted her to jump.")
+			_change(-0.04, number, "Stopped. You came in crooked.")
 		&"pace":
-			_change(-0.04, number, "There wasn't enough canter to jump from.")
+			_change(-0.04, number, "Stopped. Not enough canter.")
 		_:
-			_change(-0.04, number, "She was all over the place, and stopped to save you both.")
+			_change(-0.04, number, "Stopped. No balance left, and no distance.")
 	_keep()
 
 
@@ -260,11 +303,37 @@ func pat(since_landing: float, standing: bool) -> bool:
 	return true
 
 
+func has_pat_due(since_landing: float) -> bool:
+	return not _patted and since_landing <= PAT_WINDOW
+
+
+## A hand on the neck of a standing horse. 1 is what it takes on a quiet day; one that came in hot needs
+## more. `at` is the thing it has stopped in front of, or null. Returns true when it has just settled.
+func stroke(amount: float, at: Node3D) -> bool:
+	if calm >= 1.0:
+		return false
+	calm = minf(calm + amount / (1.0 + 1.5 * tension), 1.0)
+	tension = maxf(tension - 0.25 * amount, 0.0)
+	if calm < 1.0:
+		return false
+	if at != null and _read_spook(at) > 0.0:
+		var kind := _kind(at)
+		_looks[kind] = _looks.get(kind, 0) + 1
+		if _looks[kind] == 1:
+			_change(0.05, int(at.get(&"number")), "Stood and had a look at the %s." % _name(kind))
+			known[kind] = minf(known.get(kind, 0.0) + (0.35 if _meeting else 0.2), 1.0)
+		elif _meeting:
+			known[kind] = 1.0
+		stranger = false
+	_keep()
+	return true
+
+
 func finished(clear: bool, got_home: bool) -> void:
 	if got_home and tension < 0.3:
-		_change(0.03 if clear else 0.015, 0, "She came home quiet.")
+		_change(0.03 if clear else 0.015, 0, "Came back to you and finished relaxed." if _tightest > 0.4 else "")
 	elif got_home and tension > 0.55:
-		_change(0.0, 0, "She was still buzzing when she finished. Give her time between fences.")
+		_change(0.0, 0, "Finished tense. Short holds, and more time between fences.")
 	_keep()
 
 
@@ -290,6 +359,7 @@ func _change(by: float, fence: int, words: String) -> void:
 
 func _tighten(by: float) -> void:
 	tension = clampf(tension + by * lerpf(1.2, 0.7, trust), 0.0, 1.0)
+	_tightest = maxf(_tightest, tension)
 
 
 func _feel_the_hand(pace: float, delta: float) -> void:
@@ -373,6 +443,8 @@ static func _name(kind: StringName) -> String:
 
 
 func _keep() -> void:
+	if not _keeps or _meeting:
+		return
 	var file := ConfigFile.new()
 	file.load(save_path)
 	file.set_value(horse, "trust", trust)

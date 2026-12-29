@@ -50,6 +50,8 @@ var next_index := 0
 var result := {}
 ## Riding the shortened course against the clock.
 var jump_off := false
+## A ride that nobody marks: refusals cost nothing and no clock runs out.
+var forgiving := false
 ## This round tick by tick, for the replay and the next ghost. Complete a moment after the finish.
 var recording: RideRecording:
 	get:
@@ -192,7 +194,7 @@ func time_faults() -> int:
 
 
 func total_faults() -> int:
-	return jumping_faults + time_faults()
+	return 0 if forgiving else jumping_faults + time_faults()
 
 
 func _physics_process(delta: float) -> void:
@@ -209,10 +211,13 @@ func _physics_process(delta: float) -> void:
 		_since_fence += delta
 		_watch_for_run_out()
 		if phase == Phase.RUNNING:
-			_watch_for_circle()
+			if not forgiving:
+				_watch_for_circle()
 		if phase != Phase.RUNNING:
 			return
-		if time_allowed > 0.0 and time > time_allowed * 2.0:
+		if forgiving:
+			_report()
+		elif time_allowed > 0.0 and time > time_allowed * 2.0:
 			_finish("time_limit")
 		elif _since_fence > NEXT_FENCE_LIMIT:
 			_finish("time_limit")
@@ -330,10 +335,11 @@ func _count_refusal(fence: Node3D, reason: StringName) -> void:
 		fence.call(&"notify_refused")
 	jump_result.emit({"fence": fence, "number": number, "quality": &"refused",
 			"reason": reason, "rail_down": false})
-	if refusals > REFUSALS_ALLOWED:
-		_finish("refusals")
-		return
-	jumping_faults += REFUSAL_FAULTS
+	if not forgiving:
+		if refusals > REFUSALS_ALLOWED:
+			_finish("refusals")
+			return
+		jumping_faults += REFUSAL_FAULTS
 	# A refusal inside a combination means jumping every part of it again.
 	while fence != null and next_index > 0 and course[next_index - 1].get(&"number") == fence.get(&"number"):
 		next_index -= 1

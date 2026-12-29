@@ -45,6 +45,8 @@ func _run() -> void:
 	await _test_body()
 	await _test_gallop()
 	await _test_bond()
+	await _test_first_meeting()
+	await _test_hand()
 	await _test_full_course()
 	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
@@ -552,6 +554,135 @@ func _test_bond() -> void:
 	Bond.save_path = Bond.SAVE_PATH
 	Bond.ride_alone()
 	HorseRoster.chosen = HorseRoster.JUNIPER
+
+
+## The game's opening. Whoever rides, she stops the first time, and nobody is left standing at the wall.
+func _test_first_meeting() -> void:
+	Bond.save_path = "user://test_bond.cfg"
+	var tries := {}
+	# The hand on the reins for each rider: leg on, nothing at all, and pulling the whole way.
+	for pace: float in [1.0, 0.0, -0.6]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Bond.save_path))
+		var bond := Bond.meet(HorseRoster.BRAMBLE)
+		await _new_world([_wall(-28.0, 1.0, 0.75)])
+		var settled: Array[Node3D] = []
+		_horse.settled.connect(func(thing: Node3D) -> void: settled.append(thing))
+		tries[pace] = 0
+		while _jumps.is_empty() and tries[pace] < 5:
+			tries[pace] += 1
+			_refusals.clear()
+			_horse.respawn()
+			await _ride_at_it(pace)
+			if tries[pace] == 1:
+				_check(_refusals == [&"doubt"], "a stranger is stopped by the wall (pace %.1f) %s" % [pace, _refusals])
+			if _refusals.is_empty():
+				continue
+			await _ride_for(1.6, 0.0, 0.0)
+			var pats := 0
+			while settled.size() < tries[pace] and pats < 12:
+				pats += 1
+				_horse.ask_to_jump()
+				await _ride_for(0.6, 0.0, 0.0)
+			_check(settled.size() == tries[pace] and settled[-1] == _world.get_child(1) and pats in [3, 4, 5],
+					"a few pats settle her (%d)" % pats)
+		_check(not bond.stranger and bond.trust >= Bond.FIRST_TRUST and not _jumps[0].rail_down,
+				"then she jumps it (try %d, trust %.2f)" % [tries[pace], bond.trust])
+		var tomorrow := Bond.ride_with(HorseRoster.BRAMBLE)
+		_check(is_equal_approx(tomorrow.trust, bond.trust) and tomorrow.known.size() == 1, "and remembers it")
+	_check(tries == {1.0: 2, 0.0: 3, -0.6: 3}, "leg gets her over at the second try, anything at the third %s" % tries)
+
+	var old := Bond.ride_with(HorseRoster.BRAMBLE)
+	old.trust = 0.9
+	old._keep()
+	var replayed := Bond.meet(HorseRoster.BRAMBLE)
+	replayed._meeting = false
+	replayed._keep()
+	_check(is_equal_approx(Bond.ride_with(HorseRoster.BRAMBLE).trust, 0.9), "meeting her again costs an old partnership nothing")
+
+	Bond.meet(HorseRoster.BRAMBLE)
+	await _new_world([_wall(-28.0, 1.0, 0.75)])
+	var judge: RoundState = RoundScene.instantiate()
+	judge.forgiving = true
+	_world.add_child(judge)
+	judge.start_course()
+	judge._begin()
+	var stops := 0
+	for i in 3:
+		_refusals.clear()
+		_horse.respawn()
+		await _ride_at_it(0.0)
+		stops += _refusals.size()
+		await _ride_for(1.5, 0.0, 0.0)
+	_check(stops == 3 and judge.refusals == 3 and judge.phase == RoundState.Phase.RUNNING and judge.total_faults() == 0,
+			"a forgiving judge lets her stop as often as she needs")
+	_forget_bond()
+
+
+## A thumb on the horse, and the strip as a leg and a hand.
+func _test_hand() -> void:
+	Bond.save_path = "user://test_bond.cfg"
+	var bond := Bond.meet(HorseRoster.BRAMBLE)
+	await _new_world([])
+	_horse._external_aids = false
+	_run_at(4)
+	Engine.max_physics_steps_per_frame = 4
+	root.size = Vector2i(844, 390)
+	for i in 4:
+		await process_frame
+	var pads := _horse.get_node(^"TouchAids") as TouchAids
+	var neck := pads._neck_on_screen()
+	_check(root.get_visible_rect().has_point(neck[0]) and root.get_visible_rect().has_point(neck[1]), "the neck is on the screen")
+	_thumb(0, neck[0], true)
+	for i in 40:
+		_slide(0, neck[i % 2], neck[(i + 1) % 2])
+		await process_frame
+	_thumb(0, neck[0], false)
+	await process_frame
+	_check(bond.calm == 1.0 and is_zero_approx(_horse.speed), "rubbing her neck settles her, and she stands")
+	var strip := pads._strip_centre()
+	await _drag(1, strip, strip + Vector2(0, -400))
+	for i in 60 * 3:
+		await physics_frame
+	_check(_horse.speed > 5.0 and not _horse.can_stroke(), "the strip still sends her off (%.1f m/s)" % _horse.speed)
+	await _drag(1, strip, strip + Vector2(0, 30.0 * pads._points()))
+	var shortest := 1.0
+	for i in 60:
+		await physics_frame
+		shortest = minf(shortest, _horse.stride_setting)
+	_check(shortest < -0.9, "a flick down is a short hold (%.2f)" % shortest)
+	_check(_horse.stride_setting > 0.9, "that gives the stride back (%.2f)" % pads.stride)
+	await _drag(1, strip, strip + Vector2(0, 900))
+	bond.tension = 0.4
+	for i in 60 * 3:
+		await physics_frame
+	_check(bond.tension <= 0.4, "a strip left low is a short stride, not a pull (%.2f)" % bond.tension)
+	TouchAids.in_use = false
+	_run_at(FAST)
+	_forget_bond()
+
+
+func _forget_bond() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Bond.save_path))
+	Bond.save_path = Bond.SAVE_PATH
+	Bond.ride_alone()
+	HorseRoster.chosen = HorseRoster.JUNIPER
+
+
+func _wall(z: float, height: float, spook: float) -> Node3D:
+	var wall := _fence(1, Vector3(0, 0, z), height)
+	wall.set_meta(&"spook", spook)
+	wall.set_meta(&"spook_kind", &"wall")
+	return wall
+
+
+## From a halt, straight at the fence, until something happens. Never asks for the jump.
+func _ride_at_it(pace: float) -> void:
+	_horse.asked_gait = HorsePose.Gait.CANTER
+	for i in 60 * 14:
+		_horse.ride(0.0, pace if _horse.speed > 5.0 or pace > 0.0 else 0.0)
+		await physics_frame
+		if not _jumps.is_empty() or not _refusals.is_empty():
+			return
 
 
 ## Canters a horse at a wall it has never seen. `leg` is given from the first sign of doubt.
