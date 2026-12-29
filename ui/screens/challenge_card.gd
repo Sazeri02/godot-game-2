@@ -29,7 +29,9 @@ func _ready() -> void:
 	column.add_child(UIKit.label(guest.name, 76, UIKit.INK, UIKit.HEAD))
 	column.add_child(UIKit.rule())
 	var went := "clear" if guest.faults == 0 else "%d faults" % guest.faults
-	column.add_child(UIKit.label("Bramble, %s, %s" % [went, UIKit.clock(guest.time)], 30, UIKit.BIRO, UIKit.HAND))
+	column.add_child(UIKit.label("%s, %s, %s" % [guest.horse, went, UIKit.clock(guest.time)], 30, UIKit.BIRO, UIKit.HAND))
+	if guest.easier:
+		column.add_child(UIKit.label("with easier riding on", 24, UIKit.BIRO, UIKit.HAND))
 	column.add_child(UIKit.label("The course has been changed since,\nso that time doesn't count." if stale
 		else "Same horse, same fences.\nYou're next in.", 24))
 	var go := UIKit.button("Go in", true)
@@ -38,6 +40,8 @@ func _ready() -> void:
 	column.add_child(go)
 	var learn := UIKit.button("Never ridden her? Start here")
 	learn.pressed.connect(learn_pressed.emit)
+	# On a borrowed horse everybody gets the warm-up anyway.
+	learn.visible = guest.horse_id == HorseRoster.BRAMBLE
 	column.add_child(learn)
 	var menu := UIKit.button("Menu")
 	menu.pressed.connect(menu_pressed.emit)

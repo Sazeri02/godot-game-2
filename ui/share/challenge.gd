@@ -1,25 +1,30 @@
-## A round written into a web address: who rode it, the faults and the clock.
+## A round written into a web address: who rode what, the faults and the clock.
 ## Whoever opens the address rides against it. Nothing is kept on a server, and
 ## what arrives was written by a stranger, so read() trusts none of it.
 extends RefCounted
 
 const KEY := "r"
-const FORMAT := 1
+## 1 had no horse in it and was always Bramble.
+const FORMAT := 2
+const FIELDS := {1: 6, 2: 8}
 const NAME_LENGTH := 16
 const LONGEST_S := 200.0
 const MOST_SPLITS := 24
 const HOME := "https://sazeri02.github.io/godot-game-2/"
 const Career := preload("res://ui/career.gd")
+const Catch := preload("res://ui/catch_ride.gd")
 
 static var _arrived := {}
 static var _looked := false
 
 
-## `entry` as the jump-off keeps its riders: name, horse, faults, time, splits.
+## `entry` as the jump-off keeps its riders: name, horse_id, faults, time, splits,
+## and `easier` if it was ridden on easier riding.
 static func write(entry: Dictionary, course_version: int) -> String:
 	var splits: Array = entry.get("splits", []).map(func(s: float) -> int: return roundi(s * 100.0))
 	var words := JSON.stringify([FORMAT, course_version, clean_name(entry.name), int(entry.faults),
-		roundi(entry.time * 100.0), splits])
+		roundi(entry.time * 100.0), splits,
+		str(entry.get("horse_id", HorseRoster.BRAMBLE)), 1 if entry.get("easier", false) else 0])
 	return Marshalls.utf8_to_base64(words).replace("+", "-").replace("/", "_").trim_suffix("=").trim_suffix("=")
 
 
@@ -35,13 +40,20 @@ static func read(token: String) -> Dictionary:
 	if json.parse(Marshalls.base64_to_raw(padded).get_string_from_utf8()) != OK:
 		return {}
 	var row: Variant = json.data
-	if row is not Array or row.size() != 6 or row[2] is not String or row[5] is not Array:
+	if row is not Array or row.size() < 6 or row[2] is not String or row[5] is not Array:
 		return {}
 	for i: int in [0, 1, 3, 4]:
 		if row[i] is not float or not is_finite(row[i]):
 			return {}
-	if int(row[0]) != FORMAT or row[5].size() > MOST_SPLITS:
+	if row.size() != FIELDS.get(int(row[0]), -1) or row[5].size() > MOST_SPLITS:
 		return {}
+	var horse := HorseRoster.BRAMBLE
+	var easier := false
+	if row.size() > 6:
+		if row[6] is not String or horse_name(row[6]).is_empty() or row[7] is not float:
+			return {}
+		horse = StringName(row[6])
+		easier = row[7] == 1.0
 	var time: float = row[4] / 100.0
 	var faults := int(row[3])
 	if time < 5.0 or time > LONGEST_S or faults < 0 or faults > 99:
@@ -53,8 +65,15 @@ static func read(token: String) -> Dictionary:
 			return {}
 		splits.append(at / 100.0)
 	var rider := clean_name(row[2])
-	return {"name": rider if not rider.is_empty() else "A friend", "horse": "Bramble", "faults": faults,
-		"time": time, "splits": splits, "trouble": [], "version": int(row[1])}
+	return {"name": rider if not rider.is_empty() else "A friend", "horse": horse_name(horse), "horse_id": horse,
+		"easier": easier, "faults": faults, "time": time, "splits": splits, "trouble": [], "version": int(row[1])}
+
+
+## What she is called on the start list, or "" for a horse we haven't got.
+static func horse_name(id: StringName) -> String:
+	if id == HorseRoster.BRAMBLE:
+		return "Bramble"
+	return Catch.HORSES.get(id, {}).get("name", "")
 
 
 ## Letters, figures, spaces and what turns up in names. One line, and short.
@@ -101,4 +120,5 @@ static func keep_name(rider: String) -> void:
 ## What goes above the address in the message.
 static func words(entry: Dictionary) -> String:
 	var went := "Clear" if entry.faults == 0 else "%d faults" % entry.faults
-	return "%s on Bramble in %.2f. Your turn." % [went, entry.time]
+	return "%s on %s in %.2f%s. Your turn." % [went, entry.horse, entry.time,
+		", with easier riding on" if entry.get("easier", false) else ""]

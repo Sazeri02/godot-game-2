@@ -193,7 +193,7 @@ func _say(up_to: int) -> void:
 		if result.faults == 0 and best_before > 0.0 and result.time < best_before:
 			said += ", your best yet"
 	var lead := Jumpoff.leader(_in(up_to))
-	_lost.text = Jumpoff.where_lost(result, lead, legs_before) if Jumpoff.guest.is_empty() \
+	_lost.text = Jumpoff.where_lost(result, lead, legs_before) if Jumpoff.visiting().is_empty() \
 		else Jumpoff.against_guest(result)
 	_lost.visible = not _lost.text.is_empty()
 	if left > 0:
