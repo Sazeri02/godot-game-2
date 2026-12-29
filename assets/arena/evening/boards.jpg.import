@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bkv7h23aygeog"
-path="res://.godot/imported/plants.webp-b6f4de2f25b94ccedcb472fc44df029c.ctex"
+uid="uid://208ga8yi1ew2"
+path="res://.godot/imported/boards.jpg-0af64ba96eb4f1da70aefd070b3d6e7a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/arena/evening/plants.webp"
-dest_files=["res://.godot/imported/plants.webp-b6f4de2f25b94ccedcb472fc44df029c.ctex"]
+source_file="res://assets/arena/evening/boards.jpg"
+dest_files=["res://.godot/imported/boards.jpg-0af64ba96eb4f1da70aefd070b3d6e7a.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.88
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

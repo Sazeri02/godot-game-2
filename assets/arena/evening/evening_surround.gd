@@ -8,12 +8,17 @@ const HERE := DIR + "evening/"
 const EVENING_SUN := Vector3(-0.5346, 0.4540, 0.7128)
 const RING := Vector2(50, 36)
 const PENNANTS: Array[Color] = [Color(0.03, 0.10, 0.07), Color(0.72, 0.66, 0.52), Color(0.42, 0.05, 0.04), Color(0.60, 0.36, 0.06)]
-## Pictures on the plant sheet.
-enum Leaf { BOX, LAUREL, MAPLE, LIME, CLIMBER, HAZEL, TRAILING, PLUME, VERONICA, HYDRANGEA, ROSE, DAISY, DELPHINIUM, PEONY, ANEMONE, IVY }
-
+## Light on the front rows: the west stand's roof keeps the sun off, and the south stand has it behind.
+const UNDER_ROOF := {"sun": Vector3(0.06, 0.05, 0.04), "sky": Vector3(0.62, 0.56, 0.52), "ground": Vector3(0.50, 0.38, 0.26)}
+const BACK_LIT := {"sky": Vector3(0.66, 0.64, 0.68), "ground": Vector3(0.50, 0.40, 0.29)}
 var _watching: Array[ShaderMaterial] = []
 var _now := 0.0
 var _hush := 0.0
+var _deck: Array[int] = []
+var _dealt := [-1, -1, -1]
+var _last := 0
+var _life: YardLife
+var _near: NearGuests
 var _horse: Node3D
 var _round: Node
 var _clock: Label3D
@@ -21,10 +26,6 @@ var _faults: Label3D
 
 var _birds: ShaderMaterial
 var _riders: MultiMesh
-var _leaves: Array = []
-var _leaf_picks: Array[Color] = []
-var _leaf_colours: Array[Color] = []
-var _solid := {}
 
 
 func _ready() -> void:
@@ -34,8 +35,13 @@ func _ready() -> void:
 	_evening_light()
 	_court()
 	_footing()
+	_near = NearGuests.new()
+	add_child(_near)
 	_seats()
 	_rail_birds()
+	_life = YardLife.new()
+	add_child(_life)
+	_watching.append_array(_life.watching)
 	_greenery()
 	_bunting()
 	_board()
@@ -75,6 +81,7 @@ func _process(delta: float) -> void:
 		_clock.text = "%.1f" % _round.time
 		_faults.text = str(_round.total_faults())
 	_walk_on()
+	_life.walk_on(_now)
 
 
 func _find_ride() -> void:
@@ -232,21 +239,62 @@ func _footing() -> void:
 func _seats() -> void:
 	var spots: Array = []
 	var picks: Array[Color] = []
-	for row in range(7, -1, -1):
+	for row in range(7, 0, -1):
 		var x := -27.2 - (0.30 + row * 0.88) * 1.14
 		for block: Array in [[-19.0, -7.7], [-5.8, 5.8], [7.7, 19.0]]:
 			_fill(block[0], block[1], 0.92 - row * 0.03, func(along: float) -> void:
 				spots.append(_stood(Vector3(x, (0.75 + row * 0.46) * 1.14, along), PI / 2.0))
 				picks.append(_person(0, 19, lerpf(1.1, 0.7, row / 7.0))))
-	_people_live(spots, picks, {"light": Vector3(0.56, 0.48, 0.41), "roofed": 0.7})
+	_front_row(Vector3(-27.2 - 0.30 * 1.14, 0.75 * 1.14, 0), PI / 2.0, [[-19.0, -7.7], [-5.8, 5.8], [7.7, 19.0]], UNDER_ROOF,
+		spots, picks, {"light": Vector3(0.56, 0.48, 0.41), "roofed": 0.7})
 	spots = []
 	picks = []
-	for row in range(4, -1, -1):
+	for row in range(4, 0, -1):
 		for block: float in [-14.4, 0.0, 14.4]:
-			_fill(block - 6.3, block + 6.3, 0.88 if row > 0 else 0.96, func(along: float) -> void:
+			_fill(block - 6.3, block + 6.3, 0.88, func(along: float) -> void:
 				spots.append(_stood(Vector3(along, 0.45 + row * 0.42, 20.22 + row * 0.85), PI))
 				picks.append(_person(0, 19, 1.0)))
-	_people_live(spots, picks, {"light": Vector3(0.62, 0.60, 0.62), "roofed": 0.25, "rim": Vector3(1.5, 0.95, 0.50)})
+	_front_row(Vector3(0, 0.45, 20.22), PI, [[-20.7, -8.1], [-6.3, 6.3], [8.1, 20.7]], BACK_LIT,
+		spots, picks, {"light": Vector3(0.62, 0.60, 0.62), "roofed": 0.25, "rim": Vector3(1.5, 0.95, 0.50)})
+
+
+## The row nearest the ring, which also has figures. `from` is one seat, the blocks run along x or z; the rows behind are
+## in `spots` and `picks` already.
+func _front_row(from: Vector3, facing: float, blocks: Array, light: Dictionary, spots: Array, picks: Array[Color], look: Dictionary) -> void:
+	var seats: Array = []
+	var guests: Array[Color] = []
+	for block: Array in blocks:
+		_fill(block[0], block[1], 0.86, func(along: float) -> void:
+			seats.append(_stood(from + (Vector3(0, 0, along) if from.x != 0.0 else Vector3(along, 0, 0)), facing + _rng.randf_range(-0.12, 0.12)))
+			guests.append(_guest(false)))
+	_with_figures(seats, guests, light, spots, picks, look)
+
+
+## Draws `spots` as pictures and, in front of them, `seats` as pictures or figures, whichever is near enough.
+func _with_figures(seats: Array, guests: Array[Color], light: Dictionary, spots: Array, picks: Array[Color], look: Dictionary) -> void:
+	var first := spots.size()
+	for i in seats.size():
+		spots.append(seats[i])
+		picks.append(NearGuests.picture(guests[i]))
+	var pictures := _people_live(spots, picks, look)
+	_watching.append(_near.add(seats, guests, pictures, first, light))
+
+
+## Dealt like cards, so that the same face does not turn up twice within a few seats.
+func _guest(stands: bool) -> Color:
+	var who := -1
+	while who < 0:
+		if _deck.is_empty():
+			for i in Guests.KINDS:
+				_deck.insert(_rng.randi_range(0, i), i)
+			for i in 3: # whoever was dealt last does not come first
+				if _deck.back() in _dealt:
+					_deck.push_front(_deck.pop_back())
+		who = _deck.pop_back()
+		if who == Guests.ON_FOOT and not stands:
+			who = -1
+	_dealt = [who, _dealt[0], _dealt[1]]
+	return Color(who, _rng.randf(), _rng.randf_range(0.9, 1.08), float(stands))
 
 
 ## People come in twos and fours and leave gaps between.
@@ -270,7 +318,8 @@ func _stood(at: Vector3, facing: float) -> Transform3D:
 
 
 func _person(first: int, kinds: int, bright: float) -> Color:
-	return Color(first + _rng.randi() % kinds, _rng.randf(), bright * _rng.randf_range(0.88, 1.1), 0)
+	_last = (_last + _rng.randi_range(1, kinds - 1)) % kinds
+	return Color(first + _last, _rng.randf(), bright * _rng.randf_range(0.88, 1.1), 0)
 
 
 ## Those who would rather lean on the rail: three deep in front of the arcade, along the clock range, by the stand.
@@ -295,15 +344,22 @@ func _rail_birds() -> void:
 	places.sort_custom(func(a: Vector3, b: Vector3) -> bool: return Vector2(a.x, a.y).length() > Vector2(b.x, b.y).length())
 	var spots := {true: [], false: []}
 	var picks := {true: [] as Array[Color], false: [] as Array[Color]}
+	var seats := {true: [], false: []}
+	var guests := {true: [] as Array[Color], false: [] as Array[Color]}
 	for place in places:
 		var in_sun := place.x > -20.0
-		spots[in_sun].append(_stood(Vector3(place.x, -0.03, place.y), place.z))
-		picks[in_sun].append(_person(19, 10, 1.0))
-	_people_live(spots[true], picks[true], {"light": Vector3(1.28, 1.04, 0.80)})
-	_people_live(spots[false], picks[false], {"light": Vector3(0.56, 0.54, 0.54), "roofed": 0.4})
+		# Whoever stands at the rail is seen from four metres and has a figure as well.
+		if absf(place.x) > 25.0 and absf(place.x) < 26.4 or place.y > -20.1 and place.y < -18.0:
+			seats[in_sun].append(_stood(Vector3(place.x, -0.03, place.y), place.z + _rng.randf_range(-0.3, 0.3)))
+			guests[in_sun].append(_guest(true))
+		else:
+			spots[in_sun].append(_stood(Vector3(place.x, -0.03, place.y), place.z))
+			picks[in_sun].append(_person(19, 10, 1.0))
+	_with_figures(seats[true], guests[true], {}, spots[true], picks[true], {"light": Vector3(1.28, 1.04, 0.80)})
+	_with_figures(seats[false], guests[false], UNDER_ROOF, spots[false], picks[false], {"light": Vector3(0.56, 0.54, 0.54), "roofed": 0.4})
 
 
-func _people_live(spots: Array, picks: Array[Color], look: Dictionary) -> void:
+func _people_live(spots: Array, picks: Array[Color], look: Dictionary) -> MultiMesh:
 	var material := ShaderMaterial.new()
 	material.shader = load(HERE + "people_live.gdshader")
 	material.set_shader_parameter("sheet", load(HERE + "crowd.webp"))
@@ -313,7 +369,10 @@ func _people_live(spots: Array, picks: Array[Color], look: Dictionary) -> void:
 	for key: String in look:
 		material.set_shader_parameter(key, look[key])
 	_watching.append(material)
-	_scatter(_card(), spots, material, picks).extra_cull_margin = 2.0
+	var node := _scatter(_card(), spots, material, picks)
+	node.extra_cull_margin = 2.0
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	return node.multimesh
 
 
 ## Three who have been round already or are still to go, walking on the cobbles under the arcade.
@@ -326,6 +385,7 @@ func _other_riders() -> void:
 	var picks: Array[Color] = [Color(0, 0, 1), Color(1, 0, 1), Color(0, 0, 0.8), Color(1, 1, 1), Color(0, 2, 0.55)]
 	var node := _scatter(_card(), spots, material, picks)
 	node.custom_aabb = AABB(Vector3(-32, -1, -32), Vector3(66, 5, 40))
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_riders = node.multimesh
 	_walk_on()
 
@@ -343,174 +403,26 @@ func _walk_on() -> void:
 		_riders.set_instance_custom_data(i, Color(i % 2, fposmod(_now * 1.45 / 1.7 * 4.0 + i, 4.0), 0.95, 0))
 
 
-## Brick troughs, stone urns, barrels and straw beside every fence, and shrubs behind the corners of the ring.
+## Planter boxes, tubs, clay pots and straw beside every fence, and planted boxes at the corners and the way in.
 func _dress() -> void:
+	var dressing := FenceDressing.new()
 	for fence: Node3D in get_tree().get_nodes_in_group(&"jump_fences"):
-		var place := fence.global_transform
-		var number: int = fence.get("number")
+		var reach := 2.55 if fence.get("element") == "" else 2.5
 		for side: float in [-1.0, 1.0]:
-			_beside(place, side, 2.55 if fence.get("element") == "" else 2.5, number)
-	for corner: Vector2 in [Vector2(-25.9, -18.9), Vector2(25.9, -18.9), Vector2(25.9, 18.9), Vector2(-25.9, 18.9)]:
-		var place := Transform3D(Basis(), Vector3(corner.x, 0, corner.y))
-		_trough(place, Vector3.ZERO, Vector3(1.5, 0.75, 1.5), "brick")
-		_shrub(place, Vector3(0, 0.75, 0), Vector3(0.75, 1.3, 0.75), [Leaf.LAUREL, Leaf.BOX, Leaf.HAZEL], 16)
-		_shrub(place, Vector3(0, 0.75, 0), Vector3(0.85, 0.5, 0.85), [Leaf.HYDRANGEA, Leaf.PEONY], 10, Color(0.86, 0.50, 0.58))
-	# Either side of the way in.
+			dressing.beside(fence.global_transform, side, reach, fence.get("number"))
+	for at: Vector3 in [Vector3(-25.9, 0, -18.9), Vector3(25.9, 0, -18.9), Vector3(25.9, 0, 18.9), Vector3(-25.9, 0, 18.9)]:
+		dressing.corner(at)
 	for z: float in [-3.1, 3.1]:
-		var place := Transform3D(Basis(), Vector3(25.9, 0, z))
-		_trough(place, Vector3.ZERO, Vector3(0.8, 1.15, 0.8), "stone")
-		_shrub(place, Vector3(0, 1.15, 0), Vector3(0.42, 0.95, 0.42), [Leaf.BOX], 9)
-		_shrub(place, Vector3(0, 1.10, 0), Vector3(0.45, 0.25, 0.45), [Leaf.ANEMONE, Leaf.ROSE], 7, Color(0.88, 0.80, 0.70))
+		dressing.gatepost(Vector3(25.9, 0, z))
 	var material := ShaderMaterial.new()
-	material.shader = load(HERE + "plant.gdshader")
-	material.set_shader_parameter("sheet", load(HERE + "plants.webp"))
-	var plants := _scatter(_card(), _leaves, material, _leaf_picks, _leaf_colours)
-	plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for look: String in _solid:
-		var node := MeshInstance3D.new()
-		var tool: SurfaceTool = _solid[look]
-		tool.generate_normals()
-		node.mesh = tool.commit()
-		var m := StandardMaterial3D.new()
-		m.roughness = 0.9
-		m.metallic_specular = 0.2
-		m.vertex_color_use_as_albedo = true
-		m.albedo_texture = load(HERE + look + ".jpg")
-		node.material_override = m
-		add_child(node)
-
-
-func _beside(place: Transform3D, side: float, x: float, number: int) -> void:
-	var at := Vector3(side * (x + 0.45), 0, -0.05)
-	match (number - 1) % 4:
-		0:
-			# A standard bay in a brick trough, hydrangeas at its foot.
-			_trough(place, at, Vector3(1.05, 0.52, 0.62), "brick")
-			_standard(place, at + Vector3(side * 0.12, 0.5, -0.08), 1.25, 0.46)
-			_shrub(place, at + Vector3(0, 0.46, 0.0), Vector3(0.55, 0.46, 0.30), [Leaf.HYDRANGEA, Leaf.LAUREL, Leaf.HYDRANGEA], 22, Color(0.42, 0.50, 0.86))
-		1:
-			_urn(place, at, 0.95)
-			_shrub(place, at + Vector3(0, 0.90, 0), Vector3(0.42, 0.78, 0.42), [Leaf.ROSE, Leaf.BOX, Leaf.ROSE, Leaf.MAPLE], 20, Color(0.72, 0.09, 0.12))
-			_shrub(place, at + Vector3(0, 0.40, 0), Vector3(0.38, 0.58, 0.38), [Leaf.TRAILING, Leaf.IVY], 7, Color(0.9, 0.86, 0.76))
-			_pot(place, at + Vector3(side * 0.48, 0, 0.22), 0.36)
-			_shrub(place, at + Vector3(side * 0.48, 0.34, 0.22), Vector3(0.22, 0.48, 0.22), [Leaf.LIME, Leaf.PEONY], 9, Color(0.90, 0.72, 0.70))
-		2:
-			for bale: Array in [[Vector3(0, 0, 0), 0.06], [Vector3(side * 0.12, 0.42, -0.05), -0.12]]:
-				_bale(place * Transform3D(Basis(Vector3.UP, bale[1]), at + bale[0]))
-			_pot(place, at + Vector3(-side * 0.12, 0.83, 0), 0.30)
-			_shrub(place, at + Vector3(-side * 0.12, 1.10, 0), Vector3(0.24, 0.50, 0.24), [Leaf.DAISY, Leaf.BOX, Leaf.DAISY], 10, Color(0.95, 0.92, 0.84))
-			_shrub(place, at + Vector3(side * 0.30, 0, 0.40), Vector3(0.42, 0.95, 0.24), [Leaf.DELPHINIUM, Leaf.PLUME, Leaf.VERONICA], 12, Color(0.30, 0.34, 0.72))
-		3:
-			# Three clay pots, the big one with a clipped tree.
-			_pot(place, at + Vector3(side * 0.10, 0, -0.18), 0.55)
-			_standard(place, at + Vector3(side * 0.10, 0.52, -0.18), 1.30, 0.50)
-			_shrub(place, at + Vector3(side * 0.10, 0.50, -0.18), Vector3(0.26, 0.30, 0.26), [Leaf.IVY, Leaf.DAISY], 8)
-			_pot(place, at + Vector3(-side * 0.28, 0, 0.26), 0.36)
-			_shrub(place, at + Vector3(-side * 0.28, 0.32, 0.26), Vector3(0.28, 0.55, 0.28), [Leaf.ANEMONE, Leaf.BOX, Leaf.DAISY], 14, Color(0.92, 0.58, 0.20))
-			_pot(place, at + Vector3(side * 0.42, 0, 0.30), 0.32)
-			_shrub(place, at + Vector3(side * 0.42, 0.28, 0.30), Vector3(0.25, 0.46, 0.25), [Leaf.PEONY, Leaf.HAZEL], 12, Color(0.86, 0.80, 0.74))
-
-
-## A clipped ball on a bare stem.
-func _standard(place: Transform3D, at: Vector3, stem: float, ball: float) -> void:
-	_box(place * Transform3D(Basis(Vector3.UP, 0.6), at), Vector3(0.055, stem, 0.055), 0.0, "planks", Color(0.55, 0.42, 0.30))
-	var middle := at + Vector3(0, stem + ball * 0.6, 0)
-	for i in 26:
-		var up := 1.0 - 2.0 * (i + 0.5) / 26.0
-		var angle := i * 2.39996
-		var out := Vector3(cos(angle) * sqrt(1.0 - up * up), up, sin(angle) * sqrt(1.0 - up * up))
-		var across := out.cross(Vector3.UP).normalized()
-		var size := ball * _rng.randf_range(1.0, 1.2)
-		# Laid on the ball like shingles, facing outward.
-		var turn := Basis(across, across.cross(out).normalized() * -1.0, out).orthonormalized()
-		_leaves.append(place * Transform3D(turn.scaled_local(Vector3(size, size, size)), middle + out * ball * 0.72 - turn.y * size * 0.5))
-		_leaf_picks.append(Color(Leaf.BOX, _rng.randf(), clampf(0.55 + 0.4 * up, 0.15, 1.0), 0))
-		_leaf_colours.append(Color(0.9, 0.9, 0.85))
-
-
-## A bush of `count` cards standing round `at`, taller in the middle.
-func _shrub(place: Transform3D, at: Vector3, size: Vector3, kinds: Array, count: int, bloom := Color(0.9, 0.9, 0.85)) -> void:
-	for i in count:
-		var angle := i * 2.39996 + _rng.randf() * 0.5
-		var out := sqrt((i + 0.5) / count)
-		var kind: int = kinds[i % kinds.size()]
-		var tall := size.y * _rng.randf_range(0.80, 1.1) * (1.0 - 0.25 * out)
-		var wide := maxf(tall, minf(size.x, size.z) * 1.5)
-		var root := at + Vector3(cos(angle) * size.x, 0, sin(angle) * size.z) * out * 0.62
-		var turn := Basis(Vector3.UP, PI / 2.0 - angle) * Basis(Vector3.RIGHT, 0.05 + 0.24 * out)
-		if kind == Leaf.IVY or kind == Leaf.TRAILING:
-			turn = Basis(Vector3.UP, PI / 2.0 - angle) if size.z > 0.1 else Basis(Vector3.UP, _rng.randf_range(-0.2, 0.2))
-			root = at + (Vector3(cos(angle) * size.x, 0, sin(angle) * size.z) if size.z > 0.1 else Vector3((i - (count - 1) / 2.0) * size.x * 0.75, 0, 0))
-		_leaves.append(place * Transform3D(turn.scaled_local(Vector3(wide, tall, wide)), root))
-		_leaf_picks.append(Color(kind, _rng.randf(), 0.25 + 0.75 * out, 0))
-		_leaf_colours.append(Color(bloom.r, bloom.g, bloom.b) * _rng.randf_range(0.85, 1.12))
-
-
-func _tool(look: String) -> SurfaceTool:
-	if look not in _solid:
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_solid[look] = tool
-	return _solid[look]
-
-
-## Brick or stone box with a coping round the rim and earth inside.
-func _trough(place: Transform3D, at: Vector3, size: Vector3, look: String) -> void:
-	_box(place * Transform3D(Basis(), at), Vector3(size.x + 0.08, 0.10, size.z + 0.08), 0.0, "stone", Color(0.72, 0.68, 0.60))
-	_box(place * Transform3D(Basis(), at), Vector3(size.x, size.y - 0.08, size.z), 0.0, look, Color(0.95, 0.92, 0.88))
-	_box(place * Transform3D(Basis(), at), Vector3(size.x + 0.10, 0.08, size.z + 0.10), size.y - 0.08, "stone", Color(0.92, 0.87, 0.77))
-	_box(place * Transform3D(Basis(), at), Vector3(size.x - 0.12, 0.015, size.z - 0.12), size.y, "planks", Color(0.16, 0.11, 0.07))
-
-
-func _bale(place: Transform3D) -> void:
-	_box(place, Vector3(1.02, 0.41, 0.50), 0.0, "straw", Color(1.0, 0.92, 0.72))
-
-
-func _box(place: Transform3D, size: Vector3, y: float, look: String, colour: Color) -> void:
-	var tool := _tool(look)
-	var repeat: float = {"brick": 1.1, "stone": 1.6, "planks": 1.2, "straw": 0.6}[look]
-	var h := size / 2.0
-	for face: Array in [[Vector3.RIGHT, Vector3.UP, Vector3.BACK, h.x, h.y, h.z], [Vector3.LEFT, Vector3.UP, Vector3.FORWARD, h.x, h.y, h.z], [Vector3.FORWARD, Vector3.UP, Vector3.RIGHT, h.z, h.y, h.x], [Vector3.BACK, Vector3.UP, Vector3.LEFT, h.z, h.y, h.x], [Vector3.RIGHT, Vector3.FORWARD, Vector3.UP, h.x, h.z, h.y]]:
-		var corners: Array[Vector3] = []
-		var uvs: Array[Vector2] = []
-		for c: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
-			corners.append(face[0] * c.x * face[3] + face[1] * c.y * face[4] + face[2] * face[5] + Vector3(0, y + h.y, 0))
-			uvs.append(Vector2(c.x * face[3], -c.y * face[4]) / repeat)
-		for k: int in [0, 1, 2, 0, 2, 3]:
-			tool.set_color(colour)
-			tool.set_uv(uvs[k])
-			tool.add_vertex(place * corners[k])
-
-
-## Stone urn on a plinth.
-func _urn(place: Transform3D, at: Vector3, tall: float) -> void:
-	_box(place * Transform3D(Basis(), at), Vector3(0.56, 0.34, 0.56), 0.0, "stone", Color(0.85, 0.80, 0.70))
-	_box(place * Transform3D(Basis(), at), Vector3(0.62, 0.05, 0.62), 0.34, "stone", Color(0.95, 0.90, 0.80))
-	_lathe(place, at, [Vector2(0.20, 0.39), Vector2(0.21, 0.42), Vector2(0.09, 0.48), Vector2(0.08, 0.53), Vector2(0.22, 0.60), Vector2(0.33, 0.70), Vector2(0.35, 0.80), Vector2(0.31, 0.87), Vector2(0.39, 0.92), Vector2(0.40, tall), Vector2(0.34, tall), Vector2(0.0, tall - 0.04)], Color(0.92, 0.87, 0.77))
-
-
-## Clay pot, `tall` metres high.
-func _pot(place: Transform3D, at: Vector3, tall: float) -> void:
-	var r := tall * 0.52
-	_lathe(place, at, [Vector2(r * 0.68, 0.0), Vector2(r * 0.94, tall * 0.76), Vector2(r * 1.08, tall * 0.76), Vector2(r * 1.12, tall), Vector2(r * 0.96, tall), Vector2(0.0, tall * 0.93)], Color(0.80, 0.40, 0.24))
-
-
-## Turned on a lathe: `outline` is radius and height from the foot up; the last stretch is earth.
-func _lathe(place: Transform3D, at: Vector3, outline: Array[Vector2], colour: Color) -> void:
-	var tool := _tool("stone")
-	for i in outline.size() - 1:
-		for j in 16:
-			var ring: Array[Vector3] = []
-			var uvs: Array[Vector2] = []
-			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				var a := TAU * (j + corner.y) / 16.0
-				var p := outline[i + corner.x]
-				ring.append(place * (at + Vector3(cos(a) * p.x, p.y, sin(a) * p.x)))
-				uvs.append(Vector2(a * 0.25, -p.y) / 1.2)
-			for k: int in [0, 2, 1, 0, 3, 2]:
-				tool.set_color(Color(0.20, 0.14, 0.09) if i == outline.size() - 2 else colour)
-				tool.set_uv(uvs[k])
-				tool.add_vertex(ring[k])
+	material.shader = load(HERE + "dressing.gdshader")
+	material.set_shader_parameter("sheet", load(HERE + "dressing.webp"))
+	var node := MeshInstance3D.new()
+	node.name = "Dressing"
+	node.mesh = dressing.mesh()
+	node.material_override = material
+	add_child(node)
+	add_child(YardThings.new())
 
 
 func _greenery() -> void:
