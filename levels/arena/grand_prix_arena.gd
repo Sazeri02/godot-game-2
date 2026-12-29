@@ -11,8 +11,6 @@ const SURROUNDS := {
 	"floodlit": "res://assets/arena/night/night_surround.tscn",
 	"evening": "res://assets/arena/evening/evening_surround.tscn",
 }
-const HALF_X := 40.0
-const HALF_Z := 30.0
 
 ## Seconds. Worked out from the course when left at zero.
 @export var time_allowed_s := 0.0
@@ -44,8 +42,8 @@ func spawn_transform() -> Transform3D:
 func _build_collision() -> void:
 	_solid(Vector3(400, 1, 400), Vector3(0, -0.5, 0))
 	for side: float in [-1.0, 1.0]:
-		_solid(Vector3(HALF_X * 2 + 0.3, 1.9, 0.15), Vector3(0, 0.45, side * HALF_Z))
-		_solid(Vector3(0.15, 1.9, HALF_Z * 2), Vector3(side * HALF_X, 0.45, 0))
+		_solid(Vector3(data.ring.x * 2 + 0.3, 1.9, 0.15), Vector3(0, 0.45, side * data.ring.y))
+		_solid(Vector3(0.15, 1.9, data.ring.y * 2), Vector3(side * data.ring.x, 0.45, 0))
 
 
 func _solid(size: Vector3, at: Vector3) -> void:

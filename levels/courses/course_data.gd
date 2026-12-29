@@ -19,6 +19,13 @@ var fences: Array = Ashbourne.FENCES
 var start: Dictionary = Ashbourne.START
 var finish: Dictionary = Ashbourne.FINISH
 var spawn: Dictionary = Ashbourne.SPAWN
+## Half the footing, x and z, in metres.
+var ring := Vector2(40, 30)
+## The turn the drawn track takes; a small ring is ridden on tighter ones.
+var turn_radius := TURN_RADIUS
+## How much straight the drawn track leaves before and after each fence.
+var approach := APPROACH
+var landing := LANDING
 ## Seconds allowed where the course sets its own; 0 works it out from the track.
 var time_allowed := 0
 
@@ -31,6 +38,11 @@ static func from_dict(data: Dictionary) -> CourseData:
 	course.title = data.title
 	course.venue = data.get("venue", "ashbourne")
 	course.time_allowed = int(data.get("time_allowed", 0))
+	var half: Array = data.get("ring", [40, 30])
+	course.ring = Vector2(half[0], half[1])
+	course.turn_radius = float(data.get("turn_radius", TURN_RADIUS))
+	course.approach = float(data.get("approach", APPROACH))
+	course.landing = float(data.get("landing", LANDING))
 	course.fences = []
 	for f: Array in data.fences:
 		var fence := {
@@ -61,6 +73,11 @@ func to_dict() -> Dictionary:
 		data[key] = [snappedf(mark.position.x, 0.01), snappedf(mark.position.z, 0.01), snappedf(mark.heading, 0.1)]
 	if time_allowed > 0:
 		data.time_allowed = time_allowed
+	if ring != Vector2(40, 30):
+		data.ring = [ring.x, ring.y]
+		data.turn_radius = turn_radius
+		data.approach = approach
+		data.landing = landing
 	return data
 
 
@@ -91,15 +108,15 @@ func track() -> Curve3D:
 	stops.append(finish)
 	for stop: Dictionary in stops:
 		var along := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(stop.heading))
-		var lead: float = minf(APPROACH, from.position.distance_to(stop.position) / 2.0)
+		var lead: float = minf(approach, from.position.distance_to(stop.position) / 2.0)
 		var into: Vector3 = stop.position - along * lead
 		var out: Vector3 = from.position + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(from.heading)) \
-				* minf(LANDING + from.get("spread", 0.0), from.position.distance_to(stop.position) / 2.0)
+				* minf(landing + from.get("spread", 0.0), from.position.distance_to(stop.position) / 2.0)
 		_track.add_point(from.position)
 		# Fences in a line are ridden straight.
 		if absf(angle_difference(deg_to_rad(from.heading), deg_to_rad(stop.heading))) > 0.01 \
 				or absf(along.cross(stop.position - from.position).y) > 0.1:
-			for point in Dubins.path(out, from.heading, into, stop.heading, TURN_RADIUS):
+			for point in Dubins.path(out, from.heading, into, stop.heading, turn_radius):
 				_track.add_point(point)
 		from = stop
 	_track.add_point(finish.position)
