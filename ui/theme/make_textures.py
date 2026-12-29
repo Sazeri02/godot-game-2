@@ -1,4 +1,4 @@
-"""Paints the menu surfaces: a sheet of show paper and hand-painted boards.
+"""Paints the menu surfaces: a printed show schedule and hand-painted boards.
 Run from the repository root: python3 ui/theme/make_textures.py"""
 import numpy as np
 from PIL import Image, ImageDraw
@@ -28,11 +28,12 @@ def edge(depth):
 
 
 def paper():
-    base = np.array([236, 227, 202], dtype=float)
-    shade = noise(2, 2) * 9 + noise(16, 16) * 7 + noise(64, 64) * 9
-    out = base + shade[..., None] * np.array([1, 1, 0.9])
-    out -= edge(9)[..., None] * np.array([34, 40, 50])
-    save("paper", out)
+    """Printer's off-white with a black keyline ruled round it."""
+    base = np.array([243, 241, 233], dtype=float)
+    out = base + (noise(2, 2) * 7 + noise(64, 64) * 4)[..., None]
+    image = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+    ImageDraw.Draw(image).rectangle([6, 6, SIZE - 7, SIZE - 7], outline=(28, 27, 25), width=2)
+    image.save("ui/theme/paper.png", optimize=True)
 
 
 def board(name, colour, wear):

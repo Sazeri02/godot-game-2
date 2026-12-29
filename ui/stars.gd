@@ -5,7 +5,7 @@ extends Control
 var won := 0
 var total := 3
 var radius := 9.0
-var colour := UIKit.RED
+var colour := UIKit.INK
 
 
 static func make(stars: int, of := 3, size_px := 9.0) -> Control:

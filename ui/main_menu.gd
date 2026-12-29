@@ -460,6 +460,7 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 		_finish_school(result)
 		return
 	var card := {"result": result, "stars": -1, "jump_off": false, "replay": false, "note": "", "tag": ""}
+	result.horse = HorseRoster.ABOUT[HorseRoster.chosen].name
 	card.standings = [] if _is_hers() else Rivals.placed(_field, result)
 	var place: int = 1 + card.standings.find_custom(func(e: Dictionary) -> bool: return e.you)
 	if _in_career():

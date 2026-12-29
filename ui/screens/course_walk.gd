@@ -36,7 +36,7 @@ func _ready() -> void:
 	for line: String in controls:
 		column.add_child(UIKit.label(line, 24 if Touch.active() else 19))
 	if not note.is_empty():
-		column.add_child(UIKit.label(note, 24 if Touch.active() else 19, UIKit.RED))
+		column.add_child(UIKit.label(note, 24 if Touch.active() else 19, UIKit.BIRO, UIKit.HAND))
 	var ring := UIKit.button("Ring the bell", true)
 	ring.pressed.connect(bell_pressed.emit)
 	column.add_child(ring)

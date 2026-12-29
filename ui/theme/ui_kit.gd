@@ -1,22 +1,27 @@
-## The game's look comes from the showground: typed sheets on cream paper,
-## hand-painted boards, and the numbers riders tie on.
+## The game's look comes from the showground: printed schedules and start lists
+## filled in by hand, rubber stamps, and hand-painted boards.
 class_name UIKit
 extends RefCounted
 
 const INK := Color(0.12, 0.11, 0.1)
 const PENCIL := Color(0.12, 0.11, 0.1, 0.68)
 const CHALK := Color(0.96, 0.94, 0.87)
-const PAPER := Color(0.925, 0.89, 0.79)
+const PAPER := Color(0.953, 0.945, 0.914)
 const BOARD := Color(0.118, 0.243, 0.184)
 const RED := Color(0.62, 0.13, 0.1)
+## The secretary's ballpoint and the rubber stamp.
+const BIRO := Color(0.09, 0.16, 0.52)
+const STAMP := Color(0.44, 0.12, 0.42, 0.86)
 const YELLOW := Color(0.93, 0.73, 0.19)
 ## Faults and lost time, bright enough to read over grass and sky.
 const FAULT := Color(0.95, 0.45, 0.34)
 
-## Poster lettering for headings and boards; a typewriter for everything written.
+## Poster lettering for headings and boards, a printer's sans for schedules, and
+## handwriting for what gets written in on the day.
 const HEAD := preload("res://ui/fonts/LeagueGothic.ttf")
-const TYPE := preload("res://ui/fonts/CourierPrime-Regular.ttf")
-const TYPE_BOLD := preload("res://ui/fonts/CourierPrime-Bold.ttf")
+const TYPE := preload("res://ui/fonts/BarlowSemiCondensed-Medium.ttf")
+const TYPE_BOLD := preload("res://ui/fonts/BarlowSemiCondensed-SemiBold.ttf")
+const HAND := preload("res://ui/fonts/Kalam-Regular.ttf")
 
 const _PAPER := preload("res://ui/theme/paper.png")
 const _GREEN := preload("res://ui/theme/board_green.png")
@@ -49,8 +54,8 @@ static func label(text: String, size: int, colour := INK, font: Font = TYPE) -> 
 	return node
 
 
-## A heading over part of a sheet, typed in red.
-static func caption(text: String, colour := RED) -> Label:
+## A heading over part of a sheet.
+static func caption(text: String, colour := INK) -> Label:
 	return label(text, 18, colour, TYPE_BOLD)
 
 
@@ -90,7 +95,7 @@ static func button(text: String, primary := false) -> Button:
 
 
 ## A line ruled across a sheet.
-static func rule(width := 120.0, colour := RED) -> ColorRect:
+static func rule(width := 120.0, colour := INK) -> ColorRect:
 	var node := ColorRect.new()
 	node.color = colour
 	node.custom_minimum_size = Vector2(width, 2)

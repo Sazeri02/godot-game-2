@@ -55,7 +55,7 @@ func _ready() -> void:
 		if Career.went_clear(course.id):
 			_hang(wall, Rosette.CLEAR, "Clear", name)
 	for i in Daily.week_rosettes():
-		_hang(wall, UIKit.RED, str(i + 1), "A week of\ndaily courses")
+		_hang(wall, UIKit.INK, str(i + 1), "A week of\ndaily courses")
 	if wall.get_child_count() == 0:
 		column.add_child(UIKit.label("Nothing pinned up yet. Top six or a clear round gets you one.", 22, UIKit.PENCIL))
 

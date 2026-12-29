@@ -19,7 +19,14 @@ const SHOW_NAMES := ["Cobbold Park April Meeting", "Gasworks Lane Evenings", "Ne
 	"Sallow Bridge Show", "The Ostlers' Cup", "Cobbold Park Championship"]
 ## Courses the automatic rider could not clear are drawn again.
 const REDRAW := {"show1-4": 2, "show4-1": 1, "show4-3": 1}
-const CLASS_NAMES := ["Opening Stakes", "Accumulator", "Challenge Cup", "Grand Prix"]
+const CLASS_NAMES := [
+	["Members' Warm-up", "Tuckwell Feeds Stakes", "Newcomers", "April Cup"],
+	["Unaffiliated Open", "Loveridge Saddlery Stakes", "Brewery Speed", "Lamplighters' Trophy"],
+	["Foxhunter First Round", "Pring & Daughters Open", "Young Farmers", "Nettleford Gold Cup"],
+	["Novice Championship Qualifier", "Mill Field Stakes", "Mrs Hartley's Salver", "Sallow Bridge Derby Trial"],
+	["Autumn Qualifier", "Mudge Horseboxes Stakes", "Ladies' Open", "Ostlers' Cup"],
+	["Amateur Final", "Grandstand Stakes", "The President's Challenge", "Cobbold Gold Cup"],
+]
 
 
 ## How far failed attempts got, for tuning.
@@ -39,7 +46,7 @@ func _initialize() -> void:
 				print("show%d-%d failed %s" % [show + 1, c + 1, stuck])
 				continue
 			course.id = "show%d-%d" % [show + 1, c + 1]
-			course.title = "%s · %s" % [SHOW_NAMES[show], CLASS_NAMES[c]]
+			course.title = "%s · %s" % [SHOW_NAMES[show], CLASS_NAMES[show][c]]
 			course.venue = "ashbourne" if show % 2 == 0 else "floodlit"
 			courses.append(course.to_dict())
 			print("%s: %d obstacles, %d tries" % [course.id, course.obstacle_count(), attempt])
