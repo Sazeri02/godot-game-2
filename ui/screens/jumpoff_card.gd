@@ -47,6 +47,11 @@ func _ready() -> void:
 	if not after and Jumpoff.best() > 0.0:
 		column.add_child(UIKit.label("Your best clear: %s" % UIKit.clock(Jumpoff.best()), 26, UIKit.BIRO, UIKit.HAND))
 
+	if not after and (HorseController as Script).get_script_property_list().any(
+			func(p: Dictionary) -> bool: return p.name == "hot"):
+		column.add_child(UIKit.label("Thumb up to go, down to sit up. Tap Jump." if Touch.in_use()
+			else "W to go, S to sit up, A and D to steer, Space to jump.", 22, UIKit.PENCIL))
+
 	var go := UIKit.button("Again" if after else "Go in", true)
 	go.custom_minimum_size = Vector2(440, 76)
 	go.pressed.connect(go_pressed.emit)

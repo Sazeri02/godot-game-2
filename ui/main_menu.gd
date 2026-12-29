@@ -340,9 +340,12 @@ func show_lesson(index: int) -> void:
 	_add_pause(show_lesson.bind(index), show_title)
 
 
-func _spawn_horse() -> Node3D:
+## `against_clock` switches on the quicker riding before she is in the ring.
+func _spawn_horse(against_clock := false) -> Node3D:
 	var horse := (load(HORSE_PATH) as PackedScene).instantiate() as Node3D
 	horse.transform = arena.spawn_transform()
+	if against_clock and "hot" in horse:
+		horse.set("hot", true)
 	arena.add_child(horse)
 	Tack.dress(horse)
 	return horse
@@ -427,7 +430,7 @@ func start_round(jump_off := false) -> void:
 		TakeoffGuide.help = TakeoffGuide.Help.ZONE
 	var horse: Node3D
 	if ResourceLoader.exists(HORSE_PATH):
-		horse = _spawn_horse()
+		horse = _spawn_horse(_is_jumpoff())
 	var state: RoundState
 	if ResourceLoader.exists(ROUND_STATE_PATH):
 		state = (load(ROUND_STATE_PATH) as PackedScene).instantiate()
