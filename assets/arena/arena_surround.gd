@@ -13,11 +13,18 @@ const TREE_CARD := Vector2(13.0, 19.5)
 const SMALL_CARDS := {"yew": Vector2(3.25, 4.9), "pleach": Vector2(4.0, 6.0)}
 const FLOWERS: Array[Color] = [Color(0.80, 0.07, 0.12), Color(0.95, 0.90, 0.82), Color(0.88, 0.30, 0.48), Color(0.95, 0.58, 0.08)]
 
+## A phone browser gets the same scene with the costly finishing left out: no full-screen film, no glow,
+## fewer blades of grass and one short shadow map. Start the game with "-- --light-picture" to see it on a computer.
+static var light_picture := (OS.has_feature("web_ios") or OS.has_feature("web_android")
+		or (OS.has_feature("web_macos") and DisplayServer.is_touchscreen_available())
+		or "--light-picture" in OS.get_cmdline_user_args())
+
 @export_range(0.0, 1.0) var crowd_fill := 0.95
 
 var _rng := RandomNumberGenerator.new()
 var _macro: NoiseTexture2D
 var _crowd: Array[ShaderMaterial] = []
+var _turf: Array[ShaderMaterial] = []
 
 
 func _ready() -> void:
@@ -32,6 +39,24 @@ func _ready() -> void:
 	_standing()
 	_flags()
 	_hedges()
+	if not Engine.is_editor_hint():
+		_tread.call_deferred()
+
+
+## Tells the grass where the fences stand, so it is worn where horses take off and land.
+func _tread() -> void:
+	var places := PackedVector4Array()
+	var sizes := PackedVector2Array()
+	for fence: Node3D in get_tree().get_nodes_in_group(&"jump_fences"):
+		if places.size() == 20:
+			break
+		var way := -fence.global_basis.z
+		places.append(Vector4(fence.global_position.x, fence.global_position.z, way.x, way.z))
+		sizes.append(Vector2(float(fence.get("width_m")) / 2.0, float(fence.get("spread_m"))))
+	for material in _turf:
+		material.set_shader_parameter("fences", places)
+		material.set_shader_parameter("fence_size", sizes)
+		material.set_shader_parameter("fence_count", places.size())
 
 
 ## Soft, large blotches that break up every ground.
@@ -74,21 +99,22 @@ func _light() -> void:
 	env.fog_density = 0.0009
 	env.fog_sky_affect = 0.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.04
+	env.glow_intensity = 0.15
+	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.1
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.03
 	env.adjustment_saturation = 1.0
+	_lighten(env, 0.84)
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	_film(TO_SUN, {"saturation": 0.97})
+	_film(TO_SUN, {"saturation": 0.84, "contrast": 0.05, "sharpen": 0.16, "vignette": 0.10, "shade_tint": Vector3(0.985, 1.0, 1.03), "light_tint": Vector3(1.01, 1.0, 0.975)})
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	add_child(sun)
 	sun.look_at_from_position(TO_SUN * 10.0, Vector3.ZERO)
-	sun.light_color = Color(1.0, 0.90, 0.75)
+	sun.light_color = Color(1.0, 0.94, 0.85)
 	sun.light_energy = 2.35
 	sun.light_angular_distance = 0.6
 	sun.shadow_enabled = true
@@ -98,7 +124,10 @@ func _light() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 48.0
 	sun.directional_shadow_split_1 = 0.22
-	# Light bounced back from the pale house front, so the side away from the sun keeps its shape.
+	if light_picture:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 26.0
+	# Light bounced back from the yard and the pale sky low in the north, so the side away from the sun keeps its shape.
 	var bounce := DirectionalLight3D.new()
 	bounce.name = "Bounce"
 	add_child(bounce)
@@ -108,7 +137,17 @@ func _light() -> void:
 	bounce.light_specular = 0.3
 
 
+## Without the film the colours are graded by the environment, which costs one cheap pass.
+func _lighten(env: Environment, saturation: float) -> void:
+	if light_picture:
+		env.glow_enabled = false
+		env.adjustment_saturation = saturation
+		RenderingServer.directional_shadow_atlas_set_size(2048, true)
+
+
 func _film(to_sun: Vector3, look: Dictionary) -> void:
+	if light_picture:
+		return
 	if Engine.is_editor_hint():
 		return
 	var film := ArenaFilm.new()
@@ -120,16 +159,14 @@ func _film(to_sun: Vector3, look: Dictionary) -> void:
 
 ## Gives each building the light that was rendered for it. Shade on the ground is in the ground's own picture.
 func _buildings() -> void:
-	var pictures := {"House": "house_light.jpg", "Garden": "garden_light.jpg"}
 	var lights := {"Grandstand": "stand_light.jpg", "Hospitality": "tents_light.jpg"}
-	for scene: String in ["Structures", "House"]:
+	for scene: String in ["Structures", "Yard"]:
 		for node: MeshInstance3D in get_node(scene).find_children("*", "MeshInstance3D"):
 			var title := String(node.name)
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if title in pictures:
+			if title in ["Yard", "YardShade"]:
 				var material := ShaderMaterial.new()
-				material.shader = load(DIR + "baked.gdshader")
-				material.set_shader_parameter("picture", load(DIR + pictures[title]))
+				material.shader = load(DIR + ("yard.gdshader" if title == "Yard" else "yard_shade.gdshader"))
 				node.material_override = material
 			elif title in lights:
 				for s in node.mesh.get_surface_count():
@@ -151,9 +188,9 @@ func _buildings() -> void:
 
 
 func _ground() -> void:
-	var turf := {"tint": Color(0.47, 0.60, 0.40), "tile": 0.55, "macro_amount": 0.18}
+	var turf := {"tint": Color(0.47, 0.54, 0.40), "tile": 0.55, "macro_amount": 0.18}
 	_plane(Vector2(80, 60), 0.0, _ground_material("turf", turf.merged({"mown": 1.0, "wear_tex": load(DIR + "ring_wear.jpg")})))
-	_plane(Vector2(1600, 1600), -0.05, _ground_material("turf", turf.merged({"tint": Color(0.44, 0.57, 0.37), "macro_amount": 0.3}, true)))
+	_plane(Vector2(1600, 1600), -0.05, _ground_material("turf", turf.merged({"tint": Color(0.45, 0.51, 0.38), "macro_amount": 0.3}, true)))
 	# Gravel walk between the ring and the stand and tents.
 	var gravel := _ground_material("sand", {"tint": Color(1.05, 0.95, 0.80), "tile": 0.9, "macro_amount": 0.2})
 	_plane(Vector2(88, 3.2), -0.02, gravel, Vector3(0, 0, 32.1))
@@ -165,6 +202,7 @@ func _ground() -> void:
 func _ground_material(prefix: String, params: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(DIR + "ground.gdshader")
+	_turf.append(m)
 	m.set_shader_parameter("albedo_tex", load(DIR + prefix + "_color.jpg"))
 	m.set_shader_parameter("normal_tex", load(DIR + prefix + "_normal.jpg"))
 	m.set_shader_parameter("macro_tex", _macro)
@@ -200,11 +238,12 @@ func _blades() -> void:
 			tool.set_normal(Vector3.UP)
 			tool.add_vertex(corner[0])
 	var spots: Array = []
-	for i in 9000:
+	for i in 3600 if light_picture else 9000:
 		var turn := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.35))
 		spots.append(Transform3D(turn, Vector3(_rng.randf() * PATCH, 0, _rng.randf() * PATCH)))
 	var material := ShaderMaterial.new()
 	material.shader = load(DIR + "blades.gdshader")
+	_turf.append(material)
 	material.set_shader_parameter("macro_tex", _macro)
 	material.set_shader_parameter("patch_size", PATCH)
 	material.set_shader_parameter("shade_tex", load(DIR + "ground_light.jpg"))
@@ -219,13 +258,24 @@ func _trees() -> void:
 	var spots: Array = []
 	var picks: Array[Color] = []
 	# Listed far to near, which is the order soft edges must be drawn in.
-	for tree: Array in layout.trees:
+	var trees: Array = layout.trees.filter(func(tree: Array) -> bool: return kinds[int(tree[0])] not in ["yew", "pleach"])
+	# Rough shelter belt behind the yard: thick in places, thin in others.
+	for i in 64:
+		var x := _rng.randf_range(-72.0, 72.0)
+		var z := -104.0 - _rng.randf() * 34.0
+		if absf(x + 4.0) < 9.0 or (x > 26.0 and x < 38.0):
+			continue
+		trees.append([[0, 0, 1, 2, 2, 3][_rng.randi() % 6], x, z, _rng.randf_range(0.55, 1.15)])
+	for lone: Array in [[1, -41.0, -88.0, 0.95], [3, 6.0, -90.0, 0.62], [0, 41.5, -80.0, 0.8], [3, -5.0, -74.0, 0.42], [2, 63.0, -84.0, 1.0], [0, -55.0, -71.0, 0.7]]:
+		trees.append(lone)
+	trees.sort_custom(func(a: Array, b: Array) -> bool: return Vector2(a[1], a[2]).length() > Vector2(b[1], b[2]).length())
+	for tree: Array in trees:
 		var kind := int(tree[0])
 		var card: Vector2 = SMALL_CARDS.get(kinds[kind], TREE_CARD) * float(tree[3])
 		var at := Vector3(tree[1], -0.06, tree[2])
 		spots.append(Transform3D(Basis.from_scale(Vector3(card.x, card.y, card.x)), at))
 		var view := posmod(roundi(atan2(at.z, at.x) / TAU * 6.0), 6)
-		picks.append(Color(view, kind % 4, floorf(kind / 4.0), _rng.randf_range(0.85, 1.15)))
+		picks.append(Color(view, kind % 4, floorf(kind / 4.0), _rng.randf_range(0.72, 1.15)))
 	var material := ShaderMaterial.new()
 	material.shader = load(DIR + "tree_card.gdshader")
 	material.set_shader_parameter("sheet_a", load(DIR + "trees_a.webp"))
@@ -241,9 +291,18 @@ func _seated() -> void:
 	# Back row first, so nearer people are drawn over the ones behind.
 	for row: int in [6, 5, 4, 3, 2, 1, 0]:
 		var last := -1
+		# People come in twos and fours, and leave gaps between them.
+		var left := 0
+		var taken := false
 		for block in 10:
+			# The far end is half empty; the best view fills first.
+			var full := crowd_fill * lerpf(0.93, 0.50, absf(block - 5.5) / 5.5) * lerpf(1.05, 0.75, row / 6.0)
 			for seat in 9:
-				if _rng.randf() > crowd_fill:
+				if left == 0:
+					taken = _rng.randf() < full
+					left = _rng.randi_range(1, 4) if taken else _rng.randi_range(1, 2)
+				left -= 1
+				if not taken:
 					continue
 				var size := _rng.randf_range(0.93, 1.06)
 				var at := Vector3(-27.9 + block * 6.2 + (seat - 4) * 0.57 + _rng.randf_range(-0.05, 0.05), 0.47 + row * 0.45, 34.0 + row * 0.9)
@@ -323,16 +382,17 @@ func _flags() -> void:
 	for x: float in [-1.0, 1.0]:
 		for i in 9:
 			var z := -20.0 + i * 5.0
+			# One was never put back up after the wind on Sunday.
+			if x > 0 and i == 5:
+				continue
 			if (x > 0 and z > -13 and z < -2) or (x < 0 and z > -12 and z < 0):
 				continue
 			spots.append(Transform3D(Basis(Vector3.UP, -0.5 + _rng.randf_range(-0.15, 0.15)), Vector3(x * 43.0 + 0.05, 6.95, z)))
-	# The house flag on the dome.
-	spots.append(Transform3D(Basis(Vector3.UP, -0.4).scaled(Vector3.ONE * 2.0), Vector3(0, 40.6, -98)))
 	var material := ShaderMaterial.new()
 	material.shader = load(DIR + "flag.gdshader")
 	var colours: Array[Color] = []
 	for i in spots.size():
-		colours.append(FLAG_COLOURS[i % FLAG_COLOURS.size()])
+		colours.append(FLAG_COLOURS[[0, 2, 2, 1, 0, 3, 2, 0, 1, 1, 2][i % 11]])
 	_scatter(cloth, spots, material, [], colours)
 
 

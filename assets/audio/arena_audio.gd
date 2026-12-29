@@ -26,6 +26,7 @@ var _applause: AudioStreamPlayer
 var _cheer: AudioStreamPlayer
 var _wind: AudioStreamPlayer
 var _hush := 0.0
+var _alone := 0.0  ## while the rider strokes the horse, the showground falls away
 var _bell: AudioStreamPlayer
 
 
@@ -87,13 +88,22 @@ func _follow_ride(delta: float) -> void:
 	var near: bool = _horse.get("strides_to_takeoff") < 3.5 and pace > 0.2
 	_hush = move_toward(_hush, 1.0 if near else 0.0, delta * (1.6 if near else 0.7))
 	_swell = move_toward(_swell, 0.0, delta * 0.16)
-	_crowd.volume_db = ambience_db - 7.0 * _hush + 9.0 * _swell
+	_alone = move_toward(_alone, 0.0, delta * 0.28)
+	_crowd.volume_db = ambience_db - 7.0 * _hush - 12.0 * smoothstep(0.0, 0.7, _alone) + 9.0 * _swell
 
 
 ## Lifts the stands for a moment, 0 to 1. Reached through the group "arena_life", as in ArenaLife.
 func excite(amount: float) -> void:
 	_swell = maxf(_swell, amount)
 	_react("cheer_short_%d" % randi_range(1, 2), lerpf(-15.0, -3.0, clampf(amount, 0.0, 1.0)))
+
+
+## A hand runs down the horse's neck. HorseLife calls this at the start of every stroke.
+func stroked() -> void:
+	_alone = 1.0
+	_play(_tack, "stroke_%d" % randi_range(1, 3), -9.0)
+	if randf() < 0.3:
+		_say("breath", -13.0)
 
 
 ## Call when the starting bell goes.

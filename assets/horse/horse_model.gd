@@ -98,6 +98,9 @@ func _turn_out() -> void:
 			if material.resource_name == "HorseBody":
 				part.set_surface_override_material(s, _coat(material, change))
 				continue
+			if material.resource_name == "Horse_Hair_Mat":
+				part.set_surface_override_material(s, _hair(material, change, 0.055 if part.name.begins_with("Tail") else 0.0))
+				continue
 			if not change.is_empty():
 				material = material.duplicate()
 				for property: String in change:
@@ -114,6 +117,15 @@ func _coat(from: BaseMaterial3D, change: Dictionary) -> ShaderMaterial:
 	coat.set_shader_parameter("hair_tex", load("res://assets/horse/coat_hair.webp"))
 	life.wear_coat(coat)
 	return coat
+
+
+func _hair(from: BaseMaterial3D, change: Dictionary, loose: float) -> ShaderMaterial:
+	var hair := ShaderMaterial.new()
+	hair.shader = load("res://assets/horse/hair.gdshader")
+	hair.set_shader_parameter("albedo_tex", change.get("albedo_texture", from.albedo_texture))
+	hair.set_shader_parameter("tint", change.get("albedo_color", from.albedo_color))
+	hair.set_shader_parameter("loose", loose)
+	return hair
 
 
 ## Material name to the properties this turnout gives it.

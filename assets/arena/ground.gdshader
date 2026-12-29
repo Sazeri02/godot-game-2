@@ -12,12 +12,31 @@ uniform float tile = 0.45;
 uniform float normal_strength = 1.0;
 uniform float macro_amount = 0.35;
 uniform float mown = 0.0; // light and dark mower stripes
+uniform vec4 fences[20]; // x and z of each fence, and the way it is jumped
+uniform vec2 fence_size[20]; // half its width, and its spread
+uniform int fence_count = 0;
+uniform vec3 mud : source_color = vec3(0.235, 0.185, 0.125);
 varying vec3 world;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	TANGENT = vec3(1.0, 0.0, 0.0);
 	BINORMAL = vec3(0.0, 0.0, -1.0);
+}
+
+// Where horses leave the ground and come down, the grass gives way to earth.
+float trodden(vec2 p) {
+	float most = 0.0;
+	for (int i = 0; i < fence_count; i++) {
+		vec2 d = p - fences[i].xy;
+		vec2 way = fences[i].zw;
+		float on = dot(d, way);
+		float side = dot(d, vec2(-way.y, way.x)) / (fence_size[i].x * 0.62);
+		float up = (on + 2.1) / 1.25;
+		float down = (on - fence_size[i].y - 2.5) / 1.45;
+		most = max(most, max(exp(-up * up), 0.92 * exp(-down * down)) * exp(-side * side * 1.4));
+	}
+	return most;
 }
 
 void fragment() {
@@ -34,11 +53,18 @@ void fragment() {
 	// Rolled one way and then the other, so stripes catch the light.
 	float along = smoothstep(-0.12, 0.12, sin(p.x * 0.6283));
 	float cross_way = smoothstep(-0.12, 0.12, sin(p.y * 0.6283));
-	a *= 1.0 + mown * ((along - 0.5) * 0.30 + (cross_way - 0.5) * 0.14);
-	a = mix(a, a * vec3(1.18, 1.05, 0.62), mown * smoothstep(0.52, 0.75, m) * 0.5);
+	// Cut with a tractor on Thursday, in one direction, and not very straight.
+	along = smoothstep(-0.25, 0.25, sin(p.x * 0.78 + (m - 0.5) * 1.6 + p.y * 0.01));
+	a *= 1.0 + mown * ((along - 0.5) * 0.13 + (cross_way - 0.5) * 0.02);
+	// Summer grass: straw in the dry patches, clover in the wet ones.
+	float dry = smoothstep(0.44, 0.70, m * 0.65 + m2 * 0.35);
+	a = mix(a, vec3(grain) * vec3(1.18, 1.02, 0.62) * 1.12, (0.20 + 0.42 * dry) * step(0.001, macro_amount) * float(tile < 0.8));
 	float wear = texture(wear_tex, p / vec2(80.0, 60.0) + 0.5).r * step(abs(p.x), 40.0) * step(abs(p.y), 30.0);
 	wear = smoothstep(0.18, 0.80, wear + (m2 - 0.5) * 0.55 + (grain - 0.18) * 0.9 * step(0.02, wear)) * step(0.01, wear);
 	a = mix(a, worn * (0.55 + grain * 2.2), wear * 0.5);
+	float bare = trodden(p);
+	bare = smoothstep(0.30, 0.82, bare + (m2 - 0.5) * 0.75 + (grain - 0.18) * 0.7) * step(0.03, bare);
+	a = mix(a, mud * (0.60 + grain * 2.0), bare * 0.86);
 	vec2 spot = (p + vec2(100.0, 100.0)) / vec2(200.0, 160.0);
 	float inside = step(abs(spot.x - 0.5), 0.499) * step(abs(spot.y - 0.5), 0.499);
 	vec3 shade = mix(vec3(0.62, 0.66, 0.70), texture(shade_tex, spot).rgb * 1.15, inside);

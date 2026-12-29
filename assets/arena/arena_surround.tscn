@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://assets/arena/arena_surround.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/arena/structures.glb" id="2"]
 [ext_resource type="Script" path="res://assets/audio/arena_audio.gd" id="3"]
-[ext_resource type="PackedScene" path="res://assets/arena/house.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/arena/yard.glb" id="4"]
 [ext_resource type="Script" path="res://assets/arena/arena_life.gd" id="5"]
 
 [node name="ArenaSurround" type="Node3D"]
@@ -11,7 +11,7 @@ script = ExtResource("1")
 
 [node name="Structures" parent="." instance=ExtResource("2")]
 
-[node name="House" parent="." instance=ExtResource("4")]
+[node name="Yard" parent="." instance=ExtResource("4")]
 
 [node name="Audio" type="Node" parent="."]
 script = ExtResource("3")

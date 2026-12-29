@@ -17,7 +17,7 @@ void sky() {
 	} else {
 		c *= backdrop;
 		float grey = dot(c, vec3(0.25, 0.60, 0.15));
-		c = mix(vec3(grey), c, 0.82) * vec3(1.02, 1.02, 0.97) + vec3(0.02, 0.05, 0.09);
+		c = mix(vec3(grey), c, 0.58) * vec3(1.02, 1.01, 0.98) + vec3(0.05, 0.06, 0.07);
 		float low = exp(-max(EYEDIR.y, 0.0) * 7.0);
 		COLOR = mix(c, haze, low * 0.62);
 	}
