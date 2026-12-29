@@ -24,6 +24,8 @@ const Phone := preload("res://ui/phone.gd")
 const PracticeScreen := preload("res://ui/screens/practice_screen.gd")
 const OpeningCard := preload("res://ui/screens/opening_card.gd")
 const FirstDay := preload("res://ui/screens/first_day.gd")
+const Jumpoff := preload("res://ui/jumpoff.gd")
+const JumpoffCard := preload("res://ui/screens/jumpoff_card.gd")
 const Partnership := preload("res://ui/partnership.gd")
 const PartnershipScreen := preload("res://ui/screens/partnership_screen.gd")
 const RosetteWall := preload("res://ui/screens/rosette_wall.gd")
@@ -51,6 +53,9 @@ var _drift := 0.0
 var _field: Array = []
 ## The course being ridden.
 var course := CourseData.new()
+var _state: RoundState
+var _horse: Node3D
+var _rival: Dictionary = {}
 
 
 func _ready() -> void:
@@ -132,11 +137,9 @@ func _end_first_day() -> void:
 	column.add_theme_constant_override("separation", 12)
 	card.add_child(column)
 	column.add_child(UIKit.label("First time over the wall", 64, UIKit.INK, UIKit.HEAD))
-	column.add_child(UIKit.label("Schooling is next.", 24))
+	column.add_child(UIKit.label("There's a jump-off on at seven.", 24))
 	var next := UIKit.button("Carry on", true)
-	next.pressed.connect(func() -> void:
-		course = Partnership.course(0)
-		show_course_walk())
+	next.pressed.connect(show_jumpoff)
 	column.add_child(next)
 	_ui.add_child(card)
 	next.grab_focus.call_deferred()
@@ -147,7 +150,7 @@ func show_title() -> void:
 	_load_arena()
 	_stand_horse(HorseRoster.BRAMBLE)
 	var title := TitleScreen.new()
-	title.bramble_pressed.connect(show_partnership)
+	title.jumpoff_pressed.connect(show_jumpoff)
 	title.practice_pressed.connect(show_practice)
 	title.story_pressed.connect(show_opening)
 	_ui.add_child(title)
@@ -159,6 +162,7 @@ func show_practice() -> void:
 	_stand_horse(Career.horse())
 	var practice := PracticeScreen.new()
 	practice.free_pressed.connect(show_free_ride)
+	practice.bramble_pressed.connect(show_partnership)
 	practice.career_pressed.connect(show_career)
 	practice.continue_pressed.connect(func(chosen: CourseData) -> void:
 		course = chosen
@@ -179,8 +183,63 @@ func show_partnership() -> void:
 	list.course_chosen.connect(func(chosen: CourseData) -> void:
 		course = chosen
 		show_course_walk())
-	list.back_pressed.connect(show_title)
+	list.back_pressed.connect(show_practice)
 	_ui.add_child(list)
+
+
+func _is_jumpoff() -> bool:
+	return course.id == "jumpoff-ring"
+
+
+## The start list, with the ring behind it.
+func show_jumpoff() -> void:
+	course = Jumpoff.course()
+	_load_arena()
+	_walking = true
+	var card := JumpoffCard.new()
+	card.rival = Jumpoff.rival()
+	card.go_pressed.connect(start_round)
+	card.menu_pressed.connect(show_title)
+	_ui.add_child(card)
+
+
+## Straight back in: the same ring, the fences up, the horse already cantering.
+func _again() -> void:
+	if not is_instance_valid(_state) or not is_instance_valid(_horse):
+		start_round()
+		return
+	get_tree().paused = false
+	_clear_ui()
+	_add_pause(_again, _leave)
+	_state.restart()
+	_ring_hud(_state, _horse)
+	_canter(_horse)
+
+
+func _canter(horse: Node3D) -> void:
+	var ridden := horse as HorseController
+	ridden.move_off()
+	ridden.speed = ridden.tuning.canter_speed.y
+
+
+func _finish_jumpoff(result: Dictionary, state: RoundState) -> void:
+	var down: bool = result.fences.size() > 0 and result.fences[-1].get("rail_down", false)
+	var verdict := Jumpoff.verdict(result, _rival, down)
+	Jumpoff.record(result, _rival)
+	if Jumpoff.won(result, _rival):
+		get_tree().call_group("arena_life", "excite", 1.0)
+	# Long enough to see the last rail settle, no longer.
+	await get_tree().create_timer(1.1).timeout
+	if not is_instance_valid(state) or state.phase != RoundState.Phase.FINISHED:
+		return
+	_clear_ui()
+	var card := JumpoffCard.new()
+	card.rival = _rival
+	card.verdict = verdict
+	card.result = result
+	card.go_pressed.connect(_again)
+	card.menu_pressed.connect(show_title)
+	_ui.add_child(card)
 
 
 func _is_hers() -> bool:
@@ -353,7 +412,9 @@ func start_round(jump_off := false) -> void:
 	HorseRoster.chosen = Career.horse() if _in_career() or _is_free() else HorseRoster.JUNIPER
 	if _is_hers():
 		HorseRoster.chosen = HorseRoster.BRAMBLE
-	Partnership.saddle_up(_is_hers(), course.venue)
+	if _is_jumpoff():
+		HorseRoster.chosen = HorseRoster.BRAMBLE
+	Partnership.saddle_up(_is_hers() or _is_jumpoff(), course.venue)
 	RidingHelp.apply()
 	if jump_off:
 		# The obstacles left out leave the ring, so there is no doubt which they are.
@@ -371,7 +432,9 @@ func start_round(jump_off := false) -> void:
 	if ResourceLoader.exists(ROUND_STATE_PATH):
 		state = (load(ROUND_STATE_PATH) as PackedScene).instantiate()
 		arena.add_child(state)
-	_add_pause(start_round.bind(jump_off), _leave)
+	_state = state
+	_horse = horse
+	_add_pause(_again if _is_jumpoff() else start_round.bind(jump_off), _leave)
 	# Deferred so that the judge has found the horse when the bell goes.
 	_ring.call_deferred(state, horse, jump_off)
 
@@ -394,9 +457,36 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 		# No rivals without a server: the rider's own best clear round is the one to beat.
 		if state and state.ghost and state.ghost.result.get("faults", 1) == 0:
 			leader = state.ghost.result.time
+	elif _is_jumpoff():
+		_rival = Jumpoff.rival()
+		leader = _rival.time
 	elif course.id != "school-round" and not _is_hers():
 		_field = Rivals.field(allowed, jump_off)
 		leader = _field[0].time
+	var hud := _ring_hud(state, horse, allowed, leader, ridden)
+	# Say where we are as the bell goes; a jump-off says what changed instead.
+	if not jump_off:
+		hud.flash(course.title)
+	if jump_off:
+		hud.flash("Jump-off, against the clock. Fences %s are out." % " and ".join(Career.dropped(course.id).map(str)))
+	# Away at the bell: nobody should have to find the gait keys to begin.
+	if horse:
+		(horse as HorseController).move_off()
+		if _is_jumpoff():
+			_canter(horse)
+	if state:
+		state.round_finished.connect(_on_finished.bind(state))
+		# The arena art carries the sound; the bell is the one thing it cannot hear.
+		var audio := arena.find_child("Audio", true, false)
+		if audio and audio.has_method("ring_bell"):
+			audio.ring_bell()
+
+
+func _ring_hud(state: RoundState, horse: Node3D, allowed := 0.0, leader := 0.0, ridden: CourseData = null) -> Hud:
+	if not ridden:
+		ridden = course
+		allowed = state.time_allowed
+		leader = _rival.time
 	var hud := Hud.new()
 	hud.setup(state, allowed, course.obstacle_count(), leader, _marks(ridden))
 	_ui.add_child(hud)
@@ -413,20 +503,7 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 	if horse and horse.has_signal("saved"):
 		horse.connect("saved", func(_fence: Variant) -> void: hud.flash("She saved you"))
 		horse.connect("patted", func() -> void: hud.flash("Good girl"))
-	# Say where we are as the bell goes; a jump-off says what changed instead.
-	if not jump_off:
-		hud.flash(course.title)
-	if jump_off:
-		hud.flash("Jump-off, against the clock. Fences %s are out." % " and ".join(Career.dropped(course.id).map(str)))
-	# Away at the bell: nobody should have to find the gait keys to begin.
-	if horse:
-		(horse as HorseController).move_off()
-	if state:
-		state.round_finished.connect(_on_finished.bind(state))
-		# The arena art carries the sound; the bell is the one thing it cannot hear.
-		var audio := arena.find_child("Audio", true, false)
-		if audio and audio.has_method("ring_bell"):
-			audio.ring_bell()
+	return hud
 
 
 ## How far along the track each obstacle stands, 0 to 1, by obstacle number.
@@ -460,6 +537,9 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 	var allowed: float = result.get("time_allowed", arena.time_allowed_s)
 	if course.id == "school-round":
 		_finish_school(result)
+		return
+	if _is_jumpoff():
+		_finish_jumpoff(result, state)
 		return
 	var card := {"result": result, "stars": -1, "jump_off": false, "replay": false, "note": "", "tag": ""}
 	result.horse = HorseRoster.ABOUT[HorseRoster.chosen].name
@@ -649,9 +729,12 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom):
+			func(c: Node) -> bool: return c is JumpoffCard and c.verdict.is_empty() or c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom):
 		get_viewport().set_input_as_handled()
-		start_round()
+		if _is_jumpoff():
+			_again()
+		else:
+			start_round()
 
 
 func _clear_ui() -> void:

@@ -66,6 +66,8 @@ func _initialize() -> void:
 	DirAccess.remove_absolute("user://test_progress.cfg")
 	await _first_day(store)
 	DirAccess.remove_absolute("user://test_progress.cfg")
+	await _jumpoff(store)
+	DirAccess.remove_absolute("user://test_progress.cfg")
 	_tack(store)
 	DirAccess.remove_absolute("user://test_progress.cfg")
 	await _free_ride(store)
@@ -231,6 +233,45 @@ func _steer_for(horse: HorseController, fence: Node3D) -> float:
 		aim = fence.global_position + fence.global_basis.z * 18.0
 	var to := horse.global_transform.affine_inverse() * aim
 	return clampf(-atan2(to.x, -to.z) * 2.0, -1.0, 1.0)
+
+
+## The jump-off stays in its small ring, and a second go starts at once.
+func _jumpoff(_store: Script) -> void:
+	var jumpoff: Script = load("res://ui/jumpoff.gd")
+	var course: CourseData = jumpoff.course()
+	var line := course.track()
+	var inside := true
+	for d in int(line.get_baked_length()):
+		var at := line.sample_baked(d)
+		inside = inside and absf(at.x) < course.ring.x and absf(at.z) < course.ring.y
+	check(inside and course.ring == Vector2(25, 18), "the jump-off stays in its small ring")
+	check(CourseData.from_dict(course.to_dict()).ring == course.ring, "the ring survives a copy")
+	var rival: Dictionary = jumpoff.rival()
+	var clear := {"eliminated": false, "faults": 0, "clear": true, "time": rival.time - 1.0}
+	check(jumpoff.verdict(clear, rival, false)[0] == "You win", "clear and quicker wins")
+	check(jumpoff.verdict({"eliminated": false, "faults": 4, "time": 30.0}, rival, true)[1].begins_with("At the wall"),
+		"a rail at the last is said so")
+	jumpoff.record(clear, rival)
+	check(jumpoff.rival() != rival and jumpoff.best() == clear.time, "beating one brings the next")
+	var menu: Node = load("res://ui/main_menu.tscn").instantiate()
+	root.add_child(menu)
+	await process_frame
+	menu.show_jumpoff()
+	await process_frame
+	menu.start_round()
+	for i in 90:
+		await physics_frame
+	var horse: Node3D = menu._horse
+	var went := horse.global_position.distance_to(menu.arena.spawn_transform().origin)
+	check(went > 4.0, "the horse is away at the bell")
+	menu._again()
+	await physics_frame
+	check(menu.arena.spawn_transform().origin.distance_to(horse.global_position) < 1.0
+		and horse.get("speed") > 4.0, "again puts them back, already cantering")
+	paused = false
+	root.remove_child(menu)
+	menu.free()
+	load("res://gameplay/horse/bond.gd").call("ride_alone")
 
 
 ## Free ride stands any course in either arena and records nothing.
