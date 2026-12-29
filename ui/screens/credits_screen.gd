@@ -85,6 +85,8 @@ const OTHERS := [
 	["Loudspeaker of the next ring: Andy Minter, LibriVox (public domain)", "https://archive.org/details/some_experiences_of_irish_r_m_librivox"],
 	["Turf: ambientCG (CC0)", "https://ambientcg.com"],
 	["Hydrangeas: ffish.asia / floraZia.com (CC0)", "https://sketchfab.com/ffishAsia-and-floraZia"],
+	["Fields, hedges, walls and the November sky: Poly Haven (CC0)", "https://polyhaven.com"],
+	["Church bells: St Peter's, Langwathby, radio aporee (public domain)", "https://archive.org/details/aporee_54988_62864"],
 	["Pots, tubs, buckets, trunk, broom, can and some plants: Poly Haven (CC0)", "https://polyhaven.com/models"],
 	["Typeface: Besley, by Owen Earl (SIL Open Font Licence)", "https://openfontlicense.org"],
 	["Made with Godot Engine (MIT licence)", "https://godotengine.org/license"],

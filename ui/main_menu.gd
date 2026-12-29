@@ -167,13 +167,36 @@ func show_title() -> void:
 	else:
 		_stand_horse(HorseRoster.BRAMBLE)
 	var title := TitleScreen.new()
-	title.race = has_method("show_race")
 	title.ride_pressed.connect(show_jumpoff)
-	title.race_pressed.connect(func() -> void: call("show_race"))
 	title.catch_pressed.connect(show_catch)
+	title.race_pressed.connect(show_race)
 	title.practice_pressed.connect(show_practice)
 	title.horses_pressed.connect(show_horses)
 	_ui.add_child(title)
+
+
+## Six horses, straight across country from one church to the next. Everything about it is in race/.
+func show_race() -> void:
+	_clear_ui()
+	if arena:
+		arena.queue_free()
+		arena = null
+	var race := Race.new()
+	add_child(race)
+	var screen: CanvasLayer = preload("res://race/race_screen.gd").new()
+	screen.race = race
+	var camera := RaceCamera.new()
+	race.add_child(camera)
+	camera.follow(race.player)
+	screen.camera = camera
+	race.add_child(screen)
+	var leave := func() -> void:
+		get_tree().paused = false
+		race.queue_free()
+		show_title()
+	screen.leave_pressed.connect(leave, CONNECT_DEFERRED)
+	_add_pause(screen.begin.bind(false), leave)
+	screen.begin()
 
 
 ## Bramble and whoever is next to her, by the rail of the evening ring.
