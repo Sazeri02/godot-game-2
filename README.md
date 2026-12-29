@@ -30,10 +30,12 @@ Equestrian show jumping in **Godot 4.8 stable**, Compatibility renderer, exporte
 
 `boot/render_budget.gd` caps the browser's 3D view at about 1080p. The browser uses 2x MSAA.
 
-## iPhone (paused)
+## Phones
 
-The browser is the current target. Findings from 2026-12-28, for when the iPhone build resumes:
+The game is designed for iPhone and, for now, played and tested in the browser. There is no native build until it is asked for.
 
-- Add an iOS export preset with `application/export_project_only=true`. It needs `rendering/textures/vram_compression/import_etc2_astc=true` and an app icon (`config/icon`). The export then produces an Xcode project, even on Linux.
-- Compile it on a GitHub macOS runner (`macos-26`, or `xcode-27` for the iOS 27 SDK) with `xcodebuild` and `CODE_SIGNING_ALLOWED=NO`. Not yet tried.
-- The Mobile renderer draws the current lighting darker and flatter, and used about 440 MB of textures against 345 MB. It would need its own lighting pass.
+- Devices with a touch screen as their main pointer load `index-phone.pck` (textures at 1024 px or less), draw 3D at about 1.2 million pixels.
+- CI builds it with `.github/phone_build.sh`.
+- An emulated screen shows layout and touch, not speed, memory limits or Safari itself. Those need a real iPhone.
+
+Notes for a later native build: an iOS preset with `application/export_project_only=true`, `import_etc2_astc=true` and an app icon produces an Xcode project even on Linux; compile it on a GitHub macOS runner with `CODE_SIGNING_ALLOWED=NO` (not yet tried). The Mobile renderer draws the current lighting darker and would need its own pass.

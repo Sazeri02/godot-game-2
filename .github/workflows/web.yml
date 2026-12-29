@@ -42,6 +42,8 @@ jobs:
           mkdir -p build/web
           ~/godot/godot --headless --path . --export-release Web build/web/index.html
           test -s build/web/index.wasm
+      - name: Phone build
+        run: GODOT=$HOME/godot/godot .github/phone_build.sh build/web
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

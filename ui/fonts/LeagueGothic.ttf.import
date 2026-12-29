@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dhs8x2n882yow"
-path="res://.godot/imported/BarlowSemiCondensed-Medium.ttf-160d73c81e3848a1bc574f798cd13398.fontdata"
+uid="uid://d1brisqtu724v"
+path="res://.godot/imported/LeagueGothic.ttf-f22ed5d1dab47caa04a25d864e577f3c.fontdata"
 
 [deps]
 
-source_file="res://ui/fonts/BarlowSemiCondensed-Medium.ttf"
-dest_files=["res://.godot/imported/BarlowSemiCondensed-Medium.ttf-160d73c81e3848a1bc574f798cd13398.fontdata"]
+source_file="res://ui/fonts/LeagueGothic.ttf"
+dest_files=["res://.godot/imported/LeagueGothic.ttf-f22ed5d1dab47caa04a25d864e577f3c.fontdata"]
 
 [params]
 

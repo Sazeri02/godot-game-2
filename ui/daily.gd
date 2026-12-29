@@ -39,7 +39,7 @@ static func course(day: int) -> CourseData:
 	var out := CourseData.from_dict(_pool[slot(day)])
 	var date := Time.get_date_dict_from_unix_time(day * DAY_S)
 	out.id = "daily-%d" % day
-	out.title = "Daily course · %d %s" % [date.day, MONTHS[date.month - 1]]
+	out.title = "Today's course, %d %s" % [date.day, MONTHS[date.month - 1]]
 	return out
 
 

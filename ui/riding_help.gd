@@ -30,7 +30,7 @@ static func apply() -> void:
 static func button() -> Button:
 	var node := UIKit.button("")
 	var refresh := func() -> void:
-		node.text = ("Riding help: %s" % NAMES[level()]).to_upper()
+		node.text = ("Riding help: %s" % NAMES[level()])
 	refresh.call()
 	node.pressed.connect(func() -> void:
 		next()

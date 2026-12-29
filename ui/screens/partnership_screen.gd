@@ -1,4 +1,4 @@
-## Bramble and her three courses.
+## Bramble's stable card and her three courses.
 extends Control
 
 signal course_chosen(course: CourseData)
@@ -12,24 +12,22 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UIKit.panel(0.92))
+	card.add_theme_stylebox_override("panel", UIKit.panel())
 	var inset := Touch.insets(get_viewport())
-	card.position = Vector2(48 + inset.x, 48 + inset.y)
+	card.position = Vector2(48 + inset.x, 36 + inset.y)
 	add_child(card)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	card.add_child(column)
-	column.add_child(UIKit.label("Bramble", 58, UIKit.IVORY, UIKit.SERIF))
+	column.add_child(UIKit.label("Bramble", 64, UIKit.INK, UIKit.HEAD))
 	column.add_child(UIKit.rule())
-	for line: String in ["Careful, clever and easily worried.", "Brave for a rider she believes in.",
-			"She remembers how you treated her."]:
-		column.add_child(UIKit.label(line, 21, UIKit.MUTED))
+	column.add_child(UIKit.label("Looks at everything.\nDon't haul on her. Likes a pat.", 22))
 	var next: Button
 	for i in Partnership.rows().size():
 		var row: Dictionary = Partnership.rows()[i]
 		var ridden: bool = Partnership.done(row.id)
-		var button := UIKit.button("%d.  %s%s\n%s" % [i + 1, row.title, "  ✓" if ridden else "", row.question], not ridden and not next)
-		button.custom_minimum_size = Vector2(440, 76)
+		var button := UIKit.button("%d. %s%s" % [i + 1, row.title, " (ridden)" if ridden else ""], not ridden and not next)
+		button.custom_minimum_size = Vector2(440, 64)
 		button.pressed.connect(func() -> void: course_chosen.emit(Partnership.course(i)))
 		column.add_child(button)
 		if not ridden and not next:

@@ -16,26 +16,26 @@ const OTHERS := [
 	["Rider and crowd: MakeHuman Community system assets (CC0)", "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html"],
 	["Sky, gravel, concrete and brick: Poly Haven (CC0)", "https://polyhaven.com"],
 	["Turf: ambientCG (CC0)", "https://ambientcg.com"],
-	["Typefaces: Cormorant Garamond and Barlow Semi Condensed (SIL Open Font Licence)", "https://openfontlicense.org"],
+	["Typefaces: League Gothic, Courier Prime and Barlow Semi Condensed (SIL Open Font Licence)", "https://openfontlicense.org"],
 	["Made with Godot Engine (MIT licence)", "https://godotengine.org/license"],
 ]
 
 
 static func text() -> String:
-	var brass := UIKit.BRASS.to_html(false)
+	var brass := UIKit.RED.to_html(false)
 	var out := ""
 	for work in CC_BY_WORKS:
 		out += "[color=#%s]%s[/color]\n\"%s\" by %s\n[url]%s[/url]\nLicence CC BY 4.0: [url]%s[/url]\nChanges: %s\n\n" % [
-			brass, work[0].to_upper(), work[1], work[2], work[3], work[4], work[5]]
+			brass, work[0], work[1], work[2], work[3], work[4], work[5]]
 	for other in OTHERS:
 		out += "%s\n[url]%s[/url]\n\n" % other
-	return out + "The house, trees, stand and fences are our own models. All sponsor names are invented."
+	return out + "The buildings, trees, stand and fences are our own models. All sponsor names are invented."
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
-	shade.color = Color(UIKit.NAVY, 0.8)
+	shade.color = Color(0, 0, 0, 0.4)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var centre := CenterContainer.new()
@@ -47,15 +47,15 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	card.add_child(column)
-	column.add_child(UIKit.label("Credits", 46, UIKit.IVORY, UIKit.SERIF))
+	column.add_child(UIKit.label("Credits", 46, UIKit.INK, UIKit.HEAD))
 	column.add_child(UIKit.rule())
 
 	var body := RichTextLabel.new()
 	body.bbcode_enabled = true
 	body.custom_minimum_size = Vector2(980, 570)
-	body.add_theme_font_override("normal_font", UIKit.SANS)
+	body.add_theme_font_override("normal_font", UIKit.TYPE)
 	body.add_theme_font_size_override("normal_font_size", 18)
-	body.add_theme_color_override("default_color", UIKit.IVORY)
+	body.add_theme_color_override("default_color", UIKit.INK)
 	body.text = text()
 	body.meta_clicked.connect(func(link: Variant) -> void: OS.shell_open(str(link)))
 	column.add_child(body)

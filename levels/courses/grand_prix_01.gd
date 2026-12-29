@@ -3,7 +3,7 @@
 ## of travel in degrees: 0 = north (-Z), -90 = east (+X).
 extends RefCounted
 
-const NAME := "Grand Prix of Ashbourne"
+const NAME := "Cobbold Park Grand Prix"
 ## 350 m/min, so a tidy round at working canter can go clear.
 const SPEED_M_PER_S := 5.83
 

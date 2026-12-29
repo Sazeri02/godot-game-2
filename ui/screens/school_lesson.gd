@@ -30,7 +30,7 @@ func _ready() -> void:
 	var data: Dictionary = School.LESSONS[index]
 	var inset := Touch.insets(get_viewport())
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UIKit.panel())
+	box.add_theme_stylebox_override("panel", UIKit.board())
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.offset_top = 24 + inset.y
@@ -38,14 +38,14 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
 	box.add_child(column)
-	var caption := UIKit.caption("Riding school  %d of %d  ·  %s" % [index + 1, School.LESSONS.size() + 1, data.name])
+	var caption := UIKit.caption("Riding school %d of %d: %s" % [index + 1, School.LESSONS.size() + 1, data.name])
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(caption)
-	_prompt = UIKit.label(data.touch if Touch.active() else data.keys, 30, UIKit.IVORY, UIKit.SERIF)
+	_prompt = UIKit.label(data.touch if Touch.active() else data.keys, 30, UIKit.CHALK, UIKit.HEAD)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_prompt)
 
-	_word = UIKit.label("", 46, UIKit.IVORY, UIKit.SERIF)
+	_word = UIKit.label("", 46, UIKit.CHALK, UIKit.HEAD)
 	_word.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_word.offset_top = 170

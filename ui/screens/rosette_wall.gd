@@ -12,8 +12,8 @@ const ORDINALS := ["", "1st", "2nd", "3rd", "4th", "5th", "6th"]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(UIKit.NAVY, 0.9)
+	var shade := Panel.new()
+	shade.add_theme_stylebox_override("panel", UIKit.panel())
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var scroll := ScrollContainer.new()
@@ -31,7 +31,7 @@ func _ready() -> void:
 	margin.add_child(column)
 
 	var head := HBoxContainer.new()
-	var title := UIKit.label("Rosettes", 58, UIKit.IVORY, UIKit.SERIF)
+	var title := UIKit.label("Rosettes", 58, UIKit.INK, UIKit.HEAD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var back := UIKit.button("Back")
@@ -53,11 +53,11 @@ func _ready() -> void:
 		if Rosette.COLOURS.has(place):
 			_hang(wall, Rosette.COLOURS[place], ORDINALS[place], name)
 		if Career.went_clear(course.id):
-			_hang(wall, Rosette.CLEAR, "CLEAR", name)
+			_hang(wall, Rosette.CLEAR, "Clear", name)
 	for i in Daily.week_rosettes():
-		_hang(wall, UIKit.BRASS, str(i + 1), "A week of\ndaily courses")
+		_hang(wall, UIKit.RED, str(i + 1), "A week of\ndaily courses")
 	if wall.get_child_count() == 0:
-		column.add_child(UIKit.label("The wall is empty. Finish in the first six of a class, or jump a clear round.", 22, UIKit.MUTED))
+		column.add_child(UIKit.label("Nothing pinned up yet. Top six or a clear round gets you one.", 22, UIKit.PENCIL))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -72,7 +72,7 @@ func _hang(wall: HFlowContainer, colour: Color, centre: String, under: String) -
 	var rosette := Rosette.make(colour, centre)
 	rosette.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cell.add_child(rosette)
-	var label := UIKit.label(under, 16, UIKit.MUTED)
+	var label := UIKit.label(under, 16, UIKit.PENCIL)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cell.add_child(label)
 	wall.add_child(cell)

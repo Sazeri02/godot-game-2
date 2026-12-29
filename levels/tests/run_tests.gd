@@ -64,6 +64,8 @@ func _initialize() -> void:
 	DirAccess.remove_absolute("user://test_progress.cfg")
 	_bramble(store)
 	DirAccess.remove_absolute("user://test_progress.cfg")
+	await _first_day(store)
+	DirAccess.remove_absolute("user://test_progress.cfg")
 	_tack(store)
 	DirAccess.remove_absolute("user://test_progress.cfg")
 	await _free_ride(store)
@@ -160,7 +162,7 @@ func _bramble(_store: Script) -> void:
 			var at := line.sample_baked(d)
 			inside = inside and absf(at.x) < 40.0 and absf(at.z) < 30.0
 		check(inside, course.id + " stays in the arena")
-		check(not partnership.about(course.id).question.is_empty(), course.id + " asks its question")
+		check(not partnership.about(course.id).trick.is_empty(), course.id + " says what is in it")
 		check(not str(partnership.about(course.id).get("lesson", "")).is_empty(), course.id + " teaches one thing")
 	var arena: GrandPrixArena = load("res://levels/arena/grand_prix_arena.tscn").instantiate()
 	arena.data = CourseData.from_dict(partnership.course(0).to_dict())
@@ -177,6 +179,45 @@ func _bramble(_store: Script) -> void:
 	check(not partnership.done("trio-1"), "not ridden yet")
 	partnership.finish("trio-1")
 	check(partnership.done("trio-1"), "a finished course is ticked")
+
+
+## The opening, ridden through as a beginner would: passive at the wall until
+## she stops, a stroke, then leg on.
+func _first_day(_store: Script) -> void:
+	var bond: Script = load("res://gameplay/horse/bond.gd")
+	bond.set("save_path", "user://test_bond.cfg")
+	DirAccess.remove_absolute("user://test_bond.cfg")
+	var menu: Node = load("res://ui/main_menu.tscn").instantiate()
+	root.add_child(menu)
+	await process_frame
+	menu.start_first_day()
+	await physics_frame
+	var day: Node = null
+	for child in menu._ui.get_children():
+		if child.has_method("ride_off"):
+			day = child
+	var horse: HorseController = day.horse
+	var seen := {}
+	day.ride_off()
+	for tick in 60 * 90:
+		if day.step == day.Step.DONE:
+			break
+		seen[day.step] = true
+		var now: bool = tick % 40 == 0
+		match day.step:
+			day.Step.FIRST_FENCE, day.Step.TO_WALL, day.Step.AGAIN:
+				var near: bool = horse.distance_to_takeoff > -0.2 and horse.distance_to_takeoff < 1.0
+				horse.ride(0.0, 1.0 if day.step == day.Step.AGAIN else 0.0, near)
+			_:
+				horse.ride(0.0, 0.0, now)
+		await physics_frame
+	check(day.step == day.Step.DONE, "the first day can be ridden to its end, stuck at step %d" % day.step)
+	if horse.has_signal("stroked"):
+		check(seen.has(day.Step.STOPPED), "she stops at the wall the first time")
+	paused = false
+	root.remove_child(menu)
+	menu.free()
+	load("res://gameplay/horse/bond.gd").call("ride_alone")
 
 
 ## Free ride stands any course in either arena and records nothing.
