@@ -20,6 +20,7 @@ var _ride := 0
 var _sway := 0.0
 var _station := 0.0  ## metres in front of the player
 var _until := 0.0
+var duel := false  ## sent up by the race to keep whoever leads honest
 
 
 func _init(ridden: RaceHorse, about: Dictionary, luck: int) -> void:
@@ -65,8 +66,10 @@ func _pace(s: float, player: RaceHorse) -> void:
 		_station = _rng.randf_range(-7.0, 9.0)
 	var gap := s - player.at.y
 	# They close up for the last fences, so that the finish is there to be ridden for.
-	var wanted := _station * lerpf(1.0, 0.45, smoothstep(0.66, 0.84, done)) + lerpf(9.0, -9.0, player.form) - 3.5 * smoothstep(0.80, 0.92, done)
+	var wanted := 1.2 if duel else _station * lerpf(1.0, 0.45, smoothstep(0.66, 0.84, done)) + lerpf(9.0, -9.0, player.form) - 3.5 * smoothstep(0.80, 0.92, done)
 	horse.spare = clampf((wanted - gap) / 9.0, -1.5, 1.9) * lerpf(1.0, 0.22, smoothstep(0.90, 0.985, done))
+	if duel:
+		horse.spare = clampf((wanted - gap) / 3.5, -1.0, 3.6) * lerpf(1.0, 0.3, smoothstep(0.93, 0.985, done))
 	if gap < -60.0:
 		horse.spare = 2.6
 

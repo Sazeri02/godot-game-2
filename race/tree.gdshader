@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 // Tree pictures from the arena, turned to November. INSTANCE_CUSTOM: tile across, tile down, turn of the leaf, brightness.
 uniform sampler2D sheet : source_color, filter_linear_mipmap;
 uniform float trim = 1.0; // how much of the picture to keep, from the top: the trunk may be a real one
+uniform float pull = 0.0; // metres nearer in depth, so that a bush in a hedge is not sliced by it
 varying flat vec4 pick;
 varying float high;
 
@@ -13,6 +14,8 @@ void vertex() {
 	float sway = sin(TIME * 0.9 + root.x) * 0.008;
 	vec3 at = root + vec3(to.y, 0.0, -to.x) * (VERTEX.x + sway * VERTEX.y * VERTEX.y) * size.x + vec3(0.0, VERTEX.y * size.y, 0.0);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
+	vec4 nearer = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at + normalize(CAMERA_POSITION_WORLD - at) * pull, 1.0);
+	POSITION.z = nearer.z / max(nearer.w, 0.1) * POSITION.w;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 	pick = INSTANCE_CUSTOM;
 	high = VERTEX.y;

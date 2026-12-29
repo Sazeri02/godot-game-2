@@ -7,6 +7,7 @@ const Touch := preload("res://ui/touch.gd")
 const Pads := preload("res://race/race_pads.gd")
 const SAVE := "user://race.cfg"
 const ORDINAL: Array[String] = ["", "1st", "2nd", "3rd", "4th", "5th", "Last"]
+const COUNT: Array[String] = ["three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
 const NAMED := {&"brush": "hedge", &"rails": "rails", &"wall": "wall", &"bullfinch": "bullfinch", &"log": "log", &"bales": "bales", &"ditch": "ditch", &"water": "brook"}
 
 ## At most one of these before every fence until the rider has the hang of it.
@@ -38,17 +39,31 @@ func _ready() -> void:
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud)
 	var inset := Touch.insets(get_viewport())
-	_hud.add_child(UIKit.top_shade(230.0))
+	# The corner of the picture is a little burnt in, or white figures are lost against a morning sky.
+	var burnt := GradientTexture2D.new()
+	burnt.gradient = Gradient.new()
+	burnt.gradient.offsets = PackedFloat32Array([0.0, 0.4, 0.75, 1.0])
+	burnt.gradient.colors = PackedColorArray([Color(UIKit.DARK, 0.42), Color(UIKit.DARK, 0.27), Color(UIKit.DARK, 0.07), Color(UIKit.DARK, 0.0)])
+	burnt.width = 256
+	burnt.height = 256
+	burnt.fill = GradientTexture2D.FILL_RADIAL
+	burnt.fill_from = Vector2.ZERO
+	burnt.fill_to = Vector2(1.0, 0.0)
+	var corner := TextureRect.new()
+	corner.texture = burnt
+	corner.size = Vector2(680 + inset.x, 440)
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(corner)
 	_place = _words("", 96)
 	_place.position = Vector2(34 + inset.x, 6)
 	_hud.add_child(_place)
 	_clock = _words("", 40)
-	_clock.position = Vector2(40 + inset.x, 126)
+	_clock.position = Vector2(38 + inset.x, 118)
 	_hud.add_child(_clock)
 	# What she has left. It is only a line, and it goes red when there is nothing.
 	var under := ColorRect.new()
 	under.color = Color(0, 0, 0, 0.28)
-	under.position = Vector2(40 + inset.x, 178)
+	under.position = Vector2(40 + inset.x, 184)
 	under.size = Vector2(190, 5)
 	_hud.add_child(under)
 	_wind = ColorRect.new()
@@ -122,7 +137,7 @@ func _cost(metres: float, words: String) -> void:
 
 func _crossed(kind: StringName, quality: float, what: StringName) -> void:
 	if kind == &"hit":
-		_cost(12.0, "She hit the %s." % NAMED.get(what, "fence"))
+		_cost(12.0, "She put a foot in the %s." % NAMED[what] if what in [&"ditch", &"water"] else "She hit the %s." % NAMED.get(what, "fence"))
 	if quality > 0.55 and _taught < 4 and not race.stand_in.is_valid():
 		_taught += 1
 		_write("taught", _taught)
@@ -149,7 +164,7 @@ func _process(delta: float) -> void:
 	_wind.color = Color.WHITE.lerp(Color(0.80, 0.09, 0.06), smoothstep(0.28, 0.12, me.wind))
 	# On the floor: dark for a moment, then up.
 	var since := RaceHorse.DOWN_FOR - me.down if me.down > 0.0 else 0.0
-	_black.color.a = smoothstep(0.75, 1.1, since) * (1.0 - smoothstep(1.7, 2.3, since)) if me.down > 0.0 else 0.0
+	_black.color.a = smoothstep(1.0, 1.25, since) * (1.0 - smoothstep(1.7, 2.2, since)) if me.down > 0.0 else 0.0
 	if me.drive > 0.5:
 		_pushed += delta
 	for horse in race.horses:
@@ -246,7 +261,7 @@ static func _length(seconds: float) -> String:
 	if lengths < 0.8: return "half a length"
 	if lengths < 1.5: return "a length"
 	if lengths < 2.5: return "two lengths"
-	if lengths < 20.0: return "%d lengths" % roundi(lengths)
+	if lengths < 20.0: return "%s lengths" % COUNT[mini(roundi(lengths), 20) - 3]
 	return "a long way"
 
 

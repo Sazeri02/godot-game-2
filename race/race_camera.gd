@@ -81,6 +81,7 @@ func _process(delta: float) -> void:
 		var share := smoothstep(0.0, 1.0, _home_for / 3.6)
 		var beside := Basis(Vector3.UP, _way - 2.35 * share) * Vector3(side * (1.0 - share), up - 0.35 * share, lerpf(back, 5.4, share))
 		spot = Vector3(from.x, _floor, from.z) + beside
+		spot.x = clampf(spot.x, -7.6, 7.6)
 		spot.y = maxf(spot.y, horse.country.height(spot.x, -spot.z) + 0.8)
 	else:
 		_home_for = 0.0

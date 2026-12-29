@@ -22,6 +22,8 @@ var clock := 0.0
 var running := false
 var place := 6
 var over := false
+var _alone := 0.0
+var _sent := 0.0
 var luck := 0
 ## Someone to ride for the player, in tests.
 var stand_in: Callable
@@ -75,6 +77,7 @@ func start() -> void:
 func _physics_process(delta: float) -> void:
 	if running:
 		clock += delta
+		_challenge(delta)
 		for rival in rivals:
 			rival.think(horses, player)
 			if rival.horse.down > 0.0 and not rival.horse.loose and rival.horse.down < 1.0:
@@ -95,6 +98,27 @@ func _physics_process(delta: float) -> void:
 			RaceHorse.jostle(horses[i], horses[j])
 	if running:
 		_judge()
+
+
+## Out in front alone is the dull place to be, so whoever is nearest comes up to her girths and has to be
+## shaken off. A new one is sent when that one has had enough.
+func _challenge(delta: float) -> void:
+	_alone = 0.0 if place > 1 or over else _alone + delta
+	if _alone < 0.3:
+		for rival in rivals:
+			rival.duel = false
+		_sent = 0.0
+		return
+	_sent -= delta
+	if _sent > 0.0:
+		return
+	_sent = 9.0
+	var best: RaceRival = null
+	for rival in rivals:
+		if not rival.horse.loose and not rival.duel and (best == null or rival.horse.at.y > best.horse.at.y):
+			best = rival
+	for rival in rivals:
+		rival.duel = rival == best
 
 
 ## Tucked in close behind somebody the wind is theirs, and a horse likes company.
@@ -139,6 +163,9 @@ func _judge() -> void:
 		if horse.at.y > RaceCountry.FINISH:
 			horse.drive = -1.0
 			horse.spare = -minf((horse.at.y - RaceCountry.FINISH) * 0.09, 8.7)
+			# Pulled up between the crowd and the church door, not all on one mark.
+			var room := 1331.0 - horses.find(horse) * 2.2 - horse.at.y
+			horse.speed = minf(horse.speed, sqrt(6.4 * maxf(room, 0.0)))
 			if horse == player:
 				horse.steer = clampf(-horse.way * 2.0, -1.0, 1.0)
 	if over:

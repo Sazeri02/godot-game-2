@@ -605,6 +605,7 @@ func _trunk(tool: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, rou
 func _bales() -> void:
 	var square := _tool(true)
 	var round := _tool()
+	var ends := _tool(true)
 	for line in RaceCountry.LINES:
 		for part: Array in line.parts:
 			if part[2] == &"bales":
@@ -615,10 +616,31 @@ func _bales() -> void:
 					x += 2.4
 	for thing in country.things:
 		if thing.kind == &"bale":
-			var at := _on_ground(thing.x, thing.s, 0.68)
-			var on := Vector3(cos(thing.turn), 0, sin(thing.turn)) * 0.62
-			_trunk(round, at - on, at + on, 0.75, 0.75, 18, Vector3.ZERO, 1)
-			_trunk(round, at + on, at - on, 0.75, 0.75, 18, Vector3.ZERO, 1)
+			var place := Transform3D(Basis(Vector3.UP, thing.turn), _on_ground(thing.x, thing.s, 0.68))
+			var luck := _rng.randf()
+			var shade := Color.WHITE * _rng.randf_range(0.8, 1.0)
+			var tones: Array[Color] = [shade, shade, shade, shade]
+			# Net-wrapped: slack over the shoulders and settled flat underneath.
+			var rings := [Vector2(-0.61, 0.66), Vector2(-0.54, 0.735), Vector2(0.0, 0.76), Vector2(0.54, 0.735), Vector2(0.61, 0.66)]
+			var turn := func(r: Vector2, k: int) -> Vector3:
+				var around := TAU * k / 28.0
+				return place * Vector3(r.x, maxf(sin(around) * r.y, -0.73), cos(around) * r.y)
+			for k in 28:
+				var u := k / 28.0 * 3.0 + luck
+				for ring in 4:
+					var from: Vector2 = rings[ring]
+					var to: Vector2 = rings[ring + 1]
+					_quad(round, [turn.call(from, k), turn.call(from, k + 1), turn.call(to, k + 1), turn.call(to, k)] as Array[Vector3],
+							[Vector2(from.x, u), Vector2(from.x, u + 0.107), Vector2(to.x, u + 0.107), Vector2(to.x, u)] as Array[Vector2], tones)
+				for end: float in [-1.0, 1.0]:
+					var rim := Vector2(end * 0.61, 0.66)
+					var mid: Vector3 = place * Vector3(end * 0.64, 0, 0)
+					var a: Vector3 = turn.call(rim, k + (0 if end > 0.0 else 1))
+					var b: Vector3 = turn.call(rim, k + (1 if end > 0.0 else 0))
+					# Wound round and round, so the stalks run with the rim.
+					_quad(ends, [mid, a, b, mid] as Array[Vector3], [Vector2(0, u), Vector2(0.7, u), Vector2(0.7, u + 0.107), Vector2(0, u + 0.107)] as Array[Vector2],
+							[shade * 0.6, shade * 0.9, shade * 0.9, shade * 0.6] as Array[Color])
+	_show(ends, _paint("straw", Color(0.9, 0.86, 0.8), 1.6))
 	_show(square, _paint("straw"))
 	_show(round, _paint("straw", Color(0.95, 0.93, 0.9), 2.0))
 
@@ -655,7 +677,7 @@ func _water() -> void:
 
 const ROW_OF := {"lime": 0, "beech": 1, "oak": 2, "birch": 3}
 
-func _crowns(spots: Array[Transform3D], picks: PackedColorArray, trim := 1.0) -> void:
+func _crowns(spots: Array[Transform3D], picks: PackedColorArray, trim := 1.0, pull := 0.0) -> void:
 	# Farthest from the start first, so nearer ones are drawn over them.
 	var order := range(spots.size())
 	order.sort_custom(func(a: int, b: int) -> bool: return spots[a].origin.z < spots[b].origin.z)
@@ -670,6 +692,7 @@ func _crowns(spots: Array[Transform3D], picks: PackedColorArray, trim := 1.0) ->
 	paint.shader = load("res://race/tree.gdshader")
 	paint.set_shader_parameter("sheet", load("res://assets/arena/trees_a.webp"))
 	paint.set_shader_parameter("trim", trim)
+	paint.set_shader_parameter("pull", pull)
 	var node := _spread(card.commit(), sorted, paint, colours, false)
 	node.custom_aabb = AABB(Vector3(-2000, -100, -3000), Vector3(4000, 300, 6000))
 
@@ -748,6 +771,17 @@ func _far_trees() -> void:
 		for k in 9:
 			add.call(middle.x + _rng.randfn(0, 14.0), middle.y + _rng.randfn(0, 9.0), _rng.randf_range(9.0, 15.0))
 	_crowns(spots, picks)
+	var bushes: Array[Transform3D] = []
+	var tones := PackedColorArray()
+	for side: float in [-1.0, 1.0]:
+		# Thorns and elders that have got away along the hedge, or it stands there like a wall.
+		var s := -30.0
+		while s < 1290.0:
+			var tall := _rng.randf_range(3.0, 4.6) if _rng.randf() < 0.75 else _rng.randf_range(4.6, 6.5)
+			bushes.append(Transform3D(Basis.from_scale(Vector3(tall * 1.15, tall, tall)), _on_ground(side * (RaceCountry.HALF - _rng.randf_range(-0.1, 0.9)), s, -0.26 * tall)))
+			tones.append(Color(_rng.randi() % 6, [0, 2, 1, 2][_rng.randi() % 4], _rng.randf(), _rng.randf_range(0.42, 0.72)))
+			s += _rng.randf_range(1.6, 5.2) * (1.6 if light else 1.0)
+	_crowns(bushes, tones, 1.0, 2.2)
 
 
 # --- Churches ---------------------------------------------------------------------------------
@@ -768,7 +802,8 @@ func _churches() -> void:
 		if absf(x) < 8.0:
 			continue
 		var tall := _rng.randf_range(0.7, 1.2)
-		_box(graves, Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.2, 0.2)) * Basis(Vector3.BACK, _rng.randf_range(-0.12, 0.12)) * Basis(Vector3.RIGHT, _rng.randf_range(-0.14, 0.14)), _on_ground(x, s, tall * 0.42)), Vector3(_rng.randf_range(0.5, 0.75), tall, 0.13), 0.8, Color.WHITE * _rng.randf_range(0.7, 1.15))
+		var lean := Basis(Vector3.UP, _rng.randf_range(-0.25, 0.25)) * Basis(Vector3.BACK, _rng.randf_range(-0.12, 0.12)) * Basis(Vector3.RIGHT, _rng.randf_range(-0.14, 0.14))
+		_headstone(graves, Transform3D(lean, _on_ground(x, s, -0.15)), _rng.randf_range(0.42, 0.62), tall, _rng.randf_range(0.0, 0.30), Color.WHITE * _rng.randf_range(0.55, 1.0))
 	_show(graves, _paint("church"))
 	_show(stone, _paint("church", Color.WHITE, 0.42))
 	_show(roof, _paint("slates", Color.WHITE, 0.45))
@@ -776,6 +811,26 @@ func _churches() -> void:
 	night.albedo_color = Color(0.035, 0.037, 0.042)
 	night.roughness = 0.35
 	_show(dark, night)
+
+
+## A slab with a rounded head. The scan is stretched wide over it, so that it reads as one stone and not as masonry.
+func _headstone(tool: SurfaceTool, at: Transform3D, wide: float, tall: float, crown: float, shade: Color) -> void:
+	var thick := 0.055
+	var from := Vector2(_rng.randf(), _rng.randf())
+	var steps := 8
+	var colours: Array[Color] = [shade, shade, shade, shade]
+	var last := Vector2.ZERO
+	for i in steps + 1:
+		var u := lerpf(-1.0, 1.0, float(i) / steps)
+		var here := Vector2(u * wide * 0.5, tall - crown * wide * 2.0 * (1.0 - sqrt(maxf(1.0 - u * u * 0.96, 0.0))))
+		if i > 0:
+			for face: float in [1.0, -1.0]:
+				var a := last if face > 0.0 else here
+				var b := here if face > 0.0 else last
+				var corners: Array[Vector3] = [at * Vector3(a.x, 0, thick * face), at * Vector3(a.x, a.y, thick * face), at * Vector3(b.x, b.y, thick * face), at * Vector3(b.x, 0, thick * face)]
+				_quad(tool, corners, [from + Vector2(a.x, 0) * 0.2, from + Vector2(a.x, -a.y) * 0.2, from + Vector2(b.x, -b.y) * 0.2, from + Vector2(b.x, 0) * 0.2] as Array[Vector2], colours)
+			_quad(tool, [at * Vector3(last.x, last.y, thick), at * Vector3(last.x, last.y, -thick), at * Vector3(here.x, here.y, -thick), at * Vector3(here.x, here.y, thick)] as Array[Vector3], [from, from + Vector2(0.02, 0), from + Vector2(0.02, 0.02), from + Vector2(0, 0.02)] as Array[Vector2], colours)
+		last = here
 
 
 func _church(stone: SurfaceTool, roof: SurfaceTool, dark: SurfaceTool, at: Vector3, turn: float, spire: float, size := 1.0) -> void:

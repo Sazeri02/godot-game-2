@@ -24,10 +24,13 @@ func _initialize() -> void:
 	for i in 3: await process_frame
 	race.start()
 	while race.clock < start - 0.25: await process_frame
+	if a.size() > 7: race.player._fall()
 	RenderingServer.render_loop_enabled = true
 	while race.clock < start: await process_frame
 	var step := int(a[6]) if a.size() > 6 else 1
 	for i in int(float(a[2]) * fps):
+		# Frames nobody keeps are not drawn, except the last few before one that is.
+		RenderingServer.render_loop_enabled = i % step > step - 4 or i % step == 0
 		await process_frame
 		if i % step == 0:
 			await RenderingServer.frame_post_draw
