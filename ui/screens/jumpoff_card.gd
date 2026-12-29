@@ -202,7 +202,7 @@ func _ride_the_rest(you: int) -> void:
 		var mine := result.duplicate()
 		var lead := Jumpoff.leader(_in(i - 1) + [mine])
 		if not lead.is_empty() and lead.has("splits"):
-			for at: int in [3, 8]:
+			for at: int in Jumpoff.check_elements():
 				await _beat()
 				if entry.splits.size() <= at or lead.splits.size() <= at:
 					break
