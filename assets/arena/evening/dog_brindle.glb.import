@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dq136558uwpk4"
-path="res://.godot/imported/dog_jackrussell.glb-247d1af04b5ec39997df2486bf872bf5.scn"
+uid="uid://ctc8qyn07luow"
+path="res://.godot/imported/dog_brindle.glb-8f9993f697c0600033ac10aafe71327d.scn"
 
 [deps]
 
-source_file="res://assets/arena/evening/dog_jackrussell.glb"
-dest_files=["res://.godot/imported/dog_jackrussell.glb-247d1af04b5ec39997df2486bf872bf5.scn"]
+source_file="res://assets/arena/evening/dog_brindle.glb"
+dest_files=["res://.godot/imported/dog_brindle.glb-8f9993f697c0600033ac10aafe71327d.scn"]
 
 [params]
 

@@ -65,13 +65,14 @@ func walk_on(now: float) -> void:
 
 func _gate() -> void:
 	var towards := -PI / 2.0
-	watching.append(Guests.row(self, [Transform3D(Basis(Vector3.UP, towards + 0.25), Vector3(25.75, -0.03, -1.75)), Transform3D(Basis(Vector3.UP, towards - 0.2), Vector3(25.8, -0.03, 1.55))],
+	watching.append(Guests.row(self, [Transform3D(Basis(Vector3.UP, towards + 0.25), Vector3(25.75, -0.03, -1.45)), Transform3D(Basis(Vector3.UP, towards - 0.2), Vector3(25.8, -0.03, 1.55))],
 		[Color(8, 0.36, 1.0, 1.0), Color(0, 0.27, 1.0, 1.0)], {}))
-	_dog("dog_labrador.glb", Transform3D(Basis(Vector3.UP, towards + 0.3), Vector3(25.55, -0.03, 0.85)), Vector2(0.42, 0.10), 0.0)
-	_dog("dog_jackrussell.glb", Transform3D(Basis(Vector3.UP, towards - 0.5), Vector3(25.5, -0.03, -1.05)), Vector2(0.24, 0.12), 0.17)
+	_dog("dog_labrador.glb", Transform3D(Basis(Vector3.UP, towards + 0.3), Vector3(25.55, -0.03, 0.85)), Vector2(0.42, 0.10))
+	# Asleep against the stone tub; its back was scanned against a wall and is flat.
+	_dog("dog_brindle.glb", Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(25.85, -0.03, -2.39)), Vector2(9.0, 0.0))
 
 
-func _dog(which: String, at: Transform3D, neck: Vector2, wag: float) -> void:
+func _dog(which: String, at: Transform3D, neck: Vector2) -> void:
 	var dog: Node3D = (load(HERE + which) as PackedScene).instantiate()
 	dog.transform = at
 	add_child(dog)
@@ -80,7 +81,6 @@ func _dog(which: String, at: Transform3D, neck: Vector2, wag: float) -> void:
 	m.shader = load(HERE + "dog.gdshader")
 	m.set_shader_parameter("coat", (body.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
 	m.set_shader_parameter("neck", neck)
-	m.set_shader_parameter("wag", wag)
 	body.material_override = m
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	watching.append(m)

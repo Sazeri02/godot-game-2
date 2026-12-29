@@ -5,7 +5,6 @@ uniform sampler2D coat : source_color, filter_linear_mipmap;
 uniform float now = 0.0;
 uniform vec2 horse;
 uniform vec2 neck = vec2(0.40, 0.08); // how high and how far forward the head begins
-uniform float wag = 0.0; // how far back the tail begins; 0 when it sits on it
 uniform vec3 sun = vec3(1.12, 0.84, 0.56);
 uniform vec3 to_sun = vec3(-0.5346, 0.4540, 0.7128);
 
@@ -23,9 +22,6 @@ void vertex() {
 	VERTEX.xz = turned(VERTEX.xz - vec2(0.0, neck.y), look * head) + vec2(0.0, neck.y);
 	NORMAL.xz = turned(NORMAL.xz, look * head);
 	VERTEX.y += head * 0.004 * sin(now * 19.0) * step(0.2, sin(now * 0.4));
-	if (wag > 0.0 && VERTEX.z < -wag && VERTEX.y > 0.2) {
-		VERTEX.x += (-wag - VERTEX.z + max(VERTEX.y - 0.28, 0.0)) * 0.45 * sin(now * 15.0) * smoothstep(-0.2, 0.5, sin(now * 0.6));
-	}
 }
 
 void fragment() {

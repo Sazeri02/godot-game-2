@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1c6ivsuvv5yd"
-path="res://.godot/imported/dog_jackrussell_dog_jackrussell_standing.jpg-9442ff751dc877cb5efa96b03acd0f78.ctex"
+uid="uid://c1kcqjwwr2sji"
+path="res://.godot/imported/dog_brindle_dog_brindle_lying.jpg-877e9557b2410e1d030ee97ed71162ab.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9cdc1ce90fd1949a62c86d6c41618d18"
+"md5": "9e8ae9ca5622169626d434f002b61d6a"
 }
 
 [deps]
 
-source_file="res://assets/arena/evening/dog_jackrussell_dog_jackrussell_standing.jpg"
-dest_files=["res://.godot/imported/dog_jackrussell_dog_jackrussell_standing.jpg-9442ff751dc877cb5efa96b03acd0f78.ctex"]
+source_file="res://assets/arena/evening/dog_brindle_dog_brindle_lying.jpg"
+dest_files=["res://.godot/imported/dog_brindle_dog_brindle_lying.jpg-877e9557b2410e1d030ee97ed71162ab.ctex"]
 
 [params]
 
