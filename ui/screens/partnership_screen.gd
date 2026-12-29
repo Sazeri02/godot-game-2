@@ -21,7 +21,7 @@ func _ready() -> void:
 	card.add_child(column)
 	column.add_child(UIKit.label("Bramble", 64, UIKit.INK, UIKit.HEAD))
 	column.add_child(UIKit.rule())
-	column.add_child(UIKit.label("Looks at everything.\nDon't haul on her. Likes a pat.", 24, UIKit.BIRO, UIKit.HAND))
+	column.add_child(UIKit.label("Looks at everything.\nDon't haul on her. Likes a pat.", 24, UIKit.INK, UIKit.TYPE))
 	var next: Button
 	for i in Partnership.rows().size():
 		var row: Dictionary = Partnership.rows()[i]

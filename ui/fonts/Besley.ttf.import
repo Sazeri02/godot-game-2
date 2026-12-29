@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://d1brisqtu724v"
-path="res://.godot/imported/LeagueGothic.ttf-f22ed5d1dab47caa04a25d864e577f3c.fontdata"
+uid="uid://dvllbso632axi"
+path="res://.godot/imported/Besley.ttf-e40f77b3781ce8471b13d28d63a615b3.fontdata"
 
 [deps]
 
-source_file="res://ui/fonts/LeagueGothic.ttf"
-dest_files=["res://.godot/imported/LeagueGothic.ttf-f22ed5d1dab47caa04a25d864e577f3c.fontdata"]
+source_file="res://ui/fonts/Besley.ttf"
+dest_files=["res://.godot/imported/Besley.ttf-e40f77b3781ce8471b13d28d63a615b3.fontdata"]
 
 [params]
 

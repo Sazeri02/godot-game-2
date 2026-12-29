@@ -27,6 +27,7 @@ Every third-party asset in `assets/`, with creator, source and licence. CC-BY en
 | `arena/evening/` brick, slate, stone, planks, cobbles | Poly Haven | [Brick Wall 006](https://polyhaven.com/a/brick_wall_006), [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02), [Weathered Planks](https://polyhaven.com/a/weathered_planks), [Cobblestone Floor 04](https://polyhaven.com/a/cobblestone_floor_04) | CC0 | Resized, regraded |
 | `arena/evening/sky_evening.jpg` | Poly Haven | [Evening Road 01 (Pure Sky)](https://polyhaven.com/a/evening_road_01_puresky) | CC0 | Turned, re-encoded, upper half only; also used to light the offline renders |
 | `arena/evening/` buildings, light pictures, footing, straw | Our own | Modelled, lit and drawn in Blender and Python | Ours | |
+| `arena/evening/ring_sand*.jpg` | Poly Haven | [Playground Sand](https://polyhaven.com/a/playground_sand) | CC0 | Resized, re-encoded |
 | `arena/sand_*.jpg` | Poly Haven | [Dense Sand](https://polyhaven.com/a/dense_sand) | CC0 | Resized |
 | `arena/turf_*.jpg` | ambientCG | [Grass 004](https://ambientcg.com/view?id=Grass004) | CC0 | Re-encoded |
 | Concrete in `arena/structures.glb`, brick in `fences/fence_parts.glb` | Poly Haven | [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02), [Brick Wall 006](https://polyhaven.com/a/brick_wall_006) | CC0 | Resized |

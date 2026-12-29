@@ -37,12 +37,12 @@ vec3 answer(vec4 what, vec2 at, float luck, float other) {
 	float share = fract(what.w);
 	float taking_part = step(luck, share);
 	if (kind < 0.5) {
-		return vec3(taking_part * step(t, 2.0 + share * 2.6 * other), 0.0, taking_part * step(other, 0.12 * share) * step(t, 2.0));
+		return vec3(taking_part * step(t, 2.0 + share * 2.6 * other), 0.0, taking_part * step(other, 0.02 * share) * step(t, 2.0));
 	}
 	if (kind < 1.5) {
 		return vec3(0.0, taking_part * step(t, 1.3 + 1.4 * other), 0.0);
 	}
-	return vec3(step(t, 9.0 + 4.0 * other), 0.0, step(luck, 0.8) * step(t, 7.0 + 5.0 * other));
+	return vec3(step(t, 9.0 + 4.0 * other), 0.0, step(other, 0.10) * step(t, 7.0 + 5.0 * other));
 }
 
 void vertex() {
@@ -99,6 +99,7 @@ void fragment() {
 	float cloth = texture(dye, (tile + UV) / cells).r;
 	float over = textureLod(sheet, (tile + vec2(UV.x, max(UV.y - 0.012, 0.0))) / cells, 0.0).a;
 	vec3 above = vec3(mix(1.0, mix(1.35, 0.40, smoothstep(0.15, 0.95, UV.y)), roofed));
+	c.rgb = mix(c.rgb, vec3(dot(c.rgb, vec3(0.33))) * vec3(0.72, 0.80, 0.98), smoothstep(0.004, 0.03, min(c.r, c.b) - c.g)); // see guests.gdshader
 	ALBEDO = c.rgb * mix(vec3(1.0), top_colour, cloth) * light * bright * above + rim * c.rgb * (1.0 - over) * smoothstep(0.6, 0.1, UV.y);
 	ALPHA = smoothstep(0.42, 0.85, c.a);
 }

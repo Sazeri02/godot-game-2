@@ -37,4 +37,4 @@ func _draw() -> void:
 	var points := int(r * 0.5)
 	var width := UIKit.HEAD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
 	draw_string(UIKit.HEAD, centre + Vector2(-width / 2.0, points * 0.35), text,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, points, UIKit.INK)
+		HORIZONTAL_ALIGNMENT_LEFT, -1, points, UIKit.DARK)

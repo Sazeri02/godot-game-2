@@ -10,7 +10,9 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(sheet, UV);
-	ALBEDO = c.rgb * COLOR.rgb * 0.90;
+	// Dark, dull yew: the picture on its own is a garden-centre blue.
+	float leaf = smoothstep(0.0, 0.06, c.g - c.r);
+	ALBEDO = mix(c.rgb, vec3(dot(c.rgb, vec3(0.33))) * vec3(0.78, 0.92, 0.56), leaf * 0.85) * COLOR.rgb * 0.90;
 	BACKLIGHT = c.rgb * COLOR.a * 0.55;
 	ROUGHNESS = 0.85;
 	// The mesh says which way each part is lit, whichever side is seen.

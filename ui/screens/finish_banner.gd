@@ -1,5 +1,5 @@
 ## The moment after the finish line: the verdict across the screen while the
-## horse canters away, with confetti for a clear round. Jump or a click moves on.
+## horse canters away. Jump or a click moves on.
 extends Control
 
 signal done
@@ -32,12 +32,11 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
 	plate.add_child(column)
-	var title := UIKit.label(headline, 120, Color(1.0, 0.85, 0.45) if happy else UIKit.CHALK, UIKit.HEAD)
+	var title := UIKit.label(headline, 120, UIKit.CHALK, UIKit.HEAD)
 	var under := UIKit.label(line, 34, UIKit.CHALK, UIKit.HEAD)
 	for node: Label in [title, under]:
 		node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(node)
-	var size_now := get_viewport_rect().size
 	plate.pivot_offset = plate.get_combined_minimum_size() / 2.0
 	plate.scale = Vector2.ONE * 1.3
 	plate.modulate.a = 0.0
@@ -45,36 +44,7 @@ func _ready() -> void:
 	tween.tween_property(plate, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(plate, "modulate:a", 1.0, 0.15)
 	if happy:
-		_confetti(size_now)
 		Chime.play(self, [523.25, 659.25, 783.99, 1046.5, 1318.5], -5.0)
-
-
-func _confetti(size_now: Vector2) -> void:
-	var paper := CPUParticles2D.new()
-	paper.position = Vector2(size_now.x / 2.0, -20)
-	paper.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	paper.emission_rect_extents = Vector2(size_now.x / 2.0, 10)
-	paper.amount = 220
-	paper.lifetime = 3.5
-	paper.one_shot = true
-	paper.explosiveness = 0.55
-	paper.direction = Vector2(0, 1)
-	paper.spread = 40.0
-	paper.initial_velocity_min = 80.0
-	paper.initial_velocity_max = 320.0
-	paper.gravity = Vector2(0, 180)
-	paper.angle_min = -180.0
-	paper.angle_max = 180.0
-	paper.angular_velocity_min = -300.0
-	paper.angular_velocity_max = 300.0
-	paper.scale_amount_min = 6.0
-	paper.scale_amount_max = 12.0
-	var colours := Gradient.new()
-	colours.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75])
-	colours.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	colours.colors = PackedColorArray([UIKit.YELLOW, UIKit.CHALK, Color("b3202c"), Color("1f4fa8")])
-	paper.color_initial_ramp = colours
-	add_child(paper)
 
 
 func _process(delta: float) -> void:

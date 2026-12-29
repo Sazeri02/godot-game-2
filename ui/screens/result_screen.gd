@@ -22,7 +22,6 @@ var hook := ""
 var _replay: Button
 
 const Stars := preload("res://ui/stars.gd")
-const Stamp := preload("res://ui/stamp.gd")
 const Touch := preload("res://ui/touch.gd")
 ## FEI disobedience and time codes from RoundState.
 const REASONS := {
@@ -43,10 +42,7 @@ func setup(result: Dictionary, standings: Array) -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.4)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
+	add_child(UIKit.dim())
 	var centre := CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
@@ -54,7 +50,7 @@ func _ready() -> void:
 	cards.add_theme_constant_override("separation", 24)
 	centre.add_child(cards)
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UIKit.panel(0.96))
+	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	card.custom_minimum_size.x = 500
 	cards.add_child(card)
 	var column := VBoxContainer.new()
@@ -65,10 +61,6 @@ func _ready() -> void:
 	column.add_child(UIKit.caption("Jump-off" if _result.get("jump_off", false) else "Result"))
 	var headline := "Eliminated" if out else ("Clear round" if _result.faults == 0 else "%d faults" % _result.faults)
 	column.add_child(UIKit.label(headline, 62, UIKit.INK, UIKit.HEAD))
-	if not out and _result.faults == 0:
-		column.add_child(Stamp.make("Clear"))
-	elif out:
-		column.add_child(Stamp.make("Eliminated"))
 	column.add_child(UIKit.rule(120))
 	if not tag.is_empty():
 		column.add_child(UIKit.label(tag, 26, UIKit.INK, UIKit.TYPE_BOLD))
@@ -143,10 +135,10 @@ func offer_replay() -> void:
 ## The class start list: names printed, the scores written in as they came.
 func _build_leaderboard(cards: HBoxContainer) -> void:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UIKit.panel())
+	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	cards.add_child(card)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 0)
+	column.add_theme_constant_override("separation", 4)
 	card.add_child(column)
 	column.add_child(UIKit.label("Results", 36, UIKit.INK, UIKit.HEAD))
 	column.add_child(_entry_row(["Pl.", "Rider", "Horse", "Faults", "Time"], UIKit.TYPE_BOLD, UIKit.INK, 18))
@@ -157,26 +149,16 @@ func _build_leaderboard(cards: HBoxContainer) -> void:
 		var row := _entry_row(["" if out else str(i + 1), entry.name, entry.get("horse", ""),
 			"Elim." if out else str(entry.faults), "" if out else UIKit.clock(entry.time)],
 			UIKit.TYPE, UIKit.INK, 20)
-		for scored: Label in [row.get_child(3), row.get_child(4)]:
-			scored.add_theme_font_override("font", UIKit.HAND)
-			scored.add_theme_color_override("font_color", UIKit.BIRO)
 		if entry.you:
-			# Run over with a highlighter, as you would your own name.
-			var mark := PanelContainer.new()
-			var ink := StyleBoxFlat.new()
-			ink.bg_color = Color(UIKit.YELLOW, 0.55)
-			mark.add_theme_stylebox_override("panel", ink)
-			mark.add_child(row)
-			column.add_child(mark)
-		else:
-			column.add_child(row)
-		column.add_child(UIKit.rule(0, Color(UIKit.INK, 0.18)))
+			for cell: Label in row.get_children():
+				cell.add_theme_font_override("font", UIKit.HEAD)
+		column.add_child(row)
 
 
 func _entry_row(cells: Array, font: Font, colour: Color, size: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	var widths := [34, 170, 160, 58, 70]
+	var widths := [34, 210, 190, 76, 84]
 	for i in cells.size():
 		var cell := UIKit.label(cells[i], size, colour, font)
 		cell.custom_minimum_size.x = widths[i]

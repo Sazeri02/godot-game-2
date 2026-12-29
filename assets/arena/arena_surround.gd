@@ -45,6 +45,9 @@ func _ready() -> void:
 
 ## Tells the grass where the fences stand, so it is worn where horses take off and land.
 func _tread() -> void:
+	# Left again before the frame was out.
+	if not is_inside_tree():
+		return
 	var places := PackedVector4Array()
 	var sizes := PackedVector2Array()
 	for fence: Node3D in get_tree().get_nodes_in_group(&"jump_fences"):
@@ -105,11 +108,11 @@ func _light() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.03
 	env.adjustment_saturation = 1.0
-	_lighten(env, 0.84)
+	_lighten(env, 0.78)
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	_film(TO_SUN, {"saturation": 0.84, "contrast": 0.05, "sharpen": 0.16, "vignette": 0.10, "shade_tint": Vector3(0.985, 1.0, 1.03), "light_tint": Vector3(1.01, 1.0, 0.975)})
+	_film(TO_SUN, {})
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	add_child(sun)
