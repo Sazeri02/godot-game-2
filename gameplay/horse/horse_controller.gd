@@ -27,6 +27,10 @@ signal stroked(calm: float)
 signal settled(thing: Node3D)
 ## It was wound up and has let it go, with a long breath out.
 signal eased
+## Something the rider can feel in her, 0 to 1. Only when she is ridden by hand, leg and weight. gather: she
+## comes back under the hand. push: a leg went through and the hind legs answer. against: she sets her neck.
+## deep, reach: the last stride before a close or a far take-off. first_push: the stride after a landing.
+signal felt(what: StringName, strength: float)
 
 enum State { RIDING, JUMPING, REFUSING }
 
@@ -49,7 +53,11 @@ const FOOTFALLS := {
 	HorsePose.Gait.CANTER: {&"lh": 0.0, &"rh": 0.2, &"lf": 0.22, &"rf": 0.42},
 	HorsePose.Gait.GALLOP: {&"lh": 0.0, &"rh": 0.12, &"lf": 0.32, &"rf": 0.45},
 }
+const FEET: Array[StringName] = [&"lh", &"lf", &"rh", &"rf"]  ## as a HorseBody counts them
 const LEFT_CANTER_FOOTFALLS := {&"rh": 0.8, &"lh": 0.0, &"rf": 0.02, &"lf": 0.22}
+
+## Easier riding against the clock: she finds her own distances, keeps her own canter and turns on rails.
+static var easy := false
 
 @export var tuning: HorseTuning
 ## Ridden against the clock: it keeps its speed, sits down for tight turns, can lose its grip, and
@@ -117,6 +125,15 @@ var _visual: HorseVisual
 ## The partnership this horse is ridden in, or null.
 var bond: Bond
 var _since_pat := INF
+## Her body and the rider's, when nothing is done for them. Null in all other riding.
+var body: HorseBody
+var _aids: RiderAids
+var _body_time := 0.0  ## time her body has not lived through yet
+var _body_speed := 0.0
+var _armed_for := 0.0  ## seconds since the jump aid
+var _first_stride := false
+var _leg_heard := 0.0  ## seconds a leg that went through still speaks to her
+var _hang := 0.0  ## metres her folded legs hang lower than they should, in this jump
 var _hand := 0.0  ## seconds the rider's hand will still be on the neck
 
 # Aids for this tick. Tests and replays call ride() instead of using Input.
@@ -135,6 +152,9 @@ func _ready() -> void:
 	if bond != null:
 		bond.racing = hot
 		bond.begin_round()
+	if is_ridden():
+		body = HorseBody.new()
+		_aids = RiderAids.new()
 	_spawn = global_transform
 	floor_snap_length = 0.35
 	_visual = HorseVisual.create()
@@ -204,7 +224,18 @@ func respawn(at: Variant = null) -> void:
 		# Nobody waits for a horse to pick up canter before every try.
 		speed = tuning.hot_speed.y
 		asked_gait = HorsePose.Gait.CANTER
+	if body != null:
+		speed = 6.0
+		body.start(speed, pose.lead)
+		_body_speed = speed
+		_aids.start()
 	reset_physics_interpolation()
+
+
+## Is there nothing between the rider and the horse? Then she is a body with weight, and only hands, legs
+## and seat move her.
+func is_ridden() -> bool:
+	return hot and not easy
 
 
 ## Draws one tick of a recorded round. Switch off physics processing first.
@@ -259,15 +290,19 @@ func _read_aids() -> void:
 func _ride(delta: float) -> void:
 	if hot and asked_gait < HorsePose.Gait.CANTER and _may_go_on():
 		asked_gait = HorsePose.Gait.CANTER
-	if hot and asked_gait >= HorsePose.Gait.CANTER:
-		_drive(delta)
-		_carve(delta)
+	_armed_for += delta
+	if body != null:
+		_ride_the_body(delta)
 	else:
-		slide = 0.0
-		_update_pace(delta)
-		_update_turn(delta)
-	_update_balance(delta)
-	_advance_stride(delta)
+		if hot and asked_gait >= HorsePose.Gait.CANTER:
+			_drive(delta)
+			_carve(delta)
+		else:
+			slide = 0.0
+			_update_pace(delta)
+			_update_turn(delta)
+		_update_balance(delta)
+		_advance_stride(delta)
 	if approach == null:
 		_jump_armed = false
 	elif _consider_jump():
@@ -343,6 +378,99 @@ func _drive(delta: float) -> void:
 	speed = move_toward(speed, target, rate * delta)
 
 
+## Hands, legs and weight go to her body, and what her feet make of it comes back.
+func _ride_the_body(delta: float) -> void:
+	if absf(speed - _body_speed) > 0.001:
+		body.speed = maxf(speed, 0.0)  # Boards, rails and stumbles take it from outside.
+	if asked_gait < HorsePose.Gait.CANTER:
+		body.gait = 0
+	elif body.gait == 0:
+		body.strike_off()
+	_take_rein(delta)
+	var asked := clampf(_aid_pace + stride_setting, -1.0, 1.0)
+	_sat = maxf(-asked, 0.0)
+	var rush := bond.rush() if bond != null else 0.0
+	var unsure := minf(bond.doubt, 0.8) if bond != null else 0.0
+	var before := body.phase
+	var gone := 0.0
+	var round := 0.0
+	var was_against := _aids.against
+	var was_hand := _aids.hand
+	body.hurry = 1.0
+	if approach != null and body.gait >= 3:
+		# No room for a whole stride: a short one, and quick.
+		var to_push := fposmod(TAKEOFF_PHASE - body.phase, 1.0) * body.length
+		var room := approach.distance - tuning.min_takeoff_distance()
+		if room < to_push and room > 0.0:
+			body.hurry = minf(to_push / maxf(room, 0.05), 2.4)
+			# The forefeet prop in it, and the weight goes back.
+			body.speed = maxf(body.speed - tuning.chip_props * (body.hurry - 1.0) * delta, minf(body.speed, 4.4))
+			body.rear = minf(body.rear + 0.3 * delta, 0.6)
+	# An honest horse holds on to the fence she has been shown, the more so the more she trusts this rider.
+	var locks := 0.0
+	if approach != null and absf(_aid_steer) < 0.1 and not approach.backwards:
+		locks = _line_help() * lerpf(tuning.locks_on.x, tuning.locks_on.y, bond.trust if bond != null else 0.5) * (1.0 - unsure)
+	_body_time += delta
+	while _body_time > HorseBody.DT * 0.5:
+		_body_time -= HorseBody.DT
+		body.strength = tuning.own_strength
+		body.supple = 1.0 - 0.3 * rush
+		body.forward = tuning.own_forward + 0.8 * rush - 1.3 * unsure
+		# Folded for a jump that is not there yet, the rider lies on her neck.
+		_aids.give(body, -_aid_steer - locks, asked, float(_jump_armed) * clampf(_armed_for / 0.25, 0.0, 1.0))
+		body.step()
+		gone += body.rate * body.hurry * HorseBody.DT
+		round -= body.turn * HorseBody.DT
+		for foot in body.struck:
+			footfall.emit(FEET[foot], body.weight_on(foot))
+			if foot % 2 == 0:
+				_hind_foot_down()
+	if _aids.hand > 0.6 and was_hand <= 0.6:
+		felt.emit(&"gather", clampf(body.carried() + 0.3, 0.0, 1.0))
+	if _aids.against > 0.5 and was_against <= 0.5:
+		felt.emit(&"against", _aids.against)
+	speed = body.speed
+	_springing = move_toward(_springing, 0.0, 1.8 * delta)
+	_yaw_rate = round / delta
+	if speed < 3.0:
+		# On her hocks from a standstill, as she always could.
+		var spin := _steer * tuning.hot_spin * clampf(remap(speed, 1.5, 3.0, 1.0, 0.0), 0.0, 1.0)
+		if absf(spin) > absf(_yaw_rate):
+			_yaw_rate = spin
+	_yaw_rate *= 1.0 - 0.6 * minf(pose.stumble, 1.0)
+	_turn_load = clampf(absf(_yaw_rate) * speed / 7.0, 0.0, 1.0)
+	if bond != null:
+		var at_fence := worry_ahead != null and worry_ahead.fence.node == bond.source
+		_yaw_rate += bond.drift(worry_ahead.lateral if at_fence else 0.0, at_fence)
+	rotate_y(_yaw_rate * delta)
+	slide = atan2(body.drift, maxf(speed, 1.5))
+	if absf(slide) > tuning.slide_limit:
+		_lose_her_feet()
+	power = body.carried()
+	balance = clampf(0.62 + 3.2 * (body.rear - 0.4) - 0.5 * (1.0 - body.poise) - 0.45 * body.wild, 0.0, 1.0)
+	pose.stride_length = maxf(speed / (body.rate * body.hurry), 0.4)
+	pose.phase = body.phase
+	pose.lead = body.lead
+	var gait := HorsePose.Gait.HALT + body.gait as HorsePose.Gait
+	if gait != pose.gait:
+		pose.gait = gait
+		gait_changed.emit(gait)
+	_pushed_off = body.gait > 0 and fposmod(TAKEOFF_PHASE - before, 1.0) < gone
+	_body_speed = speed
+
+
+## A hind foot takes with it what the leg has asked of it: this is the stride in which she answers.
+func _hind_foot_down() -> void:
+	if _first_stride:
+		_first_stride = false
+		felt.emit(&"first_push", body.carried())
+	if _aids.given > 0.5:
+		_aids.given = 0.0
+		_springing = 0.8 * _aids.met * (1.0 - _aids.dull)
+		felt.emit(&"push", _springing)
+		_leg_heard = 0.8 * _springing
+
+
 ## The turn of a horse against the clock. Heading and travel part company when the feet cannot hold what
 ## the rider asks for: the quarters swing out, and the pace goes with them.
 func _carve(delta: float) -> void:
@@ -363,15 +491,26 @@ func _carve(delta: float) -> void:
 	slide = move_toward(slide, 0.0, hold * delta)
 	speed = maxf(speed - tuning.slide_drag * absf(slide) * delta, minf(speed, 2.0))
 	if absf(slide) > tuning.slide_limit:
-		# All four feet go. She stays up, but the round has to be started again from here.
-		slide *= 0.4
-		speed *= 0.7
-		power = 0.0
-		balance = minf(balance, 0.35)
-		pose.stumble = 0.8
-		stumbled.emit(0.8)
-		if bond != null:
-			bond.stumbled(0.8)
+		_lose_her_feet()
+
+
+## All four feet go. She stays up, but the round has to be started again from here.
+func _lose_her_feet() -> void:
+	slide *= 0.4
+	speed *= 0.7
+	power = 0.0
+	balance = minf(balance, 0.35)
+	if body != null:
+		body.speed = speed
+		body.drift *= 0.3
+		body.turn *= 0.4
+		body.spring = 0.1
+		body.poise = 0.2
+		body.work = minf(body.work, 0.9)
+	pose.stumble = 0.8
+	stumbled.emit(0.8)
+	if bond != null:
+		bond.stumbled(0.8)
 
 
 ## 0..1, how far the horse has opened up into a gallop.
@@ -550,6 +689,8 @@ func _turn_off_the_boards(delta: float) -> void:
 	if into <= 0.0:
 		return
 	var side := signf(forward().cross(out).y)
+	if body != null and absf(_steer) > 0.3:
+		side = signf(_steer)  # The way the rider wants out is as good as the other.
 	rotate_y(side * tuning.hot_yaw_rate * clampf(into * 3.0, 0.2, 1.0) * delta)
 	speed = move_toward(speed, minf(speed, tuning.hot_least), tuning.refusal_braking * into * delta)
 
@@ -605,6 +746,8 @@ func ask_to_jump() -> void:
 		_accept_late_aid()
 		return
 	if approach != null and distance_to_takeoff < _longest() + pose.stride_length:
+		if not _jump_armed:
+			_armed_for = 0.0
 		_jump_armed = true
 	elif bond != null and (approach == null or distance_to_takeoff > 12.0) \
 			and bond.pat(pose.since_landing, speed < 3.0):
@@ -656,7 +799,7 @@ func _settle(amount: float) -> void:
 
 ## The rider was a blink late and the horse had already gone alone: give the lost push back.
 func _accept_late_aid() -> void:
-	if _air_time > tuning.late_aid_grace:
+	if _air_time > (tuning.late_aid_grace if body == null else tuning.own_late_grace):
 		return
 	_jump.asked = true
 	if _full_push <= _plan.takeoff_speed:
@@ -668,6 +811,8 @@ func _accept_late_aid() -> void:
 
 ## How far before the ideal spot it will leave the ground. A horse with speed can stand right off.
 func _longest() -> float:
+	if body != null:
+		return tuning.own_long
 	return tuning.max_long + (tuning.stand_back * maxf(speed - 5.0, 0.0) if hot else 0.0)
 
 
@@ -723,15 +868,52 @@ func will_refuse() -> bool:
 	return approach != null and _reason_to_refuse() != &""
 
 
+## The spot she will leave the ground from, in metres before the first rail, if she goes at all in this
+## stride. INF if there is another one to come.
+func _next_spot() -> float:
+	var closest := tuning.min_takeoff_distance()
+	var at := approach.distance - fposmod(TAKEOFF_PHASE - pose.phase, 1.0) * pose.stride_length
+	if at <= closest + 0.02:
+		return minf(closest, approach.distance)
+	var asked := _jump_armed and at - (approach.distance - distance_to_takeoff) <= _longest()
+	return at if asked or at - pose.stride_length < closest else INF
+
+
+## How low her legs still hang because there is no time to fold them.
+func _hanging() -> float:
+	return tuning.own_flat.y * maxf(speed - tuning.own_flat.x, 0.0)
+
+
+## What the hind legs have in them for this jump, in m/s upward.
+func _push() -> float:
+	return body.push * (1.0 - tuning.held_back * _aids.hand - (0.0 if _jump_armed else tuning.left_behind))
+
+
+## Does this fence, from the spot that is coming, ask more of her than she has?
+func _asks_too_much() -> bool:
+	var at := _next_spot()
+	if at == INF:
+		return false
+	var jump := JumpSolver.Plan.new()
+	jump.ground_speed = maxf(speed, 1.0)
+	var needed := JumpSolver.push_to_clear(tuning, jump, at, approach.fence.height, approach.spread, _hanging())
+	var trust := bond.trust if bond != null else 0.5
+	return needed > body.push * (1.0 + lerpf(tuning.bravery.x, tuning.bravery.y, trust))
+
+
 func _reason_to_refuse() -> StringName:
 	if approach.cos_angle < cos(deg_to_rad(tuning.hot_angle if hot else tuning.max_jump_angle_deg)):
 		return &"angle"
 	if absf(approach.lateral) > approach.fence.width * 0.5 - tuning.side_clearance:
 		return &"line"
-	if speed < (tuning.hot_least if hot else tuning.min_jump_speed(approach.fence.height)):
+	if speed < (tuning.own_least if body != null else tuning.hot_least if hot else tuning.min_jump_speed(approach.fence.height)):
 		return &"doubt" if bond != null and bond.is_backing_off() else &"pace"
 	if bond != null and bond.will_stop(approach.fence.node):
 		return &"doubt"
+	if body != null:
+		if not _asks_too_much():
+			return &""
+		return &"pace" if speed < 4.6 else &"distance"
 	if balance < tuning.min_jump_balance:
 		return &"balance"
 	# A full stride no longer fits and the horse is too unsettled to add a short one.
@@ -747,16 +929,28 @@ func _take_off(margin_loss: float) -> void:
 		margin_loss -= bond.air()
 	if hot:
 		margin_loss += tuning.flat_loss * maxf(speed - tuning.flat_from, 0.0) - tuning.spring_lift * power
-	_plan = JumpSolver.plan(tuning, approach.distance, _jump_fence.height, approach.spread, speed,
+	var why := &""
+	_hang = 0.0
+	if body != null:
+		_hang = _hanging()
+		_plan = JumpSolver.leap(tuning, approach.distance, _jump_fence.height, approach.spread, speed,
+				_push(), tuning.own_margin + _hang)
+		_full_push = minf(body.push, JumpSolver.push_to_clear(tuning, _plan, approach.distance, _jump_fence.height,
+				approach.spread, tuning.own_margin + _hang))
+		why = _what_was_missing()
+		if absf(_plan.error) > 0.45:
+			felt.emit(&"reach" if _plan.error > 0.0 else &"deep", clampf(absf(_plan.error), 0.0, 1.0))
+	else:
+		_plan = JumpSolver.plan(tuning, approach.distance, _jump_fence.height, approach.spread, speed,
 			used, margin_loss)
-	_full_push = JumpSolver.plan(tuning, approach.distance, _jump_fence.height, approach.spread, speed,
-			used, margin_loss if _jump_armed else margin_loss - tuning.self_takeoff_loss).takeoff_speed
+		_full_push = JumpSolver.plan(tuning, approach.distance, _jump_fence.height, approach.spread, speed,
+				used, margin_loss if _jump_armed else margin_loss - tuning.self_takeoff_loss).takeoff_speed
 	var was_saved := bond != null and _find_heart()
 	var quality := JumpSolver.quality(_plan.error, used)
 	_jump = {
 		"fence": _jump_fence.node, "number": _jump_fence.number, "quality": quality,
 		"error": _plan.error, "rail_down": false, "backwards": approach.backwards,
-		"asked": _jump_armed, "saved": was_saved,
+		"asked": _jump_armed, "saved": was_saved, "why": why,
 	}
 	_vertical = _plan.takeoff_speed
 	_came_in = speed
@@ -773,12 +967,31 @@ func _take_off(margin_loss: float) -> void:
 		saved.emit(_jump_fence.node)
 
 
+## The one thing that would have made this a clear jump, or nothing if it is one.
+func _what_was_missing() -> StringName:
+	var spread := approach.spread
+	var margin := tuning.rub_clearance + _hang
+	var has := _plan.takeoff_speed
+	if has >= JumpSolver.push_to_clear(tuning, _plan, approach.distance, _jump_fence.height, spread, margin) - 0.001:
+		return &""
+	var ideal := JumpSolver.ideal(tuning, _jump_fence.height, spread, speed)
+	if _push() >= JumpSolver.push_to_clear(tuning, _plan, ideal.distance, _jump_fence.height, spread, margin):
+		return &"long" if _plan.error > 0.0 else &"deep"
+	if absf(body.lean) > 0.3:
+		return &"turning"
+	if _hang > 0.06:
+		return &"flat"
+	if _jump_armed and _armed_for > 0.45:
+		return &"early"
+	return &"hand" if _aids.hand > 0.5 else &"dull"
+
+
 ## The rider got it wrong and the rails would come down. A horse that trusts them may find more.
 func _find_heart() -> bool:
 	var needed := JumpSolver.push_to_clear(tuning, _plan, approach.distance, _jump_fence.height,
 			approach.spread, tuning.rub_clearance * 0.5)
 	var short := needed - _plan.takeoff_speed
-	if short <= 0.0 or short > bond.heart():
+	if short <= 0.0 or short > bond.heart() * (1.0 if body == null else tuning.own_heart):
 		return false
 	_plan.takeoff_speed = needed
 	_plan.airtime = 2.0 * needed / tuning.gravity
@@ -790,6 +1003,10 @@ func _fly(delta: float) -> void:
 	# The rider can already ask for the turn in the air; the horse lands bending that way.
 	_take_rein(delta)
 	_yaw_rate = _steer * 0.3
+	if body != null:
+		for i in roundi(delta / HorseBody.DT):
+			# In the air there is only the rider's own balance. The hand is soft, the weight comes back to land.
+			_aids.settle(_plan.airtime - _air_time)
 	if hot:
 		# It lands pointing at the next fence, if it was not going too fast to be turned in the air.
 		_yaw_rate = _steer * tuning.air_turn * clampf(remap(speed, 6.0, 9.5, 1.0, 0.3), 0.3, 1.0)
@@ -811,7 +1028,7 @@ func _fly(delta: float) -> void:
 
 func _check_rails(from: Vector3, to: Vector3, heading: Vector3) -> void:
 	for reach: float in [tuning.hoof_reach, -tuning.hoof_reach]:
-		var hoof := heading * reach + Vector3.UP * tuning.tuck_height
+		var hoof := heading * reach + Vector3.UP * (tuning.tuck_height - _hang)
 		var hit := {}
 		var clearance := _jump_fence.hoof_clearance(from + hoof, to + hoof, hit)
 		if hot and clearance < tuning.knock_clearance and clearance > -tuning.teeter and _teetering == null:
@@ -858,28 +1075,54 @@ func _land() -> void:
 	pose.impact = impact
 	pose.stumble = clampf((absf(_plan.error) - 0.8) / 0.6, 0.0, 1.0) * 0.6 + maxf(pose.hit - 0.4, 0.0) * 1.3
 	_vertical = 0.0
-	if hot:
-		speed = minf(speed, _came_in)
-	speed *= lerpf(1.0 if hot else 0.97, 0.85, clumsy) * (1.0 - tuning.stumble_speed_loss * pose.stumble)
-	power = 0.0
-	balance = clampf(balance - 0.08 - 0.35 * clumsy, 0.0, 1.0)
+	if absf(_steer) > 0.25:
+		pose.lead = -1 if _steer > 0.0 else 1  # Lands already bending toward the next fence.
+	if body != null:
+		_come_down()
+	else:
+		if hot:
+			speed = minf(speed, _came_in)
+		speed *= lerpf(1.0 if hot else 0.97, 0.85, clumsy) * (1.0 - tuning.stumble_speed_loss * pose.stumble)
+		power = 0.0
+		balance = clampf(balance - 0.08 - 0.35 * clumsy, 0.0, 1.0)
 	state = State.RIDING
 	pose.phase = LANDING_PHASE
 	_just_landed = true
 	pose.since_landing = 0.0
-	if absf(_steer) > 0.25:
-		pose.lead = -1 if _steer > 0.0 else 1  # Lands already bending toward the next fence.
 	landed.emit(impact)
 	if pose.stumble > 0.15:
 		stumbled.emit(minf(pose.stumble, 1.0))
-	footfall.emit(&"lf", 1.0)
-	footfall.emit(&"rf", 1.0)
+	if body != null:
+		# The other foreleg follows a moment later, and then the hind legs, each when it is its turn.
+		footfall.emit(&"lf" if pose.lead > 0 else &"rf", 1.0)
+	else:
+		footfall.emit(&"lf", 1.0)
+		footfall.emit(&"rf", 1.0)
 	if bond != null:
 		bond.jumped(_jump, pose.hit)
 		if pose.stumble > 0.15:
 			bond.stumbled(minf(pose.stumble, 1.0))
 	jump_finished.emit(_jump)
 	_jump_fence = null
+
+
+## Half a tonne comes down on two forelegs. The steeper, the more they prop and the more pace it costs, and
+## with the rider's weight before her, or a rail round her legs, she pitches.
+func _come_down() -> void:
+	var hard := maxf(-_vertical, 0.3)
+	var steep := hard / maxf(speed, 2.0)
+	var ahead := _aids.weight
+	speed *= 1.0 - clampf(0.05 * steep + 0.1 * maxf(steep - 0.8, 0.0), 0.0, 0.45)
+	speed *= 1.0 - 0.2 * pose.hit
+	var dive := clampf(0.6 * maxf(steep - 0.58, 0.0) + (1.9 if ahead > 0.0 else 0.5) * ahead + 0.55 * pose.hit
+			+ 0.35 * maxf(absf(_plan.error) - 0.6, 0.0) + 0.5 * maxf(absf(slide) - 0.15, 0.0) - 0.3 * body.carried(), 0.0, 1.0)
+	pose.stumble = dive
+	speed *= 1.0 - tuning.stumble_speed_loss * dive
+	body.land(speed, pose.lead, hard, ahead, LANDING_PHASE)
+	body.poise = clampf(body.poise - 0.45 * dive, 0.0, 1.0)
+	_body_speed = speed
+	_body_time = 0.0
+	_first_stride = true
 
 
 func _start_refusal(reason: StringName) -> void:
@@ -912,14 +1155,23 @@ func _refuse(delta: float) -> void:
 	_move(delta)
 	if speed == 0.0 and _refusal_time > REFUSAL_TIME:
 		state = State.RIDING
+		if body != null:
+			pose.gait = HorsePose.Gait.HALT
+			body.start(0.0, pose.lead)
+			_body_speed = 0.0
+			_aids.start()
 
 
 # --- A mind of its own ---------------------------------------------------------------------------
 
 func _think(delta: float) -> void:
 	if state == State.RIDING:
-		var seen := bond.look(self, get_tree().get_nodes_in_group(&"spooks"),
-				clampf(_aid_pace + (stride_setting if hand_on or stride_setting > 0.0 else 0.0), -1.0, 1.0),
+		var asked := clampf(_aid_pace + (stride_setting if hand_on or stride_setting > 0.0 else 0.0), -1.0, 1.0)
+		if body != null:
+			# One leg that goes through tells her more than a leg that lies there.
+			_leg_heard = maxf(_leg_heard - delta, 0.0)
+			asked = 1.0 if _leg_heard > 0.0 else minf(asked, 0.0)
+		var seen := bond.look(self, get_tree().get_nodes_in_group(&"spooks"), asked,
 				_aid_steer, _turn_load, delta)
 		if seen != null:
 			noticed.emit(seen, bond.worry(seen))
@@ -980,6 +1232,10 @@ func _update_pose(delta: float) -> void:
 	pose.turn = _steer
 	pose.look = lerpf(pose.look, _bearing_to_next(), 1.0 - exp(-6.0 * delta))
 	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.6
+	if body != null:
+		lean = -body.lean * 0.55
+		pose.ahead = _aids.weight
+		pose.carried = lerpf(pose.carried, body.carried(), 1.0 - exp(-4.0 * delta))
 	pose.lean = lerpf(pose.lean, 0.0 if pose.airborne else lean, 1.0 - exp(-7.0 * delta))
 	if pose.airborne:
 		pose.airtime = _plan.airtime

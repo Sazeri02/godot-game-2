@@ -39,7 +39,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var seen := _horse.approach
-	var wanted := seen != null and help != Help.NONE and not seen.backwards \
+	# Whoever rides her own body sees a distance for themselves, or does not.
+	var wanted := seen != null and help != Help.NONE and _horse.body == null and not seen.backwards \
 			and _horse.pose.gait >= HorsePose.Gait.CANTER and seen.distance < SHOW_FROM
 	_fade = move_toward(_fade, 1.0 if wanted else 0.0, delta * (3.0 if wanted else 6.0))
 	if not wanted:
@@ -68,6 +69,8 @@ func _process(delta: float) -> void:
 
 ## True while pressing jump now would give a good takeoff. Never when the horse is going to say no.
 func is_good_moment() -> bool:
+	if _horse.body != null:
+		return false
 	var offs := _horse.coming_push_offs()
 	return not offs.is_empty() and absf(offs[0]) <= ZONE_HALF_DEPTH and not _horse.will_refuse()
 

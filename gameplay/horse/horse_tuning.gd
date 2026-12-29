@@ -135,6 +135,29 @@ extends Resource
 @export var hot_least := 3.8  ## slowest canter that still gets over: a collected one always does
 @export var hot_adjust := 0.07
 
+@export_group("Ridden body")
+## For a `hot` horse without the easier riding: a HorseBody under a rider's hands, legs and weight.
+@export var own_forward := 1.2  ## how much she likes to go
+@export var own_strength := 1.1
+@export var own_least := 3.2  ## slowest canter she will try a fence from
+## The clearance she jumps for when she can, in metres.
+@export var own_margin := 0.11
+## Legs need time to fold. Over a fence taken faster than the first number they hang lower by the second
+## for every m/s.
+@export var own_flat := Vector2(6.8, 0.055)
+## Share of the push that is lost when the rider does not go with her, or still holds her in front.
+@export var left_behind := 0.05
+@export var held_back := 0.06
+## Share by which a fence can ask more than she has before she says no: at no trust, and at full trust.
+@export var bravery := Vector2(0.28, 0.46)
+## Pace she takes off in m/s2 when she has to put in a stride half as long as hers.
+@export var chip_props := 7.0
+@export var own_heart := 0.25  ## share of what a trusting horse finds extra that is left in this riding
+## How much of a turn she takes on herself to stay on her line to a fence: at no trust, and at full trust.
+@export var locks_on := Vector2(0.2, 1.1)
+@export var own_long := 1.3  ## furthest before the ideal spot that she will go when she is asked
+@export var own_late_grace := 0.07
+
 @export_group("Willingness")
 ## Slowest pace for a fence under and over 1.2 m. The horse will not trot a big one.
 @export var min_jump_speed_small := 3.0
