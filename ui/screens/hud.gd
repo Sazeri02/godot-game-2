@@ -148,7 +148,7 @@ func _clock_only(top: VBoxContainer) -> void:
 	_fence.visible = false
 	add_child(_fence)
 	if not to_beat.is_empty():
-		var stands := UIKit.label(to_beat, 26, UIKit.INK, UIKit.TYPE_BOLD)
+		var stands := UIKit.label(to_beat, 38, UIKit.INK, UIKit.TYPE_BOLD)
 		stands.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		top.add_child(stands)
 		# Said in words as she goes in; the figure stays when the words have gone.

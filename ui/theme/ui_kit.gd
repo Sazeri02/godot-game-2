@@ -5,7 +5,7 @@ class_name UIKit
 extends RefCounted
 
 const INK := Color(0.98, 0.972, 0.95)
-const PENCIL := Color(0.98, 0.972, 0.95, 0.74)
+const PENCIL := Color(0.98, 0.972, 0.95, 0.92)
 const CHALK := INK
 const RED := Color(0.87, 0.13, 0.10)
 ## For what has to be drawn dark: the shade under words, the back of a marker.
@@ -54,13 +54,22 @@ static func board(alpha := 1.0) -> StyleBoxTexture:
 
 
 ## Along the top of the picture, for the clock to be read against a pale sky.
-static func top_shade(tall := 210.0) -> TextureRect:
+static func top_shade(tall := 290.0) -> TextureRect:
 	var node := TextureRect.new()
 	node.texture = _shade("top")
 	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	node.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	node.offset_bottom = tall
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return node
+
+
+## The same along the foot, for a row of buttons over a bright picture.
+static func foot_shade(tall := 260.0) -> TextureRect:
+	var node := top_shade()
+	node.flip_v = true
+	node.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	node.offset_top = -tall
 	return node
 
 
@@ -76,10 +85,10 @@ static func label(text: String, size: int, colour := INK, font: Font = TYPE) -> 
 
 ## Enough to lift white letters off pale sand.
 static func shadow(node: Control) -> void:
-	node.add_theme_color_override("font_shadow_color", Color(DARK, 0.30))
+	node.add_theme_color_override("font_shadow_color", Color(DARK, 0.5))
 	node.add_theme_constant_override("shadow_offset_x", 0)
 	node.add_theme_constant_override("shadow_offset_y", 1)
-	node.add_theme_constant_override("shadow_outline_size", 7)
+	node.add_theme_constant_override("shadow_outline_size", 9)
 
 
 static func caption(text: String, colour := PENCIL) -> Label:

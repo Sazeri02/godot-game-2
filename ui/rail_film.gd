@@ -38,6 +38,9 @@ func start(ride: RideRecording) -> void:
 
 
 func _roll() -> void:
+	# The player was quicker than the film.
+	if not is_inside_tree():
+		return
 	if _show:
 		_show.queue_free()
 	_show = RoundReplay.new()
