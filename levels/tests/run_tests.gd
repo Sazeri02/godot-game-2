@@ -204,10 +204,13 @@ func _first_day(_store: Script) -> void:
 			break
 		seen[day.step] = true
 		var now: bool = tick % 40 == 0
+		var turn := 0.0
+		if day.step == day.Step.TO_WALL:
+			turn = _steer_for(horse, menu.arena.fences[1])
 		match day.step:
 			day.Step.FIRST_FENCE, day.Step.TO_WALL, day.Step.AGAIN:
 				var near: bool = horse.distance_to_takeoff > -0.2 and horse.distance_to_takeoff < 1.0
-				horse.ride(0.0, 1.0 if day.step == day.Step.AGAIN else 0.0, near)
+				horse.ride(turn, 1.0 if day.step == day.Step.AGAIN else 0.0, near)
 			_:
 				horse.ride(0.0, 0.0, now)
 		await physics_frame
@@ -218,6 +221,16 @@ func _first_day(_store: Script) -> void:
 	root.remove_child(menu)
 	menu.free()
 	load("res://gameplay/horse/bond.gd").call("ride_alone")
+
+
+## Round to a point before the fence, then at it. Positive is left.
+func _steer_for(horse: HorseController, fence: Node3D) -> float:
+	var local := fence.global_transform.affine_inverse() * horse.global_position
+	var aim := fence.global_position + fence.global_basis.z * clampf(local.z - 8.0, 0.0, 16.0)
+	if local.x * local.x > 4.0 and local.z < 18.0:
+		aim = fence.global_position + fence.global_basis.z * 18.0
+	var to := horse.global_transform.affine_inverse() * aim
+	return clampf(-atan2(to.x, -to.z) * 2.0, -1.0, 1.0)
 
 
 ## Free ride stands any course in either arena and records nothing.
