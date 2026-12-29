@@ -320,6 +320,10 @@ func _drive(delta: float) -> void:
 	elif asked < -0.05:
 		target = lerpf(home, range.x, _sat)
 		rate = tuning.hot_collect * (1.0 - 0.6 * (bond.rush() if bond != null else 0.0))
+	else:
+		# Left alone it slows down for a tight turn, as any horse does. Sitting up is still far tighter.
+		target = home * (1.0 - tuning.hot_ease * _steer * _steer)
+		rate = lerpf(rate, tuning.hot_easing, _steer * _steer)
 	_springing = move_toward(_springing, 0.0, 1.8 * delta)
 	if _sat > 0.3 and speed < range.y + 0.6:
 		power += lerpf(tuning.store.x, tuning.store.y, absf(_steer)) * _sat * delta

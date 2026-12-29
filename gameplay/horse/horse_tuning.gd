@@ -102,6 +102,9 @@ extends Resource
 @export var hot_drive := Vector2(3.4, 1.5)
 @export var hot_drift := 0.6
 @export var hot_collect := 6.5
+## Share of its pace a horse left alone gives up in a tight turn, and how fast.
+@export var hot_ease := 0.22
+@export var hot_easing := 3.0
 ## A rider who sits up brings the hind legs under: the turn gets this much tighter.
 @export var sit_turn := 0.62
 @export var hot_yaw_rate := 1.9
