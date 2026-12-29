@@ -1,7 +1,7 @@
 # Game design, version 2
 
 Working title: **Clear Round** (placeholder, easy to change).
-A realistic show jumping game for **iPhone and iPad**, held sideways, with a browser demo. You learn to see a stride, work up a 24-course career from 1.00 m to 1.60 m, and come back for the daily course.
+A realistic show jumping game designed for **iPhone and iPad**, held sideways. For now it is built and tested in the browser. It is built around horses with their own ways (`partnership.md`, `horses.md`). The career and daily course below are extras and are not being extended.
 
 All numbers are **starting values**. Keep them in tuning resources so they can be changed without touching logic.
 Units: metres, seconds, m/s.
@@ -183,7 +183,7 @@ One star opens the next course. Six of a show's twelve stars open the next show.
 - Every course: the skilled automatic rider goes clear inside the time allowed before it ships.
 
 ### Horses
-Four horses that ride differently. Names are placeholders.
+Four horses that ride differently. Their names and characters are now in `horses.md`. The table is how they ride in the career.
 
 | Horse | Character | What changes | Joins |
 |---|---|---|---|
