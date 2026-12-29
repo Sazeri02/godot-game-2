@@ -8,13 +8,13 @@ const META_PATH := "res://assets/horse/horse_meta.json"
 ## How often the weave repeats across the jacket's own picture layout.
 const CLOTH_REPEATS := 85.0
 ## How much of the horse's own speed the tail does not feel.
-const TAIL_SHELTER := 0.5
+const TAIL_SHELTER := 0.68
 
 ## How each horse is turned out. "hair" tints the pale hair picture; without it the hair stays black.
 const LOOKS := {
 	&"juniper": {},
 	&"comet": {"coat": "coat_comet", "hair": Color(0.60, 0.60, 0.62), "pad": Color(0.06, 0.09, 0.22), "trim": Color(0.80, 0.80, 0.80)},
-	&"bramble": {"coat": "coat_bramble", "hair": Color(0.52, 0.27, 0.13), "pad": Color(0.05, 0.17, 0.10), "trim": Color(0.75, 0.62, 0.32)},
+	&"bramble": {"coat": "coat_bramble", "hair": Color(0.40, 0.18, 0.085), "pad": Color(0.05, 0.17, 0.10), "trim": Color(0.75, 0.62, 0.32)},
 	&"atlas": {"coat": "coat_atlas", "pad": Color(0.42, 0.04, 0.08), "trim": Color(0.85, 0.83, 0.78)},
 }
 
@@ -212,9 +212,12 @@ func _loosen_tail() -> void:
 	swing.set_end_bone_name(0, _bone("DEF-tail_hair_04"))
 	swing.set_extend_end_bone(0, true)
 	swing.set_end_bone_length(0, 0.3)
-	swing.set_stiffness(0, 1.9)
-	swing.set_drag(0, 0.34)
-	swing.set_gravity(0, 0.9)
+	# The dock is muscle and is carried; the hair below it has next to no stiffness and simply falls.
+	swing.set_stiffness(0, 1.5)
+	swing.set_stiffness_damping_curve(0, _along(1.0, 0.08))
+	swing.set_drag(0, 0.42)
+	swing.set_gravity(0, 5.0)
+	swing.set_gravity_damping_curve(0, _along(0.15, 1.0))
 	swing.set_radius(0, 0.03)
 	# In plain world space the tail would stand out like a board at a canter: hair is heavier than that.
 	_air.top_level = true
@@ -224,11 +227,20 @@ func _loosen_tail() -> void:
 	_was = global_position
 
 
+## A value that runs from one end of the tail to the other, quickest at the top.
+func _along(root: float, tip: float) -> Curve:
+	var curve := Curve.new()
+	curve.add_point(Vector2(0.0, root))
+	curve.add_point(Vector2(0.4, lerpf(root, tip, 0.75)))
+	curve.add_point(Vector2(1.0, tip))
+	return curve
+
+
 ## Moves the air the tail hangs in most of the way with the horse, so only the rest of the speed pulls at it.
 func _process(_delta: float) -> void:
 	var moved := global_position - _was
 	_was = global_position
-	_air.position += Vector3(moved.x, moved.y * 0.55, moved.z) * Vector3(TAIL_SHELTER, 1.0, TAIL_SHELTER)
+	_air.position += Vector3(moved.x, moved.y * 0.9, moved.z) * Vector3(TAIL_SHELTER, 1.0, TAIL_SHELTER)
 
 
 func _bone(start: String) -> String:

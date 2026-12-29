@@ -18,7 +18,7 @@ void fragment() {
 	float strand = fract(sin(floor(UV.x * 610.0) * 78.2) * 43758.5);
 	float end = clamp(UV.y / 0.72, 0.0, 1.0);
 	vec3 a = c.rgb * tint * mix(0.85, 1.25, lock) * mix(0.85, 1.12, strand);
-	ALBEDO = a * mix(0.85, 1.35, smoothstep(0.0, 0.9, end));
+	ALBEDO = a * mix(0.85, 1.12, smoothstep(0.0, 0.9, end));
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.38;
 	ROUGHNESS = 0.62;
