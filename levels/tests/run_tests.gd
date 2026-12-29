@@ -246,17 +246,41 @@ func _jumpoff(_store: Script) -> void:
 		inside = inside and absf(at.x) < course.ring.x and absf(at.z) < course.ring.y
 	check(inside and course.ring == Vector2(25, 18), "the jump-off stays in its small ring")
 	check(CourseData.from_dict(course.to_dict()).ring == course.ring, "the ring survives a copy")
-	var rival: Dictionary = jumpoff.rival()
-	for r: Dictionary in jumpoff.RIVALS:
-		check(r.splits.size() == course.fences.size() + 1 and r.splits[-1] == r.time,
-			"%s has a split for every element" % r.name)
-	check(jumpoff.checks(rival).keys() == [4, 8], "the gap is shown after 4 and 8")
-	var clear := {"eliminated": false, "faults": 0, "clear": true, "time": rival.time - 1.0}
-	check(jumpoff.verdict(clear, rival, false)[0] == "You win", "clear and quicker wins")
-	check(jumpoff.verdict({"eliminated": false, "faults": 4, "time": 30.0}, rival, true)[1].begins_with("At the wall"),
-		"a rail at the last is said so")
-	jumpoff.record(clear, rival)
-	check(jumpoff.rival() != rival and jumpoff.best() == clear.time, "beating one brings the next")
+	for name: String in jumpoff.RIDERS:
+		for r: Array in jumpoff._ridden(jumpoff.RIDERS[name][1]):
+			check(r[0] < 0 or r[2].size() == course.fences.size() + 1, "%s has a split for every element" % name)
+	var order: Array = jumpoff.draw()
+	check(order.size() == 5 and jumpoff.place_of_you(order) == 4, "the first time you go last of five")
+	var rider := func(name: String, faults: int, time: float) -> Dictionary:
+		return {"name": name, "horse": "", "faults": faults, "time": time, "trouble": [], "splits": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, time]}
+	var gary: Dictionary = rider.call("Gary Mudge", 4, 30.0)
+	var liz: Dictionary = rider.call("Liz Pring", 0, 36.0)
+	var out: Dictionary = rider.call("Sam Pring", -1, 0.0)
+	var you := {"you": true, "name": "You", "horse": "Bramble"}
+	order = [out, gary, you, liz]
+	check(jumpoff.to_beat(order) == gary and jumpoff.checks(gary).is_empty(), "only those gone stand, and no race against faults")
+	check(jumpoff.leader([out]).is_empty() and jumpoff.leader([gary, liz]) == liz, "clear beats quick, and an eliminated round leads nobody")
+	check(jumpoff.checks(liz).keys() == [4, 8], "the gap is shown after 4 and 8")
+	check(jumpoff.called(order) == "Gary leads, 4 in 30.00. Liz to go", "the call: " + jumpoff.called(order))
+	var clear := {"eliminated": false, "faults": 0, "clear": true, "time": 35.0,
+		"splits": [1.0, 2.0, 3.0, 4.0, 5.0, 8.0, 9.0, 10.0, 11.0, 12.0, 35.0]}
+	jumpoff.record(clear, order)
+	check(jumpoff.level() == 1 and jumpoff.run() == 1 and jumpoff.best() == 35.0, "a win moves you up")
+	var quicker: Dictionary = rider.call("Jess Tuckwell", 0, 31.0)
+	check(jumpoff.where_lost(clear, quicker, []) == "Jess was 4.0 quicker from 9 to the finish." or
+		jumpoff.where_lost(clear, quicker, []).begins_with("Jess was"), jumpoff.where_lost(clear, quicker, []))
+	jumpoff.record({"eliminated": false, "faults": 4, "clear": false, "time": 29.0}, order)
+	check(jumpoff.run() == 0 and jumpoff.level() == 1 and jumpoff.best() == 35.0, "losing ends the run and keeps the class")
+	var card: Control = load("res://ui/screens/jumpoff_card.gd").new()
+	card.order = order
+	card.result = clear
+	root.add_child(card)
+	check(card._head.text == "You lead" and card._line.text.ends_with("1 to go"), "the class is not over: " + card._line.text)
+	Engine.time_scale = 8.0
+	await create_timer(4.0).timeout
+	Engine.time_scale = 1.0
+	check(card._head.text == "You win" and card._rows[3][4].text == "36.00", "the last round is written in")
+	card.free()
 	var menu: Node = load("res://ui/main_menu.tscn").instantiate()
 	root.add_child(menu)
 	await process_frame

@@ -57,7 +57,10 @@ var _field: Array = []
 var course := CourseData.new()
 var _state: RoundState
 var _horse: Node3D
-var _rival: Dictionary = {}
+var _hud: Hud
+## The jump-off's class in the order they go, and the clock at each fence so far.
+var _order: Array = []
+var _splits: Array[float] = []
 
 
 func _ready() -> void:
@@ -213,8 +216,9 @@ func show_jumpoff() -> void:
 	course = Jumpoff.course()
 	_load_arena()
 	_walking = true
+	_order = Jumpoff.draw()
 	var card := JumpoffCard.new()
-	card.rival = Jumpoff.rival()
+	card.order = _order
 	card.go_pressed.connect(start_round)
 	card.menu_pressed.connect(show_title)
 	_ui.add_child(card)
@@ -227,6 +231,12 @@ func _again() -> void:
 		return
 	get_tree().paused = false
 	_clear_ui()
+	# One go each: starting over is another class. Before the start line it is not.
+	if _state.phase == RoundState.Phase.RUNNING:
+		Jumpoff.retire()
+	if _state.phase != RoundState.Phase.WAITING_FOR_START:
+		_order = Jumpoff.draw()
+	_splits.clear()
 	_add_pause(_again, _leave)
 	_state.restart()
 	_ring_hud(_state, _horse)
@@ -239,11 +249,24 @@ func _canter(horse: Node3D) -> void:
 	ridden.speed = ridden.tuning.canter_speed.y
 
 
+func _on_split(jump: Dictionary, state: RoundState) -> void:
+	if state.phase != RoundState.Phase.RUNNING or str(jump.quality) == "refused" or state.next_index == 0:
+		return
+	# After a stop in the double the first part is jumped again.
+	_splits.resize(state.next_index - 1)
+	_splits.append(state.time)
+
+
 func _finish_jumpoff(result: Dictionary, state: RoundState) -> void:
-	var down: bool = result.fences.size() > 0 and result.fences[-1].get("rail_down", false)
-	var verdict := Jumpoff.verdict(result, _rival, down)
-	Jumpoff.record(result, _rival)
-	if Jumpoff.won(result, _rival):
+	var splits := _splits.duplicate()
+	if not result.eliminated:
+		splits.append(result.time)
+	result.splits = splits
+	var legs := Jumpoff.best_legs()
+	var best := Jumpoff.best()
+	Jumpoff.record(result, _order)
+	var ahead := Jumpoff.to_beat(_order)
+	if result.clear and (ahead.is_empty() or Jumpoff.beat(result, ahead)):
 		get_tree().call_group("arena_life", "excite", 1.0)
 	# Long enough to see the last rail settle, no longer.
 	await get_tree().create_timer(1.1).timeout
@@ -251,9 +274,10 @@ func _finish_jumpoff(result: Dictionary, state: RoundState) -> void:
 		return
 	_clear_ui()
 	var card := JumpoffCard.new()
-	card.rival = _rival
-	card.verdict = verdict
+	card.order = _order
 	card.result = result
+	card.legs_before = legs
+	card.best_before = best
 	card.go_pressed.connect(_again)
 	card.menu_pressed.connect(show_title)
 	_ui.add_child(card)
@@ -400,7 +424,11 @@ func _in_career() -> bool:
 
 ## Back out of a course to wherever it was chosen from.
 func _leave() -> void:
-	if _in_career():
+	if _is_jumpoff():
+		if is_instance_valid(_state) and _state.phase == RoundState.Phase.RUNNING:
+			Jumpoff.retire()
+		show_title()
+	elif _in_career():
 		show_career()
 	elif _is_free():
 		show_free_ride()
@@ -478,14 +506,17 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 		if state and state.ghost and state.ghost.result.get("faults", 1) == 0:
 			leader = state.ghost.result.time
 	elif _is_jumpoff():
-		_rival = Jumpoff.rival()
-		leader = _rival.time
+		if _order.is_empty():
+			_order = Jumpoff.draw()
+		_splits.clear()
+		if state:
+			state.jump_result.connect(_on_split.bind(state))
 	elif course.id != "school-round" and not _is_hers():
 		_field = Rivals.field(allowed, jump_off)
 		leader = _field[0].time
 	var hud := _ring_hud(state, horse, allowed, leader, ridden)
 	# Say where we are as the bell goes; a jump-off says what changed instead.
-	if not jump_off:
+	if not jump_off and not _is_jumpoff():
 		hud.flash(course.title)
 	if jump_off:
 		hud.flash("Jump-off, against the clock. Fences %s are out." % " and ".join(Career.dropped(course.id).map(str)))
@@ -506,30 +537,49 @@ func _ring_hud(state: RoundState, horse: Node3D, allowed := 0.0, leader := 0.0, 
 	if not ridden:
 		ridden = course
 		allowed = state.time_allowed
-		leader = _rival.time
 	var hud := Hud.new()
 	hud.setup(state, allowed, course.obstacle_count(), leader, _marks(ridden))
 	if _is_jumpoff():
-		hud.checks = Jumpoff.checks(_rival)
+		var ahead := Jumpoff.to_beat(_order)
+		hud.quiet = true
+		hud.checks = Jumpoff.checks(ahead)
+		if not ahead.is_empty():
+			hud.to_beat = UIKit.clock(ahead.time) if ahead.faults == 0 else "%d in %s" % [ahead.faults, UIKit.clock(ahead.time)]
 		var again := RestartButton.new()
 		again.watch(state)
 		again.pressed.connect(_again, CONNECT_DEFERRED)
 		_ui.add_child(again)
 	_ui.add_child(hud)
 	_ui.move_child(hud, 0)
-	if horse:
+	if _is_jumpoff():
+		hud.flash(Jumpoff.called(_order), 3.5)
+	if horse and not _is_jumpoff():
 		var gauge := StrideGauge.new()
 		gauge.setup(horse)
 		_ui.add_child(gauge)
 		_ui.move_child(gauge, 1)
+	# In the jump-off the arrow goes once the course is known.
+	if horse and (not _is_jumpoff() or Jumpoff.best() == 0.0):
 		var marker := NextMarker.new()
 		marker.horse = horse as HorseController
 		_ui.add_child(marker)
 		_ui.move_child(marker, 0)
-	if horse and horse.has_signal("saved"):
-		horse.connect("saved", func(_fence: Variant) -> void: hud.flash("She saved you"))
-		horse.connect("patted", func() -> void: hud.flash("Good girl"))
+	if horse and horse.has_signal("saved") and not horse.is_connected("saved", _say_saved):
+		horse.connect("saved", _say_saved)
+		horse.connect("patted", _say_patted)
+	_hud = hud
 	return hud
+
+
+func _say_saved(_fence: Variant) -> void:
+	if is_instance_valid(_hud):
+		_hud.flash("She saved you")
+
+
+## In the jump-off the pat is seen, not announced.
+func _say_patted() -> void:
+	if is_instance_valid(_hud) and not _is_jumpoff():
+		_hud.flash("Good girl")
 
 
 ## How far along the track each obstacle stands, 0 to 1, by obstacle number.
@@ -755,7 +805,7 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is JumpoffCard and c.verdict.is_empty() or c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom or c is HorsesScreen):
+			func(c: Node) -> bool: return c is JumpoffCard and c.result.is_empty() or c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom or c is HorsesScreen):
 		get_viewport().set_input_as_handled()
 		if _is_jumpoff():
 			_again()
