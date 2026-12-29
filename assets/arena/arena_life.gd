@@ -78,7 +78,7 @@ func _tear_ground(delta: float) -> void:
 		var leg: StringName = [&"lh", &"rh"][_next % 2]
 		var at := _hoof(leg)
 		_leave_print(at, 1.0)
-		_burst(at, lerpf(0.7, 2.0, smoothstep(0.1, 0.4, absf(slide))), signf(slide) * PI / 2.0)
+		_burst(at, lerpf(1.0, 2.8, smoothstep(0.1, 0.4, absf(slide))), signf(slide) * PI / 2.0)
 	var spring := float(_horse.get("_springing")) if "_springing" in _horse else 0.0
 	if spring > 0.15 and not _sprung:
 		for leg: StringName in [&"lh", &"rh"]:
