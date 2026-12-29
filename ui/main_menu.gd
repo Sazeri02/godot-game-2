@@ -159,6 +159,7 @@ func _end_first_day() -> void:
 
 
 func show_title() -> void:
+	RidingHelp.apply()
 	Catch.id = &""
 	course = CourseData.new()
 	_load_arena()
@@ -241,6 +242,7 @@ func show_catch(id: StringName) -> void:
 
 
 func start_warm_up() -> void:
+	RidingHelp.apply()
 	course = Catch.warm_up()
 	_load_arena()
 	Partnership.saddle_up(false)
@@ -258,6 +260,7 @@ func start_warm_up() -> void:
 
 ## The start list, with the ring behind it.
 func show_jumpoff() -> void:
+	RidingHelp.apply()
 	course = Jumpoff.course()
 	_load_arena()
 	_walking = true
@@ -276,6 +279,7 @@ func _again() -> void:
 		return
 	get_tree().paused = false
 	_clear_ui()
+	RidingHelp.apply()
 	# One go each: starting over is another class. Before the start line it is not.
 	if _state.phase == RoundState.Phase.RUNNING:
 		Jumpoff.retire()
