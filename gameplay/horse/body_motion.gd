@@ -142,6 +142,9 @@ func _follow(pose: HorsePose) -> void:
 		var forward := clampf((pose.speed - 6.0) / 3.5, 0.0, 1.0)
 		rider.target += 0.42 * forward
 		neck.target += 0.18 * forward * forward
+		# Sent on or sat up on, whatever the speed is so far: the rider's back says what was asked.
+		rider.target += 0.2 * maxf(pose.seat, 0.0) * (1.0 - forward) - (0.42 * forward + 0.24) * maxf(-pose.seat, 0.0)
+		neck.target += 0.08 * maxf(pose.seat, 0.0) - 0.2 * maxf(-pose.seat, 0.0)
 
 
 func _move_trunk(to_visual: Transform3D) -> void:

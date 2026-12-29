@@ -51,6 +51,8 @@ var story: Array[Dictionary] = []
 var calm := 0.0
 ## They have only just met, and the rider's leg means nothing to it yet.
 var stranger := false
+## Ridden against the clock. Galloping winds it up, a collected turn brings it back.
+var racing := false
 
 var _meeting := false  # until it has jumped the first thing it stopped at
 var _keeps := true
@@ -126,7 +128,7 @@ func look(rider: HorseController, spooks: Array[Node], pace: float, steer: float
 		_forget_source()
 		source = thing
 	_since_stop += delta
-	_feel_the_hand(pace, delta)
+	_feel_the_hand(0.0 if racing and turning > 0.35 else pace, delta)
 	_wind_down(rider, pace, turning, delta)
 	if absf(rider.speed) > 1.5:
 		calm = 0.0
@@ -215,7 +217,8 @@ func air() -> float:
 
 ## Extra takeoff speed it will find for a rider it believes in, in m/s.
 func heart() -> float:
-	return 0.75 * clampf((trust - 0.45) / 0.45, 0.0, 1.0) * (1.0 - 0.5 * rush())
+	var known_you := clampf((trust - 0.2) / 0.7, 0.0, 1.0) if racing else clampf((trust - 0.45) / 0.45, 0.0, 1.0)
+	return 0.75 * known_you * (1.0 - 0.5 * rush())
 
 
 # --- What happened -----------------------------------------------------------------------------
@@ -224,7 +227,7 @@ func jumped(jump: Dictionary, hit: float) -> void:
 	var error := absf(jump.error)
 	var was_afraid: bool = source == jump.fence and _worst > NOTICES_AT
 	effort = minf(effort + 0.05, 1.0)
-	_tighten(0.07)  # Every fence makes her keener.
+	_tighten(0.03 if racing else 0.07)  # Every fence makes her keener.
 	_good_jump = not jump.rail_down and jump.asked and error < 0.7
 	_patted = false
 	if jump.get("saved", false):
@@ -383,7 +386,14 @@ func _feel_the_hand(pace: float, delta: float) -> void:
 
 func _wind_down(rider: HorseController, pace: float, turning: float, delta: float) -> void:
 	var speed := absf(rider.speed)
-	if rider.pose.gait == HorsePose.Gait.GALLOP:
+	if racing:
+		if speed > 8.0:
+			_tighten(0.14 * delta)
+		elif pace < -0.3 and turning > 0.35:
+			tension = maxf(tension - 0.09 * delta, 0.0)
+		elif speed < 7.2 and source == null:
+			tension = maxf(tension - 0.03 * delta, 0.0)
+	elif rider.pose.gait == HorsePose.Gait.GALLOP:
 		_tighten(0.055 * delta)
 	elif turning > 0.9 and speed > 7.0:
 		_tighten(0.07 * delta)

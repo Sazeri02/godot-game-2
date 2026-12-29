@@ -94,6 +94,47 @@ extends Resource
 @export var combination_distance := 8.5
 @export var combination_adjust := 0.18
 
+@export_group("Against the clock")
+## Only for a horse that is ridden `hot`. It keeps the speed it has been given instead of going back
+## to a working canter. x is collected, y what it drifts back to, z flat out.
+@export var hot_speed := Vector3(4.6, 6.7, 10.4)
+## Pace gained by the leg from a working canter and near the top, and lost by itself, in m/s2.
+@export var hot_drive := Vector2(3.4, 1.5)
+@export var hot_drift := 0.6
+@export var hot_collect := 6.5
+## Share of its pace a horse left alone gives up in a tight turn, and how fast.
+@export var hot_ease := 0.27
+@export var hot_easing := 3.0
+## A rider who sits up brings the hind legs under: the turn gets this much tighter.
+@export var sit_turn := 0.62
+@export var hot_yaw_rate := 1.9
+## Sideways pull the feet can hold, in m/s2. Ask for more and the quarters slide out.
+@export var grip := 6.8
+## Pace a slide costs, in m/s2 for every radian, and how far it can go before the horse loses its feet.
+@export var slide_drag := 9.0
+@export var slide_limit := 0.42
+## Power stored by sitting up, per second: on a straight line, and in a tight turn.
+@export var store := Vector2(0.45, 1.0)
+@export var store_fade := 0.3
+## What all of it is worth: extra drive in m/s2 when the leg comes on, or extra height in metres.
+@export var spring_drive := 8.0
+@export var spring_lift := 0.14
+## Clearance a flat, fast jump loses for every m/s over flat_from.
+@export var flat_from := 7.6
+@export var flat_loss := 0.05
+## How far off a fast horse will stand back, for every m/s over 5, and the turn it can make in the air.
+@export var stand_back := 0.12
+@export var air_turn := 1.15
+## The sharpest slice across a fence it will jump.
+@export var hot_angle := 35.0
+## A rail touched no deeper than this rolls in its cups for teeter_time seconds before it falls.
+@export var teeter := 0.035
+@export var teeter_time := 0.55
+## How much the horse sorts out its own strides against the clock.
+@export var hot_spin := 1.3  ## rad/s she comes round from a standstill, on her hocks
+@export var hot_least := 3.8  ## slowest canter that still gets over: a collected one always does
+@export var hot_adjust := 0.07
+
 @export_group("Willingness")
 ## Slowest pace for a fence under and over 1.2 m. The horse will not trot a big one.
 @export var min_jump_speed_small := 3.0

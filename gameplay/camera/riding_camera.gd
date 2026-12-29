@@ -38,6 +38,15 @@ extends Camera3D
 @export var hang_time := 0.68
 @export var hang_from := 1.45  ## metres, the lowest fence that counts as very big
 @export_flags_3d_physics var blockers := 1
+@export_group("Against the clock")
+## Low and close behind a hot horse, and looking well round the corner: the next fence has to be on the
+## screen before the turn to it is ridden.
+@export var hot_view := Vector3(3.5, 2.35, 1.15)
+@export var hot_fov := 66.0
+@export var hot_interest := 0.75
+@export var hot_limit := 0.95
+@export var hot_bank := 0.12
+@export var hot_aim := 0.65  ## metres above the ground: more turf, less sky
 @export_group("Partnership")
 ## A horse with opinions is ridden from closer in and further out to the side, or its rider would
 ## hide the head and ears that say what it thinks. x is distance, y height, z shoulder.
@@ -69,6 +78,7 @@ var _normal_scale := 1.0
 var _normal_ticks := 60
 var _focus := 0.0
 var _roll := 0.0
+var _aim_height := 1.1
 var _sway := 0.0
 var _stood := 0.0  ## seconds the horse has been standing
 var _beside := 0.0  ## 0..1, how far the view has come round to its head
@@ -84,6 +94,17 @@ func _ready() -> void:
 		height = bond_view.y
 		shoulder = bond_view.z
 		aim = bond_aim
+	if _horse.hot:
+		distance = hot_view.x
+		height = hot_view.y
+		shoulder = hot_view.z
+		base_fov = hot_fov
+		next_interest = hot_interest
+		next_limit = hot_limit
+		bank = hot_bank
+		approach_rise = 0.6
+		_aim_height = hot_aim
+		rush_drop = 0.4
 	_horse.landed.connect(func(impact: float) -> void:
 		_dip.speed -= landing_drop * impact * 24.0
 		_trauma = maxf(_trauma, 0.45 * impact))
@@ -132,6 +153,8 @@ func _place(delta: float, horse: Transform3D) -> void:
 			_ease(0.17, delta))
 	_dip.step(minf(delta, 1.0 / 30.0))
 	_trauma = move_toward(_trauma, 0.0, delta * 1.8)
+	if not pose.airborne:
+		_trauma = maxf(_trauma, minf(absf(_horse.slide) * 1.6, 0.6))
 	_clock += delta
 
 	# Look where the ride is going: into the bend, then toward the fence.
@@ -163,7 +186,7 @@ func _place(delta: float, horse: Transform3D) -> void:
 
 	# Aim well ahead of the horse so the ground before the fence stays in view.
 	var view := Basis(Vector3.UP, _yaw + _look_yaw)
-	var target := Vector3(horse.origin.x, _ground + 1.1, horse.origin.z) + view * Vector3(shoulder * aim, 0, -5.0)
+	var target := Vector3(horse.origin.x, _ground + _aim_height, horse.origin.z) + view * Vector3(shoulder * aim, 0, -5.0)
 	_come_round(delta, horse, target)
 	rotate_object_local(Vector3.BACK, _roll)
 	if _trauma > 0.0:

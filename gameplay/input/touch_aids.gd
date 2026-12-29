@@ -9,10 +9,14 @@ extends CanvasLayer
 ## On a horse with a Bond the thumb also reaches the horse itself: rub its neck while it stands. The
 ## Jump button is a pat whenever there is nothing to jump and something to pat it for.
 
+## Against the clock that thumb works like a leg and a seat: up is go, down is sit up, lifted is neither,
+## and it can start from the Jump button.
+
 ## Sizes in points (1/163 inch), so they are the same under the thumb on every screen.
 const STEER_TRAVEL := 52.0
 const STRIP_LENGTH := 150.0
 const STRIP_REACH := 62.0  ## thumb travel from working canter to the end of the strip
+const HOT_REACH := 38.0
 const JUMP_RADIUS := 46.0
 const EDGE := 22.0
 ## A thumb at rest is never quite still.
@@ -79,7 +83,8 @@ func _ready() -> void:
 	_horse.took_off.connect(func(_fence: Node3D, quality: StringName) -> void:
 		_buzz(28 if quality == &"perfect" else 14, 0.75 if quality == &"perfect" else 0.35))
 	_horse.landed.connect(func(impact: float) -> void:
-		stride = 0.0
+		if not _horse.hot:
+			stride = 0.0
 		_buzz(40, 0.45 + 0.4 * impact))
 	_horse.rail_rubbed.connect(func(_fence: Node3D) -> void: _buzz(16, 0.4))
 	_horse.rail_knocked.connect(func(_fence: Node3D) -> void: _buzz_twice())
@@ -131,13 +136,19 @@ func _touch(finger: int, at: Vector2) -> void:
 		_jump_finger = finger
 		if _horse.accepts_input:
 			_horse.ask_to_jump()
+		if _horse.hot and _strip_finger < 0:
+			_take_strip(finger, at)
 	elif _strip_finger < 0:
-		_strip_finger = finger
-		_strip_at = at
-		_strip_start = at
-		_strip_time = 0.0
-		_strip_was = stride
-		_holding = 0.0
+		_take_strip(finger, at)
+
+
+func _take_strip(finger: int, at: Vector2) -> void:
+	_strip_finger = finger
+	_strip_at = at
+	_strip_start = at
+	_strip_time = 0.0
+	_strip_was = stride
+	_holding = 0.0
 
 
 func _lift(finger: int) -> void:
@@ -146,7 +157,9 @@ func _lift(finger: int) -> void:
 	if finger == _strip_finger:
 		_strip_finger = -1
 		var down := (_strip_at.y - _strip_start.y) / _points()
-		if _strip_time < FLICK_TIME and down > FLICK_TRAVEL.x and down < FLICK_TRAVEL.y and _horse.speed > 3.0:
+		if _horse.hot:
+			stride = 0.0
+		elif _strip_time < FLICK_TIME and down > FLICK_TRAVEL.x and down < FLICK_TRAVEL.y and _horse.speed > 3.0:
 			stride = _strip_was
 			_holding = HALF_HALT
 	if finger == _hand_finger:
@@ -157,7 +170,8 @@ func _lift(finger: int) -> void:
 
 ## Moves by how far the thumb moves, not to where it is, so touching the strip never jolts the pace.
 func _slide_strip(at: Vector2) -> void:
-	stride = clampf(stride - (at.y - _strip_at.y) / (STRIP_REACH * _points()), -1.0, 1.0)
+	var reach := HOT_REACH if _horse.hot else STRIP_REACH
+	stride = clampf(stride - (at.y - _strip_at.y) / (reach * _points()), -1.0, 1.0)
 	_strip_at = at
 	if stride > 0.2 and _horse.accepts_input:
 		_horse.move_off()  # From a halt, sliding up means go.
