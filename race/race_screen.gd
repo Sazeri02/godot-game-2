@@ -38,19 +38,7 @@ func _ready() -> void:
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud)
 	var inset := Touch.insets(get_viewport())
-	# The corner of the picture is a little burnt in, or white figures are lost against a morning sky.
-	var burnt := GradientTexture2D.new()
-	burnt.gradient = Gradient.new()
-	burnt.gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	burnt.gradient.colors = PackedColorArray([Color(0.05, 0.05, 0.04, 0.55), Color(0.05, 0.05, 0.04, 0.26), Color(0.05, 0.05, 0.04, 0.0)])
-	burnt.fill = GradientTexture2D.FILL_RADIAL
-	burnt.fill_from = Vector2.ZERO
-	burnt.fill_to = Vector2(1.0, 0.0)
-	var corner := TextureRect.new()
-	corner.texture = burnt
-	corner.size = Vector2(620 + inset.x, 420)
-	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_child(corner)
+	_hud.add_child(UIKit.top_shade(230.0))
 	_place = _words("", 96)
 	_place.position = Vector2(34 + inset.x, 6)
 	_hud.add_child(_place)
@@ -95,11 +83,7 @@ func _ready() -> void:
 
 
 func _words(text: String, size: int) -> Label:
-	var node := UIKit.label(text, size, Color.WHITE)
-	node.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
-	node.add_theme_constant_override("shadow_offset_x", 0)
-	node.add_theme_constant_override("shadow_offset_y", 2)
-	node.add_theme_constant_override("shadow_outline_size", 8 if size > 60 else 5)
+	var node := UIKit.label(text, size, UIKit.INK, UIKit.HEAD if size >= 60 else UIKit.TYPE_BOLD)
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return node
 
@@ -218,12 +202,15 @@ func _show_end() -> void:
 	_end = Control.new()
 	_end.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_end)
+	var sheet := PanelContainer.new()
+	sheet.add_theme_stylebox_override("panel", UIKit.panel(0.8))
+	sheet.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	sheet.grow_vertical = Control.GROW_DIRECTION_BOTH
+	sheet.offset_left = 60 + Touch.insets(get_viewport()).x
+	_end.add_child(sheet)
 	var column := VBoxContainer.new()
-	column.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	column.grow_vertical = Control.GROW_DIRECTION_BOTH
-	column.offset_left = 60 + Touch.insets(get_viewport()).x
 	column.add_theme_constant_override("separation", 6)
-	_end.add_child(column)
+	sheet.add_child(column)
 	column.add_child(_words(["", "Won it", "Second", "Third", "Fourth", "Fifth", "Last"][place], 120))
 	var gap := ""
 	if place == 1 and order.size() > 1:

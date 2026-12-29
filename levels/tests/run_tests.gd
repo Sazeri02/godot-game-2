@@ -271,15 +271,16 @@ func _jumpoff(_store: Script) -> void:
 		jumpoff.where_lost(clear, quicker, []).begins_with("Jess was"), jumpoff.where_lost(clear, quicker, []))
 	jumpoff.record({"eliminated": false, "faults": 4, "clear": false, "time": 29.0}, order)
 	check(jumpoff.run() == 0 and jumpoff.level() == 1 and jumpoff.best() == 35.0, "losing ends the run and keeps the class")
-	var card: Control = load("res://ui/screens/jumpoff_card.gd").new()
+	var card: Control = load("res://ui/screens/round_picture.gd").new()
 	card.order = order
 	card.result = clear
 	root.add_child(card)
-	check(card._head.text == "You lead" and card._line.text.ends_with("1 to go"), "the class is not over: " + card._line.text)
+	check(card._line.text == "You lead. 1 to go", "the class is not over: " + card._line.text)
 	Engine.time_scale = 8.0
 	await create_timer(4.0).timeout
 	Engine.time_scale = 1.0
-	check(card._head.text == "You win" and card._rows[3][4].text == "36.00", "the last round is written in")
+	var last: Array = card._table.get_child(1).get_children().map(func(cell: Label) -> String: return cell.text)
+	check(card._line.text.begins_with("You win") and last == ["2", "Liz Pring", "clear", "36.00"], "the last round is written in: %s, %s" % [card._line.text, last])
 	card.free()
 	var menu: Node = load("res://ui/main_menu.tscn").instantiate()
 	root.add_child(menu)

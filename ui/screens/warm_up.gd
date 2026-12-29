@@ -23,6 +23,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for gate: String in ["Start", "Finish"]:
 		(arena.get_node("Course/" + gate) as Node3D).visible = false
+	add_child(UIKit.top_shade())
 	var top := VBoxContainer.new()
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -30,7 +31,7 @@ func _ready() -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top)
 	var strip := PanelContainer.new()
-	strip.add_theme_stylebox_override("panel", UIKit.board(0.92))
+	strip.add_theme_stylebox_override("panel", UIKit.board(0.0))
 	strip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(strip)

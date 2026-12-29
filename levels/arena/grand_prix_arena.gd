@@ -113,8 +113,8 @@ func _build_gate(parent: Node3D, title: String, mark: Dictionary) -> void:
 		gate.add_child(flag)
 		var label := Label3D.new()
 		label.text = title
-		label.font = load("res://ui/fonts/BarlowSemiCondensed-SemiBold.ttf")
-		label.font_size = 96
+		label.font = load("res://ui/fonts/besley_800.tres")
+		label.font_size = 72
 		label.pixel_size = 0.0018
 		label.outline_size = 0
 		label.modulate = Color(0.93, 0.9, 0.82)
