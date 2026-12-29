@@ -103,7 +103,7 @@ extends Resource
 @export var hot_drift := 0.6
 @export var hot_collect := 6.5
 ## Share of its pace a horse left alone gives up in a tight turn, and how fast.
-@export var hot_ease := 0.22
+@export var hot_ease := 0.27
 @export var hot_easing := 3.0
 ## A rider who sits up brings the hind legs under: the turn gets this much tighter.
 @export var sit_turn := 0.62
@@ -131,6 +131,8 @@ extends Resource
 @export var teeter := 0.035
 @export var teeter_time := 0.55
 ## How much the horse sorts out its own strides against the clock.
+@export var hot_spin := 1.3  ## rad/s she comes round from a standstill, on her hocks
+@export var hot_least := 3.8  ## slowest canter that still gets over: a collected one always does
 @export var hot_adjust := 0.07
 
 @export_group("Willingness")

@@ -257,6 +257,8 @@ func _read_aids() -> void:
 # --- On the flat -------------------------------------------------------------------------------
 
 func _ride(delta: float) -> void:
+	if hot and asked_gait < HorsePose.Gait.CANTER and _may_go_on():
+		asked_gait = HorsePose.Gait.CANTER
 	if hot and asked_gait >= HorsePose.Gait.CANTER:
 		_drive(delta)
 		_carve(delta)
@@ -271,6 +273,13 @@ func _ride(delta: float) -> void:
 	elif _consider_jump():
 		return
 	_move(delta)
+
+
+## Against the clock she never waits to be told to canter on, unless she is held or has a fence in her face.
+func _may_go_on() -> bool:
+	if not (accepts_input or _external_aids) or _aid_pace < -0.1:
+		return false
+	return approach == null or approach.fence != _stood_at or absf(_aid_steer) > 0.3
 
 
 func _update_pace(delta: float) -> void:
@@ -340,7 +349,8 @@ func _carve(delta: float) -> void:
 	_take_rein(delta)
 	var v := maxf(speed, 0.6)
 	var tightest := tuning.min_turn_radius(v) * lerpf(1.0, tuning.sit_turn, _sat)
-	_yaw_rate = _steer * minf(v / tightest, tuning.hot_yaw_rate) * (1.0 - 0.6 * minf(pose.stumble, 1.0))
+	_yaw_rate = _steer * clampf(v / tightest, tuning.hot_spin * clampf(remap(speed, 2.0, 4.0, 1.0, 0.0), 0.0, 1.0),
+			tuning.hot_yaw_rate) * (1.0 - 0.6 * minf(pose.stumble, 1.0))
 	_turn_load = absf(_steer)
 	if approach != null and absf(_aid_steer) < 0.1:
 		_yaw_rate += _line_help()
@@ -522,13 +532,26 @@ func _move(delta: float) -> void:
 	var flat := _travel() * speed
 	velocity = Vector3(flat.x, _vertical, flat.z)
 	move_and_slide()
-	if is_on_wall():
+	if hot and is_on_wall():
+		_turn_off_the_boards(delta)
+	elif is_on_wall():
 		# Hitting the boards costs the pace, brushing along them does not.
 		var kept := get_real_velocity().dot(forward())
 		if absf(kept) < absf(speed):
 			speed = move_toward(speed, kept, tuning.refusal_braking * delta)
 			if speed < tuning.trot_speed.x:
 				asked_gait = mini(asked_gait, HorsePose.Gait.WALK) as HorsePose.Gait
+
+
+## She will not bury her nose in the boards. She turns along them, and it costs the pace it should.
+func _turn_off_the_boards(delta: float) -> void:
+	var out := get_wall_normal() * Vector3(1, 0, 1)
+	var into := -forward().dot(out)
+	if into <= 0.0:
+		return
+	var side := signf(forward().cross(out).y)
+	rotate_y(side * tuning.hot_yaw_rate * clampf(into * 3.0, 0.2, 1.0) * delta)
+	speed = move_toward(speed, minf(speed, tuning.hot_least), tuning.refusal_braking * into * delta)
 
 
 # --- Fences ------------------------------------------------------------------------------------
@@ -705,7 +728,7 @@ func _reason_to_refuse() -> StringName:
 		return &"angle"
 	if absf(approach.lateral) > approach.fence.width * 0.5 - tuning.side_clearance:
 		return &"line"
-	if speed < tuning.min_jump_speed(approach.fence.height):
+	if speed < (tuning.hot_least if hot else tuning.min_jump_speed(approach.fence.height)):
 		return &"doubt" if bond != null and bond.is_backing_off() else &"pace"
 	if bond != null and bond.will_stop(approach.fence.node):
 		return &"doubt"
@@ -770,6 +793,8 @@ func _fly(delta: float) -> void:
 	if hot:
 		# It lands pointing at the next fence, if it was not going too fast to be turned in the air.
 		_yaw_rate = _steer * tuning.air_turn * clampf(remap(speed, 6.0, 9.5, 1.0, 0.3), 0.3, 1.0)
+		if absf(slide) > tuning.slide_limit * 0.65 and _yaw_rate * slide > 0.0:
+			_yaw_rate = 0.0  # No further than it can land on.
 		slide += _yaw_rate * delta
 	rotate_y(_yaw_rate * delta)
 	_air_time += delta

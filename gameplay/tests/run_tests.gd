@@ -720,6 +720,29 @@ func _test_against_the_clock() -> void:
 		widest_slide = maxf(widest_slide, absf(_horse.slide))
 	_check(widest_slide > 0.15, "a tight turn at full speed slides (%.2f)" % widest_slide)
 
+	# Nobody is left standing: not after a stop, not against the boards, with one thumb on the steering.
+	await _new_world([_fence(1, Vector3(0, 0, -12), 1.2)])
+	_heat()
+	_horse.rotate_y(deg_to_rad(42.0))
+	_horse.global_position = Vector3(8.0, 0, -3.0)
+	await _ride_for(4.0, 0.0, 0.0)
+	_check(_refusals.size() == 1 and _horse.speed == 0.0, "stops at a hopeless angle and stands %s" % [_refusals])
+	await _ride_for(3.0, 1.0, 0.0)
+	_check(_horse.speed > 4.0, "steering away from the stop is enough to canter on (%.1f)" % _horse.speed)
+
+	await _new_world([])
+	var boards := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(200, 3, 1)
+	boards.add_child(shape)
+	boards.position = Vector3(0, 0, -15)
+	_world.add_child(boards)
+	_heat()
+	_horse.rotate_y(deg_to_rad(20.0))
+	await _ride_for(6.0, 0.0, 0.0)
+	_check(_horse.speed > 5.0, "turns along the boards and canters on (%.1f)" % _horse.speed)
+
 	var lift := {}
 	for power: float in [0.0, 1.0]:
 		await _new_world([_fence(1, Vector3(0, 0, -30), 1.2)])
