@@ -8,6 +8,12 @@ Every third-party asset in `assets/`, with creator, source and licence. CC-BY en
 | `horse/horse.glb` (rider body, skin, eyes, brows) and `arena/people.webp` | MakeHuman Community | [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) | CC0 | Posed, recoloured and reduced, spectators rendered to pictures; riding clothes, helmet, boots and hats are our own |
 | `arena/trees_a.webp`, `arena/trees_b.webp`, `arena/yard.glb` (lorry park, barn, stables, farmhouse), all other light pictures | Our own | Grown, modelled and rendered in Blender | Ours | |
 | `arena/sky_summer.jpg` | Poly Haven | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | CC0 | Turned, re-encoded, upper half only; also used to light the offline renders |
+| `arena/evening/crowd.webp` (spectators), from Showjumper, by the same owner | MakeHuman Community; clothes and hair by Elvaerwyn, punkduck, Mindfront, culturalibre, toigo, MRT and others | [MakeHuman community assets](http://www.makehumancommunity.org/clothes.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (Elvaerwyn, punkduck, Mindfront, culturalibre; Tightjeans by punkduck [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), the rest CC0 | Recoloured, refitted, posed, pictured from several sides, repacked smaller |
+| `arena/evening/riders.webp` (riders walking behind the rail), from Showjumper | artylobster | [1801005 - Ping Pong](https://sketchfab.com/3d-models/f753ec2a20c24063ac0b9bccd04329b2) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | New proportions, rig, coat, mane and tack; pictured from twelve sides, repacked |
+| `arena/evening/plants.webp`, from Showjumper | Our own | Modelled and rendered in Blender | Ours | Repacked |
+| `arena/evening/` brick, slate, stone, planks, cobbles | Poly Haven | [Brick Wall 006](https://polyhaven.com/a/brick_wall_006), [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02), [Weathered Planks](https://polyhaven.com/a/weathered_planks), [Cobblestone Floor 04](https://polyhaven.com/a/cobblestone_floor_04) | CC0 | Resized, regraded |
+| `arena/evening/sky_evening.jpg` | Poly Haven | [Evening Road 01 (Pure Sky)](https://polyhaven.com/a/evening_road_01_puresky) | CC0 | Turned, re-encoded, upper half only; also used to light the offline renders |
+| `arena/evening/` buildings, light pictures, footing, straw | Our own | Modelled, lit and drawn in Blender and Python | Ours | |
 | `arena/sand_*.jpg` | Poly Haven | [Dense Sand](https://polyhaven.com/a/dense_sand) | CC0 | Resized |
 | `arena/turf_*.jpg` | ambientCG | [Grass 004](https://ambientcg.com/view?id=Grass004) | CC0 | Re-encoded |
 | Concrete in `arena/structures.glb`, brick in `fences/fence_parts.glb` | Poly Haven | [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02), [Brick Wall 006](https://polyhaven.com/a/brick_wall_006) | CC0 | Resized |
@@ -18,7 +24,7 @@ Every third-party asset in `assets/`, with creator, source and licence. CC-BY en
 | `audio/`: Snort 1, 2 | bruno.auzet | [Freesound 538697](https://freesound.org/s/538697/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Snort 3 | craigsmith | [Freesound 437111](https://freesound.org/s/437111/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Breath | metaepitome | [Freesound 275388](https://freesound.org/s/275388/) | CC0 | Trimmed, filtered or layered |
-| `audio/`: Heavy landing, take-off, tack and neck-stroking sounds | Made for this game | Synthesised | Own work | Short cheers are cut from the cheer and applause below |
+| `audio/`: Heavy landing, take-off, tack, neck-stroking, sliding and rolling-rail sounds | Made for this game | Synthesised | Own work | Short cheers are cut from the cheer and applause below |
 | `audio/`: Bell | Hano_van_Dalen | [Freesound 767307](https://freesound.org/s/767307/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Gasp | ShangusBurger | [Freesound 763875](https://freesound.org/s/763875/) | CC0 | Trimmed, filtered or layered |
 | `audio/`: Gasp (big) | RadioCounseling | [Freesound 635110](https://freesound.org/s/635110/) | CC0 | Trimmed, filtered or layered |

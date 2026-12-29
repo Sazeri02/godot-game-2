@@ -17,6 +17,9 @@ const THEMES: Array[Dictionary] = [
 ]
 const BLOOMS: Array[Color] = [Color(0.80, 0.10, 0.16), Color(0.95, 0.62, 0.12), Color(0.86, 0.36, 0.55), Color(0.50, 0.30, 0.72)]
 
+## Off where the venue puts something bigger beside its fences.
+static var small_planters := true
+
 static var _parts := {}
 static var _wear: NoiseTexture2D
 

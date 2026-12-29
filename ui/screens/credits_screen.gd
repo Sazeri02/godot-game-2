@@ -10,11 +10,17 @@ const CC_BY_WORKS := [
 	["Horse", "Akhal-Teke Stallion, Rigged & Animated", "Animal Animator (animalanimator.com)",
 		"https://sketchfab.com/3d-models/akhal-teke-stallion-rigged-animated-3d-model-3d6e93ffd4154c308ee2e35cfde3bc42",
 		CC_BY, "Mesh reduced and rebaked, coat regraded, tail rebuilt; tack and most animation are our own."],
+	["Clothes, hats and hair of the crowd", "MakeHuman community assets", "Elvaerwyn, punkduck, Mindfront and culturalibre",
+		"http://www.makehumancommunity.org/clothes.html",
+		CC_BY, "Recoloured, refitted, posed and turned into pictures. Tightjeans by punkduck is under CC BY 3.0. The people themselves, and hair by toigo and MRT, are CC0."],
+	["Riders walking behind the rail", "1801005 - Ping Pong", "artylobster",
+		"https://sketchfab.com/3d-models/f753ec2a20c24063ac0b9bccd04329b2",
+		CC_BY, "New proportions, coat, mane and tack, turned into pictures."],
 ]
 ## [what, link]
 const OTHERS := [
 	["Rider and crowd: MakeHuman Community system assets (CC0)", "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html"],
-	["Sky, gravel, concrete and brick: Poly Haven (CC0)", "https://polyhaven.com"],
+	["Skies, sand, stone, brick, slate, timber and cobbles: Poly Haven (CC0)", "https://polyhaven.com"],
 	["Turf: ambientCG (CC0)", "https://ambientcg.com"],
 	["Typefaces: League Gothic, Kalam and Barlow Semi Condensed (SIL Open Font Licence)", "https://openfontlicense.org"],
 	["Made with Godot Engine (MIT licence)", "https://godotengine.org/license"],

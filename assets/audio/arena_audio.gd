@@ -28,6 +28,9 @@ var _wind: AudioStreamPlayer
 var _hush := 0.0
 var _alone := 0.0  ## while the rider strokes the horse, the showground falls away
 var _bell: AudioStreamPlayer
+var _skid: AudioStreamPlayer3D
+var _springing := false
+var _held_breath := 0.0  ## seconds until the stand knows whether a rolling rail stays up
 
 
 func _ready() -> void:
@@ -38,6 +41,9 @@ func _ready() -> void:
 	_tack = _at_horse(7.0)
 	_body = _at_horse(26.0)
 	_impact = _at_horse(24.0)
+	_skid = _at_horse(16.0)
+	_skid.stream = _sound("skid_loop")
+	_skid.stream.loop = true
 	_crowd = _flat("crowd_loop", ambience_db, true)
 	_crowd.play()
 	if birds:
@@ -83,13 +89,41 @@ func _process(delta: float) -> void:
 ## Air rushes past at speed, and the stand goes quiet while a fence is coming.
 func _follow_ride(delta: float) -> void:
 	var pace := clampf(absf(_horse.get("speed")) / 11.0, 0.0, 1.0)
-	_wind.volume_db = lerpf(-46.0, -17.0, sqrt(pace))
-	_wind.pitch_scale = lerpf(0.8, 1.15, pace)
+	_wind.volume_db = lerpf(-46.0, -13.0, pow(pace, 0.75))
+	_wind.pitch_scale = lerpf(0.75, 1.25, pace)
+	_follow_feet(pace)
 	var near: bool = _horse.get("strides_to_takeoff") < 3.5 and pace > 0.2
 	_hush = move_toward(_hush, 1.0 if near else 0.0, delta * (1.6 if near else 0.7))
 	_swell = move_toward(_swell, 0.0, delta * 0.16)
 	_alone = move_toward(_alone, 0.0, delta * 0.28)
+	if _held_breath > 0.0:
+		_held_breath -= delta
+		_hush = 1.6
+		if _held_breath <= 0.0:
+			# It stayed up. Everybody lets go.
+			_react("gasp", -15.0)
+			_reaction.pitch_scale = 0.78
 	_crowd.volume_db = ambience_db - 7.0 * _hush - 12.0 * smoothstep(0.0, 0.7, _alone) + 9.0 * _swell
+
+
+## Hind feet that slide out of a turn, and the push when the power under her is let go.
+func _follow_feet(pace: float) -> void:
+	var slide := absf(float(_horse.get("slide"))) if "slide" in _horse else 0.0
+	if slide > 0.08 and pace > 0.2:
+		if not _skid.playing:
+			_skid.play(randf() * 1.2)
+		var worry := smoothstep(0.08, 0.38, slide)
+		_skid.global_position = _horse.global_position + _horse.global_basis.z.normalized() * 0.8
+		_skid.volume_db = lerpf(-20.0, 3.0, sqrt(worry))
+		_skid.pitch_scale = lerpf(1.12, 0.80, worry)
+	elif _skid.playing:
+		_skid.stop()
+	var spring := float(_horse.get("_springing")) if "_springing" in _horse else 0.0
+	if spring > 0.15 and not _springing:
+		_play(_body, "takeoff", lerpf(-11.0, -1.0, spring))
+		_body.pitch_scale = 0.82
+		_say("breath", lerpf(-12.0, -4.0, spring))
+	_springing = spring > 0.05
 
 
 ## Lifts the stands for a moment, 0 to 1. Reached through the group "arena_life", as in ArenaLife.
@@ -119,15 +153,18 @@ func _on_footfall(_leg: StringName, strength: float) -> void:
 	var player := _hooves[_next_hoof]
 	_next_hoof = (_next_hoof + 1) % _hooves.size()
 	player.stream = _sound("hoof_%d" % (pick + 1))
-	player.volume_db = lerpf(-14.0, 1.0, clampf(strength, 0.0, 1.0)) + randf_range(-1.5, 1.0)
-	player.pitch_scale = randf_range(0.92, 1.08)
+	# Collected she is light on her feet; flat out she pounds.
+	var pace := clampf((absf(_horse.get("speed")) - 4.5) / 6.0, 0.0, 1.0)
+	player.volume_db = lerpf(-14.0, 1.0, clampf(strength, 0.0, 1.0)) + lerpf(-3.0, 4.0, pace) + randf_range(-1.5, 1.0)
+	player.pitch_scale = lerpf(1.08, 0.90, pace) * randf_range(0.94, 1.06)
 	player.play()
 	# A working horse breathes out once a stride.
 	_steps += 1
 	if strength > 0.35 and _steps % 4 == 1:
 		_play(_tack, "tack_%d" % randi_range(1, 3), -15.0 + 5.0 * strength)
 	if strength > 0.55 and _steps % 4 == 0 and not _voice.playing:
-		_say("breath", -12.0)
+		_say("breath", lerpf(-17.0, -5.0, pace))
+		_voice.pitch_scale = lerpf(0.95, 1.22, pace)
 
 
 ## The horse blows out, and its head goes with it.
@@ -167,11 +204,17 @@ func _on_stumbled(strength: float) -> void:
 
 func _on_rail(fence: Node3D, fell: bool) -> void:
 	var player := AudioStreamPlayer3D.new()
-	player.stream = _sound("pole_fall_%d" % randi_range(1, 2) if fell else "pole_rattle")
+	# In the jump-off a touched rail rolls in its cups before it makes up its mind.
+	var rolls: bool = not fell and "hot" in _horse and _horse.get("hot")
+	if rolls:
+		_held_breath = 0.7
+	elif fell:
+		_held_breath = 0.0
+	player.stream = _sound("pole_fall_%d" % randi_range(1, 2) if fell else "rail_roll_%d" % randi_range(1, 2) if rolls else "pole_rattle")
 	player.unit_size = 18.0
 	# A brush ticks, a clout cracks.
 	var hit: float = _horse.get("hit_strength") if "hit_strength" in _horse else 0.6
-	player.volume_db = lerpf(-9.0, 3.0, hit)
+	player.volume_db = 2.0 if rolls else lerpf(-9.0, 3.0, hit)
 	player.pitch_scale = lerpf(1.14, 0.90, hit) * randf_range(0.97, 1.03)
 	player.finished.connect(player.queue_free)
 	add_child(player)
@@ -218,6 +261,7 @@ func _say(sound: String, volume: float) -> void:
 func _react(sound: String, volume: float) -> void:
 	_reaction.stream = _sound(sound)
 	_reaction.volume_db = volume
+	_reaction.pitch_scale = 1.0
 	_reaction.play()
 
 
