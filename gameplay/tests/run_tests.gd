@@ -48,6 +48,7 @@ func _run() -> void:
 	await _test_bond()
 	await _test_first_meeting()
 	await _test_hand()
+	await _test_against_the_clock()
 	await _test_full_course()
 	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
@@ -677,6 +678,79 @@ func _test_hand() -> void:
 	TouchAids.in_use = false
 	_run_at(FAST)
 	_forget_bond()
+
+
+## The same horse ridden hot: speed is kept, sitting up turns tighter and stores power, feet can slide.
+func _test_against_the_clock() -> void:
+	var circles := {}
+	for sit: float in [0.0, -1.0]:
+		await _new_world([])
+		_heat()
+		await _ride_for(1.0, 1.0, sit)
+		var from := _horse.global_position
+		var widest := 0.0
+		for i in 420:
+			_horse.ride(1.0, sit)
+			await physics_frame
+			widest = maxf(widest, from.distance_to(_horse.global_position))
+		circles[sit] = widest
+	_check(circles[-1.0] < 9.0 and circles[-1.0] < circles[0.0] * 0.75, "sitting up turns inside a working canter %s" % circles)
+	_check(_horse.power == 1.0, "and stores power")
+	await _ride_for(1.0, 0.0, 1.0)
+	var sprung := _horse.speed
+
+	await _new_world([])
+	_heat()
+	await _ride_for(3.0, 0.0, -1.0)
+	_horse.power = 0.0
+	await _ride_for(1.0, 0.0, 1.0)
+	_check(sprung > _horse.speed + 1.0, "stored power springs out of the turn (%.1f, without %.1f)" % [sprung, _horse.speed])
+	await _ride_for(4.0, 0.0, 1.0)
+	var top := _horse.speed
+	await _ride_for(1.5, 0.0, 0.0)
+	_check(top > 9.5 and _horse.speed > top - 1.2, "speed is kept when the leg comes off (%.1f, then %.1f)" % [top, _horse.speed])
+
+	var lost := [0]
+	_horse.stumbled.connect(func(_s: float) -> void: lost[0] += 1)
+	await _ride_for(3.0, 0.0, 1.0)
+	var widest_slide := 0.0
+	for i in 60:
+		_horse.ride(1.0, -1.0)
+		await physics_frame
+		widest_slide = maxf(widest_slide, absf(_horse.slide))
+	_check(widest_slide > 0.15, "a tight turn at full speed slides (%.2f)" % widest_slide)
+
+	var lift := {}
+	for power: float in [0.0, 1.0]:
+		await _new_world([_fence(1, Vector3(0, 0, -30), 1.2)])
+		_heat()
+		while _horse.state == HorseController.State.RIDING:
+			_horse.power = power
+			_horse.ride(0.0, 0.0, _horse.distance_to_takeoff < 1.2)
+			await physics_frame
+		lift[power] = _horse._plan.apex
+	_check(lift[1.0] > lift[0.0] + 0.05, "power taken to the fence is height %s" % lift)
+
+	await _new_world([_fence(1, Vector3(0, 0, -30), 1.2)])
+	_heat()
+	_horse.respawn()
+	_check(_horse.speed > 6.0 and _horse.asked_gait == HorsePose.Gait.CANTER, "a new try starts in canter")
+	var view := FenceView.new(get_nodes_in_group(&"jump_fences")[0])
+	var fell := [0]
+	_horse.rail_knocked.connect(func(_f: Node3D) -> void: fell[0] += 1)
+	_horse._teetering = view
+	_horse._teeter_hit = {"pole": view._poles[0], "offset": 0.0}
+	_horse._teeter_left = _horse.tuning.teeter_time
+	await _ride_for(0.3, 0.0, 0.0)
+	_check(fell[0] == 0 and view._poles[0].freeze, "a rail rolls in its cups first")
+	await _ride_for(0.4, 0.0, 0.0)
+	_check(fell[0] == 1 and not view._poles[0].freeze, "and then falls")
+
+
+func _heat() -> void:
+	_horse.hot = true
+	_horse.speed = _horse.tuning.hot_speed.y
+	_horse.asked_gait = HorsePose.Gait.CANTER
 
 
 func _forget_bond() -> void:
