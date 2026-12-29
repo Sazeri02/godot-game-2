@@ -21,22 +21,22 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	card.add_child(column)
-	column.add_child(UIKit.caption("Course walk"))
-	column.add_child(UIKit.label(course.title, 36, UIKit.IVORY, UIKit.SERIF))
+	column.add_child(UIKit.caption("Walking the course"))
+	column.add_child(UIKit.label(course.title, 36, UIKit.INK, UIKit.HEAD))
 	column.add_child(UIKit.rule())
-	column.add_child(UIKit.label("%d fences  ·  %d m  ·  time allowed %d s" % [
-		course.obstacle_count(), roundi(course.length_m()), course.time_allowed_s()], 20, UIKit.MUTED))
-	var controls: Array = ["A / D steer.  W / S lengthen and shorten the stride.",
+	column.add_child(UIKit.label("%d fences, %d m. Time allowed %d s." % [
+		course.obstacle_count(), roundi(course.length_m()), course.time_allowed_s()], 20, UIKit.PENCIL))
+	var controls: Array = ["A and D steer. W lengthens, S shortens.",
 		"Hold W between fences to gallop.",
-		"Press Space when the box turns gold.  R starts again."]
+		"Space when the box turns gold. R to start again."]
 	if Touch.active():
-		controls = ["Drag left and right to steer.  Slide the strip up to lengthen,",
-			"down to shorten.  Tap Jump when the box turns gold.",
-			"Slide right up between fences to gallop."]
+		controls = ["Drag to steer. Strip up to lengthen,",
+			"down to shorten. Jump when the box is gold.",
+			"Strip right up between fences to gallop."]
 	for line: String in controls:
-		column.add_child(UIKit.label(line, 19))
+		column.add_child(UIKit.label(line, 24 if Touch.active() else 19))
 	if not note.is_empty():
-		column.add_child(UIKit.label(note, 19, UIKit.BRASS))
+		column.add_child(UIKit.label(note, 24 if Touch.active() else 19, UIKit.RED))
 	var ring := UIKit.button("Ring the bell", true)
 	ring.pressed.connect(bell_pressed.emit)
 	column.add_child(ring)

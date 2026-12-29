@@ -26,6 +26,36 @@ static func about(id: String) -> Dictionary:
 	return {}
 
 
+## The opening ride: a small fence, then the painted wall.
+static func first_day() -> CourseData:
+	return CourseData.from_dict({"id": "first-day", "title": "First day", "fences": [
+			[1, "", "vertical", -20.0, 12.0, -90.0, 0.5, 0.0],
+			[2, "", "wall", 12.0, 12.0, -90.0, 0.8, 0.0, "wall", 0.75]],
+		"start": [-31.0, 12.0, -90.0], "finish": [28.0, 12.0, -90.0], "spawn": [-34.0, 12.0, -90.0]})
+
+
+static func opening_done() -> bool:
+	return Career._load().get_value("opening", "done", false)
+
+
+static func finish_opening() -> void:
+	var file := Career._load()
+	file.set_value("opening", "done", true)
+	file.save(Career.save_path)
+
+
+## A first meeting: she does not know this rider yet.
+static func meet() -> void:
+	var script := bond()
+	if not script:
+		return
+	for method: Dictionary in script.get_script_method_list():
+		if method.name == "meet":
+			script.call("meet", HorseRoster.BRAMBLE, 0.0)
+			return
+	script.call("ride_with", HorseRoster.BRAMBLE)
+
+
 static func done(id: String) -> bool:
 	return Career._load().get_value("trio", id, false)
 

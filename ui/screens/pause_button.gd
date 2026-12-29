@@ -40,6 +40,6 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	draw_style_box(UIKit.panel(0.72), Rect2(Vector2.ZERO, size))
+	draw_style_box(UIKit.board(0.72), Rect2(Vector2.ZERO, size))
 	for x: float in [-1.0, 1.0]:
-		draw_rect(Rect2(size.x / 2.0 + x * 17.0 - 8.0, size.y / 2.0 - 28.0, 16, 56), UIKit.IVORY)
+		draw_rect(Rect2(size.x / 2.0 + x * 17.0 - 8.0, size.y / 2.0 - 28.0, 16, 56), UIKit.CHALK)

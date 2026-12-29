@@ -8,7 +8,7 @@ signal back_pressed
 const Career := preload("res://ui/career.gd")
 const CARD := Vector2(300, 66)
 ## Venue ids as GrandPrixArena knows them, and what they are called here.
-const ARENAS := {"floodlit": "Sand, floodlit stadium", "ashbourne": "Grass, country house"}
+const ARENAS := {"floodlit": "Gasworks Lane, sand", "ashbourne": "Cobbold Park, grass"}
 
 ## Kept while the game is open, so that coming back from a round changes nothing.
 static var arena_chosen := "floodlit"
@@ -18,8 +18,8 @@ var _first: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(UIKit.NAVY, 0.86)
+	var shade := Panel.new()
+	shade.add_theme_stylebox_override("panel", UIKit.panel())
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var scroll := ScrollContainer.new()
@@ -39,13 +39,13 @@ func _ready() -> void:
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 30)
-	var title := UIKit.label("Free ride", 58, UIKit.IVORY, UIKit.SERIF)
+	var title := UIKit.label("Free ride", 58, UIKit.INK, UIKit.HEAD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var arena := UIKit.button("", true)
 	arena.custom_minimum_size.x = 520
 	var name_arena := func() -> void:
-		arena.text = ("Arena: %s  ›" % ARENAS[arena_chosen]).to_upper()
+		arena.text = ("Ring: %s" % ARENAS[arena_chosen])
 	name_arena.call()
 	arena.pressed.connect(func() -> void:
 		var ids := ARENAS.keys()
@@ -57,7 +57,7 @@ func _ready() -> void:
 	back.pressed.connect(back_pressed.emit)
 	head.add_child(back)
 	column.add_child(head)
-	column.add_child(UIKit.label("Every course is open. No stars or rosettes are won here.", 19, UIKit.MUTED))
+	column.add_child(UIKit.label("Any course, either ring. Nothing is scored.", 19, UIKit.PENCIL))
 
 	var courses: Array[CourseData] = [CourseData.new()]
 	courses.append_array(Career.courses())
@@ -74,7 +74,7 @@ func _ready() -> void:
 		for fence: Dictionary in course.fences:
 			height = maxf(height, fence.height)
 		var name := "Grand prix" if i == 0 else course.title.get_slice(" · ", 1)
-		var card := UIKit.button("%s\n%.2f m  ·  %d fences" % [name, height, course.obstacle_count()])
+		var card := UIKit.button("%s\n%.2f m, %d fences" % [name, height, course.obstacle_count()])
 		card.custom_minimum_size = CARD
 		card.pressed.connect(func() -> void: course_chosen.emit(copy_for(course, arena_chosen)))
 		row.add_child(card)

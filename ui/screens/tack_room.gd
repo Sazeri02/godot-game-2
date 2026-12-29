@@ -19,14 +19,14 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	card.add_child(column)
-	column.add_child(UIKit.label("Tack room", 46, UIKit.IVORY, UIKit.SERIF))
+	column.add_child(UIKit.label("Tack room", 46, UIKit.INK, UIKit.HEAD))
 	column.add_child(UIKit.rule())
 	var first: Button
 	for slot: String in Tack.SLOTS:
 		var button := UIKit.button("")
 		button.custom_minimum_size.x = 440
 		var refresh := func() -> void:
-			button.text = ("%s: %s  ›" % [Tack.SLOT_NAMES[slot], Tack.title(slot, Tack.chosen(slot))]).to_upper()
+			button.text = ("%s: %s" % [Tack.SLOT_NAMES[slot], Tack.title(slot, Tack.chosen(slot))])
 		refresh.call()
 		button.pressed.connect(func() -> void:
 			Tack.choose_next(slot)
@@ -36,7 +36,7 @@ func _ready() -> void:
 		first = first if first else button
 	var reward := Tack.next_reward()
 	if not reward.is_empty():
-		column.add_child(UIKit.label(reward, 19, UIKit.BRASS))
+		column.add_child(UIKit.label(reward, 19, UIKit.RED))
 	var back := UIKit.button("Back")
 	back.pressed.connect(back_pressed.emit)
 	column.add_child(back)

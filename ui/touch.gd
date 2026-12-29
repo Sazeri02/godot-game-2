@@ -32,11 +32,11 @@ static func in_use() -> bool:
 
 
 static func vibration_button() -> Button:
-	return _toggle("vibration", vibration, "VIBRATION: ON", "VIBRATION: OFF")
+	return _toggle("vibration", vibration, "Vibration: on", "Vibration: off")
 
 
 static func hands_button() -> Button:
-	return _toggle("swapped", swapped, "JUMP HAND: LEFT", "JUMP HAND: RIGHT")
+	return _toggle("swapped", swapped, "Jump hand: left", "Jump hand: right")
 
 
 static func _toggle(key: String, value: Callable, on: String, off: String) -> Button:
