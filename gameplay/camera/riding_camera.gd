@@ -54,6 +54,7 @@ extends Camera3D
 @export var sinks_from := 15.0  ## metres before the fence
 ## Degrees of view that open up from a canter to flat out.
 @export var hot_rush := 17.0
+@export var board_room := 0.8  ## metres it keeps from the boards
 @export var hot_near := 0.55  ## metres it closes up on her before a fence
 ## With nothing between the rider and her body the view rides along: it rises and falls with the canter, hangs
 ## back when she goes and closes up when she comes back, and tips with her in a turn.
@@ -299,6 +300,9 @@ func _chase(delta: float, horse: Transform3D, heading: float) -> void:
 	var eye := _low_eye(delta, horse) + clampf(_dip.value, -0.55, 0.3) + _sway
 	var pivot := Vector3(horse.origin.x, _ground + 1.6, horse.origin.z)
 	var spot := Vector3(horse.origin.x, maxf(eye, 0.45), horse.origin.z) + behind * Vector3(shoulder, 0.0, back)
+	# The boards are lower than the lens. Over them is where people lean.
+	for wall in _horse.boards_near():
+		spot += wall.normal * maxf(board_room - wall.distance_to(spot), 0.0)
 	global_position = _clear_of_walls(pivot, spot)
 	var view := Basis(Vector3.UP, _yaw + _look_yaw)
 	# In the air it looks up at her, on the ground along her neck at what is coming.

@@ -51,6 +51,7 @@ func _run() -> void:
 	await _test_against_the_clock()
 	await _test_a_body_to_ride()
 	await _test_strange_horses()
+	await _test_follows_the_rail()
 	await _test_full_course()
 	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
@@ -1158,6 +1159,27 @@ func _report() -> void:
 				clear += int(not _jumps[0]["rail_down"])
 				kinds[_jumps[0]["quality"]] = kinds.get(_jumps[0]["quality"], 0) + 1
 			print("  %.2f/%.2f %-8s clear %d of 24  %s" % [f.x, f.y, style, clear, kinds])
+
+
+## With nobody steering she goes round with the boards. She does not canter on the spot against them.
+func _test_follows_the_rail() -> void:
+	await _new_strange_world([])
+	for at: float in [-25.0, 25.0]:
+		for upright: bool in [true, false]:
+			var body := StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(50, 1.9, 0.15) if upright else Vector3(0.15, 1.9, 50)
+			shape.shape = box
+			body.add_child(shape)
+			body.position = _horse.global_position + (Vector3(0, 0.45, at) if upright else Vector3(at, 0.45, 0))
+			_horse.get_parent().add_child(body)
+	var least := INF
+	for i in 12:
+		var from := _horse.global_position
+		await _ride_for(2.0, 0.0, 0.0)
+		least = minf(least, from.distance_to(_horse.global_position))
+	_check(least > 3.0, "with nobody steering she follows the boards round (%.1f m in the slowest 2 s)" % least)
 
 
 ## Two horses that belong to other people, each with something to find out.
