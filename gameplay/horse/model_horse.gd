@@ -133,6 +133,12 @@ func _process(delta: float) -> void:
 func draw_now(delta: float) -> void:
 	_shown.copy_from(_to)
 	_draw_pose(_shown, delta)
+	_model.swing_now(delta)
+
+
+## Back to the usual way after draw_now().
+func draw_by_frames() -> void:
+	_model.let_swing()
 
 
 func _mix_ticks(part: float) -> void:
