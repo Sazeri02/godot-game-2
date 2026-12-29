@@ -4,7 +4,7 @@ render_mode unshaded;
 uniform sampler2D cobble_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D macro_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler2D light_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D light_tex : filter_linear_mipmap, repeat_disable;
 varying vec3 world;
 
 void vertex() {
@@ -20,5 +20,5 @@ void fragment() {
 	stone = mix(stone, vec3(0.42, 0.33, 0.22), smoothstep(1.8, 0.0, out_of + (m - 0.5) * 3.0) * 0.6);
 	vec3 grass = texture(grass_tex, p * 0.5).rgb * vec3(0.36, 0.38, 0.26);
 	float lawn = max(smoothstep(24.6, 25.4, p.y + (m - 0.5) * 2.0), smoothstep(44.0, 45.0, max(abs(p.x), abs(p.y))));
-	ALBEDO = mix(stone, grass, lawn) * texture(light_tex, p / vec2(120.0, 100.0) + 0.5).rgb * 3.2;
+	ALBEDO = mix(stone, grass, lawn) * max(pow(texture(light_tex, p / vec2(120.0, 100.0) + 0.5).rgb, vec3(2.2)) * 3.2, vec3(0.30, 0.33, 0.38));
 }

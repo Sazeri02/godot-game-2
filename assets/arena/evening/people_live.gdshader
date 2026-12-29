@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 // Spectators who follow the round. The sheet holds 19 people seated (watching, clapping twice, hands on head, up and
-// cheering) and 10 standing, each from in front, half and three quarters round, turned to face the ring.
-// INSTANCE_CUSTOM: person (0 to 18 seated, 19 to 28 standing, 40 on: the seated ones on their feet behind the boards),
+// cheering, and two easier ways of sitting) and 10 standing (watching,
+// clapping, arms up), each from in front, half and three quarters round, turned to face the ring.
+// INSTANCE_CUSTOM: person (0 to 18 seated, 19 to 28 standing),
 // a random number, brightness.
 uniform sampler2D sheet : source_color, filter_linear_mipmap;
 uniform sampler2D dye : filter_linear_mipmap;
@@ -48,37 +49,43 @@ void vertex() {
 	float person = floor(INSTANCE_CUSTOM.x + 0.5);
 	float luck = INSTANCE_CUSTOM.y;
 	float other = fract(luck * 17.31);
-	bool behind_boards = person > 39.5;
-	person -= behind_boards ? 40.0 : 0.0;
 	bool stands = person > 18.5;
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec3 mood = max(answer(event, root.xz, luck, other), answer(before, root.xz, luck, other) * step(event.z + 0.4, now));
 	float claps = max(mood.x, step(fract(luck * 7.7), murmur * 0.5)) * (1.0 - step(0.5, hush) * step(mood.x, 0.5));
 	float beat = fract(now * (2.2 + luck * 1.3) + other);
-	bool up = mood.z > 0.5 && !stands;
+	bool up = mood.z > 0.5;
 	float pose = up ? 4.0 : mood.y > 0.5 ? 3.0 : claps > 0.5 ? (beat < 0.5 ? 1.0 : 2.0) : 0.0;
+	if (pose < 0.5) {
+		// Now and then somebody sits another way; before a fence more of them lean on their knees.
+		float shift = fract(sin(floor(now / (11.0 + 9.0 * other) + luck * 7.0) * 12.99 + luck * 78.2) * 437.5);
+		pose = hush > 0.5 && shift < 0.5 ? 5.0 : shift < 0.26 ? 0.0 : shift < 0.62 ? 5.0 : 6.0;
+	}
 
 	// Everyone faces the ring and turns part of the way after the horse.
 	vec2 to = normalize(CAMERA_POSITION_WORLD.xz - root.xz);
 	vec2 side = vec2(to.y, -to.x);
 	vec2 there = normalize(horse - root.xz + vec2(0.001));
 	vec2 home = normalize(MODEL_MATRIX[2].xz);
-	vec2 face = normalize(home + there * 0.7 + vec2(fract(luck * 31.0) - 0.5, fract(luck * 47.0) - 0.5) * 0.5);
+	vec2 face = normalize(home + there * 0.7 + vec2(fract(luck * 31.0) - 0.5, fract(luck * 47.0) - 0.5) * 1.1);
 	float round_to = dot(face, side);
 	float turned = degrees(atan(abs(round_to), dot(face, to)));
-	float view = clamp(floor(turned / (stands ? 45.0 : 29.0) + 0.5), 0.0, 2.0);
-	float index = stands ? 285.0 + (person - 19.0) * 3.0 + view : person * 15.0 + pose * 3.0 + view;
-	tile = vec2(mod(index, 21.0), floor(index / 21.0 + 0.001));
+	float view = clamp(floor(turned / (stands && !up && claps < 0.5 ? 45.0 : 29.0) + 0.5), 0.0, 2.0);
+	float index = !stands ? person * 21.0 + pose * 3.0 + view
+			: up ? 432.0 + (person - 19.0) * 6.0 + view
+			: claps > 0.5 && beat > 0.45 ? 429.0 + (person - 19.0) * 6.0 + view
+			: 399.0 + (person - 19.0) * 3.0 + view;
+	tile = vec2(mod(index, 26.0), floor(index / 26.0 + 0.001));
 
-	vec2 card = stands ? vec2(1.44, 1.98) : up ? vec2(1.58, 2.17) : vec2(1.085, 1.49);
+	vec2 card = stands && !up && !(claps > 0.5 && beat > 0.45) ? vec2(1.09, 1.98) : up || stands ? vec2(1.58, 2.17) : vec2(1.085, 1.49);
 	float size = length(MODEL_MATRIX[1].xyz);
-	float lift = behind_boards && !up ? 0.44 : 0.0;
 	float high = VERTEX.y;
+	card *= vec2(0.93 + 0.16 * fract(luck * 61.0), 1.0); // some are broader
 	float lean = sin(now * (0.5 + luck * 0.6) + other * 6.3) * 0.018;
 	float hop = up ? abs(sin(now * (6.0 + other * 3.0) + luck * 40.0)) * 0.10 : claps * abs(sin(beat * PI)) * 0.012;
 	vec3 at = root + vec3(side.x, 0.0, side.y) * (VERTEX.x * card.x + lean * high * high) * size;
 	at += vec3(there.x, 0.0, there.y) * high * (0.16 * hush - 0.12 * mood.y) * size;
-	at.y += high * card.y * size + hop + lift;
+	at.y += high * card.y * size + hop;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
 	UV.x = round_to < 0.0 ? 1.0 - UV.x : UV.x;
 	UV = clamp(UV, vec2(0.012), vec2(0.988));
@@ -87,11 +94,11 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 cells = vec2(21.0, 15.0);
+	vec2 cells = vec2(26.0, 19.0);
 	vec4 c = texture(sheet, (tile + UV) / cells);
 	float cloth = texture(dye, (tile + UV) / cells).r;
-	float over = textureLod(sheet, (tile + vec2(UV.x, max(UV.y - 0.022, 0.0))) / cells, 0.0).a;
+	float over = textureLod(sheet, (tile + vec2(UV.x, max(UV.y - 0.012, 0.0))) / cells, 0.0).a;
 	vec3 above = vec3(mix(1.0, mix(1.35, 0.40, smoothstep(0.15, 0.95, UV.y)), roofed));
-	ALBEDO = c.rgb * mix(vec3(1.0), top_colour, cloth) * light * bright * above + rim * (0.06 + c.rgb) * (1.0 - over);
-	ALPHA = smoothstep(0.25, 0.75, c.a);
+	ALBEDO = c.rgb * mix(vec3(1.0), top_colour, cloth) * light * bright * above + rim * c.rgb * (1.0 - over) * smoothstep(0.6, 0.1, UV.y);
+	ALPHA = smoothstep(0.42, 0.85, c.a);
 }

@@ -190,8 +190,9 @@ func _court() -> void:
 				var m := ShaderMaterial.new()
 				m.shader = load(HERE + "wall.gdshader")
 				m.set_shader_parameter("light_tex", light)
+				m.set_shader_parameter("least", Vector3(0.40, 0.38, 0.38) if side in ["west", "rail"] else Vector3(0.24, 0.27, 0.32))
 				m.set_shader_parameter("albedo", from.albedo_color)
-				m.set_shader_parameter("strength", {"Slate": Vector3(0.47, 0.47, 0.48), "Planks": Vector3(0.50, 0.46, 0.42), "Brick": Vector3(0.72, 0.65, 0.59), "Stone": Vector3(0.62, 0.61, 0.60)}.get(from.resource_name, Vector3(0.80, 0.78, 0.74)))
+				m.set_shader_parameter("strength", {"Slate": Vector3(0.60, 0.60, 0.63), "Planks": Vector3(0.85, 0.82, 0.78), "Brick": Vector3(0.86, 0.77, 0.71), "Stone": Vector3(0.76, 0.75, 0.74)}.get(from.resource_name, Vector3(1.10, 1.08, 1.04)))
 				if from.resource_name in pictures:
 					m.set_shader_parameter("albedo", Color.WHITE)
 					m.set_shader_parameter("albedo_tex", load(HERE + pictures[from.resource_name] + ".jpg"))
@@ -230,7 +231,7 @@ func _seats() -> void:
 			_fill(block[0], block[1], 0.92 - row * 0.03, func(along: float) -> void:
 				spots.append(_stood(Vector3(x, (0.75 + row * 0.46) * 1.14, along), PI / 2.0))
 				picks.append(_person(0, 19, lerpf(1.1, 0.7, row / 7.0))))
-	_people_live(spots, picks, {"light": Vector3(0.62, 0.52, 0.44), "roofed": 0.7})
+	_people_live(spots, picks, {"light": Vector3(0.56, 0.48, 0.41), "roofed": 0.7})
 	spots = []
 	picks = []
 	for row in range(4, -1, -1):
@@ -289,9 +290,8 @@ func _rail_birds() -> void:
 	var picks := {true: [] as Array[Color], false: [] as Array[Color]}
 	for place in places:
 		var in_sun := place.x > -20.0
-		var at_the_boards := absf(place.x) < 27.0 and place.y > -19.2
 		spots[in_sun].append(_stood(Vector3(place.x, -0.03, place.y), place.z))
-		picks[in_sun].append(_person(40, 19, 1.0) if at_the_boards else _person(19, 10, 1.0))
+		picks[in_sun].append(_person(19, 10, 1.0))
 	_people_live(spots[true], picks[true], {"light": Vector3(1.28, 1.04, 0.80)})
 	_people_live(spots[false], picks[false], {"light": Vector3(0.56, 0.54, 0.54), "roofed": 0.4})
 

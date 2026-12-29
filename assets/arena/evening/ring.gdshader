@@ -5,7 +5,7 @@ render_mode diffuse_burley;
 uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D footing_tex : filter_linear_mipmap_anisotropic, repeat_enable; // normal x and y, height
 uniform sampler2D macro_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler2D light_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D light_tex : filter_linear_mipmap, repeat_disable;
 varying vec3 world;
 
 void vertex() {
@@ -22,28 +22,30 @@ void fragment() {
 	float m2 = texture(macro_tex, p * 0.13).r;
 	vec3 one = texture(footing_tex, p / 5.0).rgb;
 	vec3 two = texture(footing_tex, r * p / 6.7).rgb;
-	float busy = clamp(trodden(p) * 1.1 + smoothstep(0.40, 0.62, m) * 0.75, 0.0, 1.0);
+	// Marks sit deep where they jump and turn; elsewhere the harrow has been over them.
+	float busy = clamp(trodden(p) * 1.2 + smoothstep(0.54, 0.70, m) * 0.40, 0.0, 1.0);
+	vec3 sun_here = pow(texture(light_tex, p / vec2(120.0, 100.0) + 0.5).rgb, vec3(2.2));
+	// The offline light is soft at the edges of a shadow; low sun is not.
+	float k = dot(sun_here * 3.2 / vec3(1.54, 1.38, 1.20), vec3(0.4, 0.4, 0.2));
+	float sunny = smoothstep(0.40, 0.72, k);
 	float edge = min(25.0 - abs(p.x), 18.0 - abs(p.y));
-	float combed = smoothstep(2.6, 1.2, edge + (m2 - 0.5) * 1.6) * (1.0 - busy);
-	// The harrow leaves lines along the rail.
+	// Tine marks run round the ring, and wander a little.
 	float across = 25.0 - abs(p.x) < 18.0 - abs(p.y) ? p.x : p.y;
-	float comb = sin(across * 42.0 + (m2 - 0.5) * 5.0);
-	vec2 n = (one.rg - 0.5) * mix(0.55, 1.5, busy) + (two.rg - 0.5) * mix(0.35, 0.9, busy);
-	n = mix(n, vec2(comb * 0.06), combed * 0.8);
-	vec3 shade = texture(light_tex, p / vec2(120.0, 100.0) + 0.5).rgb * 3.2;
-	// Low sun is what draws the dents; in the shade of the stand they flatten out.
-	float sunny = smoothstep(0.25, 1.1, shade.r);
-	n *= mix(0.15, 1.0, sunny);
-	float height = mix(mix(0.5, one.b, mix(0.5, 1.0, busy)), 0.5 + comb * 0.08, combed * 0.8);
-	height = mix(0.5, height, mix(0.20, 1.0, sunny));
+	float tines = sin(across * 38.0 + (m - 0.5) * 26.0 + (m2 - 0.5) * 6.0);
+	float seen = (1.0 - busy) * (1.0 - smoothstep(5.0, 13.0, far));
+	vec2 n = (one.rg - 0.5) * mix(0.16, 1.15, busy) + (two.rg - 0.5) * mix(0.12, 0.7, busy);
+	n += (25.0 - abs(p.x) < 18.0 - abs(p.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * cos(across * 38.0 + (m - 0.5) * 26.0 + (m2 - 0.5) * 6.0) * 0.055 * seen;
+	n *= mix(0.2, 1.0, sunny);
+	float height = mix(0.5, one.b, mix(0.22, 0.85, busy) * mix(0.3, 1.0, sunny)) + tines * 0.035 * seen;
 	vec3 a = texture(sand_tex, p * 0.6).rgb * vec3(0.79, 0.77, 0.77);
-	float damp = clamp(busy * 0.55 + (0.5 - height) * 1.1 + smoothstep(0.55, 0.40, m) * 0.25, 0.0, 1.0);
-	a *= mix(vec3(1.10), vec3(0.56, 0.50, 0.45), damp);
-	a *= 0.70 + 0.60 * height;
-	// How much of the open evening light reaches here: 1 in the sun, about a fifth in the shade of the stand.
-	ALBEDO = a * clamp(shade / vec3(1.54, 1.38, 1.20), 0.0, 1.1);
+	float damp = clamp(busy * 0.45 + (0.5 - height) * 1.1 + smoothstep(0.55, 0.40, m) * 0.18, 0.0, 1.0);
+	a *= mix(vec3(1.05), vec3(0.60, 0.55, 0.51), damp);
+	a *= 0.72 + 0.56 * height;
+	// Swept up against the boards, paler and finer.
+	a *= mix(1.0, 1.08, smoothstep(0.7, 0.2, edge));
+	ALBEDO = a * mix(vec3(0.50, 0.52, 0.58), vec3(1.0), sunny);
 	ROUGHNESS = mix(0.95, 0.70, damp);
-	SPECULAR = 0.25 * clamp(shade.r, 0.0, 1.0);
+	SPECULAR = 0.25 * sunny;
 	NORMAL_MAP = vec3(n + 0.5, 1.0);
 	NORMAL_MAP_DEPTH = 1.25 * (1.0 - smoothstep(16.0, 55.0, far) * 0.7);
 }
