@@ -197,6 +197,11 @@ func _live_alone() -> void:
 		life.live(_standing, get_process_delta_time())
 
 
+## A hand on the neck of a horse that nobody is riding.
+func rub(on: bool) -> void:
+	_standing.stroke = float(on)
+
+
 ## The dock follows the clip; the hair below it swings on its own, streams out at speed and settles after a landing.
 func _loosen_tail() -> void:
 	var swing := SpringBoneSimulator3D.new()
