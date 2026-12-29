@@ -215,7 +215,7 @@ func _place_things() -> void:
 		for ride in 3:
 			if absf(x - ride_at(ride, s)) < 3.9 + 0.9 * sin(s * 0.13 + ride):
 				clear = false
-		if not clear or _near(x, s, 3.4):
+		if not clear or _near(x, s, 3.4) or LINES.any(func(l: Dictionary) -> bool: return absf(line_at(l, x) - s) < 3.0):
 			continue
 		things.append({"x": x, "s": s, "r": rng.randf_range(0.22, 0.42), "kind": &"trunk"})
 	for bale in 18:

@@ -18,6 +18,7 @@ var _hud: Control
 var _place: Label
 var _clock: Label
 var _wind: ColorRect
+var _under: ColorRect
 var _tell: Label
 var _end: Control
 var _pads: Control
@@ -61,7 +62,8 @@ func _ready() -> void:
 	_clock.position = Vector2(38 + inset.x, 118)
 	_hud.add_child(_clock)
 	# What she has left. It is only a line, and it goes red when there is nothing.
-	var under := ColorRect.new()
+	_under = ColorRect.new()
+	var under := _under
 	under.color = Color(0, 0, 0, 0.28)
 	under.position = Vector2(40 + inset.x, 184)
 	under.size = Vector2(190, 5)
@@ -160,6 +162,7 @@ func _process(delta: float) -> void:
 	_place.text = ORDINAL[race.place] if race.running else ""
 	_clock.text = "%d:%04.1f" % [int(race.clock / 60.0), fmod(race.clock, 60.0)] if race.running else ""
 	_wind.visible = race.running
+	_under.visible = race.running
 	_wind.size.x = 190.0 * me.wind
 	_wind.color = Color.WHITE.lerp(Color(0.80, 0.09, 0.06), smoothstep(0.28, 0.12, me.wind))
 	# On the floor: dark for a moment, then up.
