@@ -8,15 +8,17 @@ func _initialize() -> void:
 	race.luck = int(a[5])
 	root.add_child(race)
 	await process_frame
+	var camera := RaceCamera.new()
+	race.add_child(camera)
+	camera.follow(race.player)
 	var screen: Node = null
 	if ResourceLoader.exists("res://race/race_screen.gd"):
 		screen = (load("res://race/race_screen.gd") as Script).new()
 		screen.race = race
+		screen.camera = camera
 		root.add_child(screen)
-	var camera := RaceCamera.new()
-	race.add_child(camera)
-	camera.follow(race.player)
-	race.stand_in = Hands.new(a[4], int(a[5])).ride
+	var hands := Hands.new(a[4], int(a[5]))
+	race.stand_in = hands.ride
 	var start := float(a[1])
 	RenderingServer.render_loop_enabled = false
 	for i in 3: await process_frame
@@ -30,4 +32,5 @@ func _initialize() -> void:
 		if i % step == 0:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_jpg("%s/%05d.jpg" % [a[0], int(start * fps) + i], 0.9)
+	hands.off = 0.0
 	quit()

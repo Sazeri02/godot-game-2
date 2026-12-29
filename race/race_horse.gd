@@ -48,6 +48,7 @@ var shove := 0.0  ## sideways speed from a bump
 var ground_now := RaceCountry.Ground.TURF
 var last_quality := 0.0
 var clean_run := 0
+var form := 0.5  ## 0..1, how well its last fences were met
 
 # This tick's aids.
 var steer := 0.0
@@ -84,6 +85,7 @@ func put(x: float, s: float) -> void:
 	boost = 0.0
 	shove = 0.0
 	clean_run = 0
+	form = 0.5
 	_line = 0
 	_asked = 0.0
 	pose = HorsePose.new()
@@ -145,10 +147,12 @@ func _gallop(delta: float) -> void:
 	shove = move_toward(shove, 0.0, 9.0 * delta)
 	at.x += (-sin(way) * speed + shove) * delta
 	at.y += cos(way) * speed * delta
-	if absf(at.x) > RaceCountry.HALF - 1.5:
-		at.x = clampf(at.x, -RaceCountry.HALF + 1.5, RaceCountry.HALF - 1.5)
-		speed *= 1.0 - 0.5 * delta
-		way = move_toward(way, 0.12 * signf(at.x), 1.6 * delta)
+	var side := RaceCountry.half_at(at.y) - 1.5
+	if absf(at.x) > side:
+		at.x = clampf(at.x, -side, side)
+		if at.y < 1220.0:
+			speed *= 1.0 - 0.5 * delta
+		way = move_toward(way, (0.12 if at.y < 1220.0 else 0.30) * signf(at.x), 1.6 * delta)
 	_cross(was, x_was)
 	if lift < 1.0:
 		_meet_things()
@@ -248,6 +252,8 @@ func _leave(next: Dictionary, helped_itself: bool) -> void:
 			if helped_itself:
 				propped.emit()
 	last_quality = quality
+	if not next.is_empty():
+		form = lerpf(form, quality, 0.34)
 	airborne = true
 	_flown = 0.0
 	_up = throw.x
@@ -331,6 +337,7 @@ func _fall() -> void:
 		speed *= 0.5
 		return
 	down = DOWN_FOR
+	form = 0.0
 	airborne = false
 	lift = 0.0
 	fell.emit()

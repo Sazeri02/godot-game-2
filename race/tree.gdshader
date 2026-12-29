@@ -23,8 +23,5 @@ void fragment() {
 	float g = dot(c.rgb, vec3(0.35, 0.5, 0.15));
 	vec3 turned = g * mix(vec3(1.25, 1.12, 0.62), vec3(1.75, 1.05, 0.52), pick.z);
 	ALBEDO = mix(c.rgb, turned, 0.80) * 1.35 * pick.w;
-	ALPHA = c.a * smoothstep(trim + 0.001, trim - 0.06, UV.y - 0.05 * sin(UV.x * 23.0 + pick.x) * (1.0 - step(1.0, trim)));
-	if (trim > 0.99) {
-		ALPHA = c.a;
-	}
+	ALPHA = c.a * (trim > 0.99 ? 1.0 : smoothstep(trim, trim - 0.012, UV.y + (g - 0.12) * 0.55));
 }

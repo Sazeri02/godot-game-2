@@ -18,6 +18,8 @@ var _off := 0.0  ## metres this fence will be met wrong by
 var _bad_one := -1  ## the fence this one is going to get badly wrong today, if any
 var _ride := 0
 var _sway := 0.0
+var _station := 0.0  ## metres in front of the player
+var _until := 0.0
 
 
 func _init(ridden: RaceHorse, about: Dictionary, luck: int) -> void:
@@ -55,11 +57,17 @@ func _pace(s: float, player: RaceHorse) -> void:
 	horse.drive = 0.9 if horse.wind > keep + 0.12 else (0.0 if horse.wind > keep - 0.1 else -0.35)
 	if s < 60.0:
 		horse.drive = 1.0
-	# Nobody wants to watch one horse on its own.
+	# A field that spreads out is five people out for a hack. Until the last quarter everybody has a place near
+	# the player, further up or further back as the ride goes, and drifts to another one now and then.
+	_until -= 1.0 / 60.0
+	if _until <= 0.0:
+		_until = _rng.randf_range(7.0, 16.0)
+		_station = _rng.randf_range(-7.0, 9.0)
 	var gap := s - player.at.y
-	horse.spare = clampf(-(gap - 3.0) / 14.0, -1.0, 1.0) * lerpf(2.0, 0.35, smoothstep(0.78, 0.95, done))
-	if gap < -90.0:
-		horse.spare = 2.4
+	var wanted := _station + lerpf(9.0, -6.0, player.form)
+	horse.spare = clampf((wanted - gap) / 9.0, -1.5, 1.9) * lerpf(1.0, 0.22, smoothstep(0.76, 0.90, done))
+	if gap < -60.0:
+		horse.spare = 2.6
 
 
 func _choose() -> void:
@@ -107,7 +115,7 @@ func _steer(others: Array[RaceHorse]) -> void:
 	elif _line < RaceCountry.LINES.size():
 		far = clampf(RaceCountry.LINES[_line].s - s, 16.0, 60.0)
 	else:
-		aim = clampf(horse.at.x, -7.0, 7.0)
+		aim = clampf(horse.at.x * 0.6, -6.0, 6.0)
 		far = 40.0
 	# Round what stands in the field.
 	for thing in horse.country.things:

@@ -12,6 +12,8 @@ func _initialize() -> void:
 	root.add_child(race)
 	await process_frame
 	var places := {}
+	var near := 0
+	var ticks := 0
 	var log_of := {}
 	for h in race.horses:
 		h.visual.set_process(false)
@@ -39,6 +41,11 @@ func _initialize() -> void:
 		var spread := []
 		while not race.over and race.clock < 200.0:
 			race._physics_process(1.0 / 60.0)
+			ticks += 1
+			for h in race.horses.slice(1):
+				if absf(h.at.y - race.player.at.y) < 9.0 and absf(h.at.x - race.player.at.x) < 9.0:
+					near += 1
+					break
 			if int(race.clock * 60) % 600 == 0:
 				spread.append("%d" % race.place)
 		var end := race.clock
@@ -51,5 +58,6 @@ func _initialize() -> void:
 		var by := race.horses.slice(1).map(func(h: RaceHorse) -> String: return "%+.0f" % (h.at.y - race.player.at.y))
 		print("race %d: place %d in %.1f s  wind %.2f  places %s  events %d longest quiet %.1f  loose %s  others %s" % [n, race.place, end, race.player.wind, ",".join(spread), events.size(), gaps, loose, by])
 		places[race.place] = places.get(race.place, 0) + 1
+	print("company within 12 m: %.0f%%" % (100.0 * near / maxf(ticks, 1)))
 	print(skill, " places ", places, " fences ", kinds)
 	quit()

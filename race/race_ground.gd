@@ -548,6 +548,21 @@ func _timber() -> void:
 		var x := 24.7 + i * 0.38
 		var s := RaceCountry.brook(26.5)
 		_box(tool, Transform3D(Basis(), Vector3(x, country.height(26.5, s - 3.6) + 0.05, -s)), Vector3(0.36, 0.09, 6.6), 1.0, Color.WHITE * _rng.randf_range(0.7, 1.0))
+	# The run-in: stakes and rope, everybody behind it.
+	var rope := _tool(true)
+	for side: float in [-1.0, 1.0]:
+		var s := 1222.0
+		var before := Vector3.ZERO
+		while s < 1312.0:
+			var post := _on_ground(side * RaceCountry.half_at(s), s)
+			_beam(tool, post - Vector3.UP * 0.2, post + Vector3.UP * 1.15, Vector2(0.07, 0.07), Color.WHITE * _rng.randf_range(0.8, 1.1))
+			if before != Vector3.ZERO:
+				var sag := (before + post) * 0.5 + Vector3.UP * 0.93
+				_beam(rope, before + Vector3.UP * 1.06, sag, Vector2(0.025, 0.025), Color(1.7, 1.65, 1.5))
+				_beam(rope, sag, post + Vector3.UP * 1.06, Vector2(0.025, 0.025), Color(1.7, 1.65, 1.5))
+			before = post
+			s += 4.0
+	_show(rope, _paint("timber", Color(1.5, 1.45, 1.35)), false)
 	for gate: Vector2 in [Vector2(-28.2, 8), Vector2(-23.8, 8), Vector2(23.8, 12), Vector2(28.2, 12)]:
 		var post := _on_ground(gate.x, RaceCountry.line_at(RaceCountry.LINES[int(gate.y)], gate.x) + 0.3)
 		_beam(tool, post - Vector3.UP * 0.3, post + Vector3.UP * 1.55, Vector2(0.24, 0.24), Color.WHITE * 0.85)
@@ -614,7 +629,7 @@ func _water() -> void:
 	var tool := _tool()
 	var x := -RaceCountry.HALF - 24.0
 	while x < RaceCountry.HALF + 24.0:
-		for strip: Array in [[RaceCountry.brook(x), RaceCountry.brook(x + 3.0), 2.7, -0.42], [1071.0, 1071.0, 11.5, -0.33]]:
+		for strip: Array in [[RaceCountry.brook(x), RaceCountry.brook(x + 3.0), 2.6, -0.16], [1071.0, 1071.0, 11.5, -0.33]]:
 			var bank0: float = country.height(x, strip[0] - 14.0 if strip[2] > 5.0 else strip[0] - 3.4)
 			var bank1: float = country.height(x + 3.0, strip[1] - 14.0 if strip[2] > 5.0 else strip[1] - 3.4)
 			if strip[2] > 5.0:
@@ -669,16 +684,16 @@ func _wood() -> void:
 			continue
 		var alone: bool = thing.kind == &"oak"
 		var foot := _on_ground(thing.x, thing.s, -0.15)
-		var tall := _rng.randf_range(5.5, 8.0) if not alone else 4.6
+		var tall := _rng.randf_range(5.5, 8.0) if not alone else 8.5
 		var bend := Vector3(_rng.randf_range(-0.35, 0.35), 0, _rng.randf_range(-0.3, 0.3))
 		var top := foot + Vector3(_rng.randf_range(-0.6, 0.6), tall, _rng.randf_range(-0.5, 0.5))
-		_trunk(trunks, foot, top, thing.r, thing.r * 0.62, 9, bend)
+		_trunk(trunks, foot, top, thing.r, thing.r * (0.62 if not alone else 0.35), 9, bend)
 		for bough in (5 if alone else 3):
 			var turn := _rng.randf() * TAU
-			var from := foot.lerp(top, _rng.randf_range(0.62, 0.98)) + bend * 0.4
+			var from := foot.lerp(top, _rng.randf_range(0.45, 0.85) if alone else _rng.randf_range(0.62, 0.98)) + bend * 0.4
 			_trunk(trunks, from, from + Vector3(cos(turn) * 2.6, _rng.randf_range(1.8, 3.6), sin(turn) * 2.6), thing.r * 0.42, thing.r * 0.12, 5, Vector3(0, -0.2, 0), 3)
 		var crown := _rng.randf_range(12.0, 16.0) if not alone else 15.0
-		spots.append(Transform3D(Basis.from_scale(Vector3(crown * 0.80, crown, crown * 0.80)), foot + Vector3.UP * (tall * 0.42)))
+		spots.append(Transform3D(Basis.from_scale(Vector3(crown * 0.80, crown, crown * 0.80)), foot + Vector3.UP * (tall * 0.42 if not alone else 1.6)))
 		var row: int = [0, 2, 1, 2, 0][_rng.randi() % 5]
 		picks.append(Color(_rng.randi() % 6, row, _rng.randf(), _rng.randf_range(0.7, 0.95)))
 		# What the crown keeps the sun from.
@@ -866,9 +881,10 @@ func _cottage(stone: SurfaceTool, roof: SurfaceTool, dark: SurfaceTool, x: float
 
 func _people() -> void:
 	var places: Array[Vector2] = []
-	for i in 95:
+	for i in 170:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		places.append(Vector2(side * (10.5 + 7.0 * pow(_rng.randf(), 2.0)), _rng.randf_range(1226.0, 1312.0)))
+		var s := 1312.0 - 74.0 * pow(_rng.randf(), 1.5)
+		places.append(Vector2(side * (RaceCountry.half_at(s) + 0.8 + 3.6 * pow(_rng.randf(), 2.0)), s))
 	for i in 24:
 		places.append(Vector2(_rng.randf_range(-24.0, 24.0), _rng.randf_range(1308.0, 1318.0)))
 	for i in 22:
@@ -884,12 +900,12 @@ func _people() -> void:
 	var picks := PackedColorArray()
 	for at in places:
 		spots.append(Transform3D(Basis.from_scale(Vector3(1.328, 2.0, 1.328) * _rng.randf_range(0.88, 0.98)), _on_ground(at.x, at.y, -0.03)))
-		picks.append(Color(18 + _rng.randi() % 9, _rng.randf(), _rng.randf_range(0.8, 1.05), 0))
+		picks.append(Color([18, 19, 20, 22, 24, 25, 26][_rng.randi() % 7], _rng.randf(), _rng.randf_range(0.8, 1.05), 0))
 	crowd = ShaderMaterial.new()
 	crowd.shader = load("res://assets/arena/people.gdshader")
 	crowd.set_shader_parameter("sheet", load("res://assets/arena/people.webp"))
 	crowd.set_shader_parameter("dye", load("res://assets/arena/people_dye.webp"))
-	crowd.set_shader_parameter("evening", 0.8)
+	crowd.set_shader_parameter("evening", 1.0)
 	crowd.set_shader_parameter("light", Vector3(0.82, 0.84, 0.88))
 	crowd.set_shader_parameter("clapping", 0.2)
 	var card := _tool()

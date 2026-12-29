@@ -101,6 +101,11 @@ func slope(x: float, s: float, way := 0.0) -> float:
 	return (height(x + ahead.x, s + ahead.y) - height(x - ahead.x, s - ahead.y)) / 6.0
 
 
+## How far out a horse can go. The run up to the church closes in between ropes.
+static func half_at(s: float) -> float:
+	return lerpf(HALF, 8.6, smoothstep(1222.0, 1284.0, s))
+
+
 ## The middle of the brook.
 static func brook(x: float) -> float:
 	return line_at(LINES[6], x) + 2.3

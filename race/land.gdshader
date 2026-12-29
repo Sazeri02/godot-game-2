@@ -46,7 +46,7 @@ void fragment() {
 		vec3 e = grain(p, 1.0, 0.30, pick);
 		// Furrows run across the hill, and across the way you are going.
 		float furrow = sin(p.y * 7.0 + p.x * 0.35 + mid * 3.0);
-		e *= 1.0 + 0.30 * furrow * (1.0 - smoothstep(25.0, 80.0, far));
+		e *= 1.0 + 0.19 * furrow * (1.0 - smoothstep(25.0, 80.0, far));
 		c = mix(c, e, plough);
 		layer = plough > 0.5 ? 1.0 : layer;
 	}
@@ -86,8 +86,8 @@ void fragment() {
 	float fleck = smoothstep(0.50, 0.62, texture(macro_tex, p * vec2(0.16, 0.10)).r * 0.6 + small * 0.4);
 	ALBEDO = c * mix(1.0, mix(0.42, 1.15, fleck), leaves);
 	float wet = mud * smoothstep(0.55, 0.40, small);
-	ROUGHNESS = mix(0.94, 0.62, wet);
-	SPECULAR = mix(0.08, 0.22, wet);
-	NORMAL_MAP = mix(texture(bumps, vec3(p * 0.42, layer)).rgb, vec3(0.5, 0.5, 1.0), wet * 0.8);
+	ROUGHNESS = mix(0.95, 0.80, wet);
+	SPECULAR = mix(0.06, 0.12, wet);
+	NORMAL_MAP = mix(texture(bumps, vec3(p * 0.42, layer)).rgb, vec3(0.5, 0.5, 1.0), wet * 0.4);
 	NORMAL_MAP_DEPTH = 1.1 * (1.0 - smoothstep(10.0, 55.0, far));
 }

@@ -2,11 +2,12 @@ class_name RaceCamera
 extends Camera3D
 ## Runs at the horse's quarters, low, and is thrown about by what the horse does.
 
-@export var back := 4.1
-@export var up := 2.05
+@export var back := 3.8
+@export var up := 1.98
 @export var side := 0.95
 
 var horse: RaceHorse
+var home := false  ## past the church: let her go and watch her pull up
 var _way := 0.0
 var _floor := 0.0
 var _dip := BodyMotion.Spring.new(12.0, 0.4)
@@ -15,6 +16,7 @@ var _jolt := 0.0
 var _clock := 0.0
 var _fast := 0.0
 var _low := 0.0
+var _home_for := 0.0
 var _rough := FastNoiseLite.new()
 
 
@@ -73,9 +75,20 @@ func _process(delta: float) -> void:
 	# Never under the turf.
 	var under := horse.country.height(spot.x, -spot.z)
 	spot.y = maxf(spot.y, under + lerpf(0.75, 0.35, _low))
+	if home:
+		_home_for += delta
+		# Out to the side and round to her face, while she comes back to a canter.
+		var share := smoothstep(0.0, 1.0, _home_for / 3.6)
+		var beside := Basis(Vector3.UP, _way - 2.35 * share) * Vector3(side * (1.0 - share), up - 0.35 * share, lerpf(back, 5.4, share))
+		spot = Vector3(from.x, _floor, from.z) + beside
+		spot.y = maxf(spot.y, horse.country.height(spot.x, -spot.z) + 0.8)
+	else:
+		_home_for = 0.0
 	position = spot
 	var ahead := horse.country.height(from.x - sin(_way) * 14.0, -from.z + 14.0)
 	var aim := Vector3(from.x, lerpf(_floor + 1.45, ahead + 1.5, 0.38), from.z) + behind * Vector3(side * 0.55, 0.0, -7.0)
+	if home:
+		aim = aim.lerp(from + Vector3(0, 1.6, 0) + behind * Vector3(-0.9, 0, 0), smoothstep(0.0, 0.5, _home_for / 3.6))
 	look_at(aim, Vector3.UP)
 	var shake := (_jolt * _jolt * 0.035 + 0.0035 * _fast)
 	rotate_object_local(Vector3.BACK, _roll.value * 0.35 + horse.pose.lean * 0.5 + _rough.get_noise_1d(_clock * 17.0) * shake * 2.0 + _low * 0.28)

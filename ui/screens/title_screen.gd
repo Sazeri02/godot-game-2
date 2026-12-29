@@ -4,6 +4,7 @@ extends Control
 
 signal jumpoff_pressed
 signal catch_pressed(id: StringName)
+signal race_pressed
 signal practice_pressed
 signal horses_pressed
 
@@ -32,6 +33,10 @@ func _ready() -> void:
 	var own := _ride("Bramble", "yours. Jump-off")
 	own.pressed.connect(jumpoff_pressed.emit)
 	column.add_child(own)
+	column.add_child(UIKit.rule(120.0, Color(UIKit.INK, 0.25)))
+	var race := _ride("Church to church", "six of you")
+	race.pressed.connect(race_pressed.emit)
+	column.add_child(race)
 	for id: StringName in Catch.HORSES:
 		column.add_child(UIKit.rule(120.0, Color(UIKit.INK, 0.25)))
 		var about: Dictionary = Catch.HORSES[id]

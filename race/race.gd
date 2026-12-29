@@ -6,14 +6,15 @@ signal finished(place: int, time: float)
 signal placed(place: int)
 
 const FIELD: Array[Dictionary] = [
-	{"who": "Dolly", "coat": &"comet", "nerve": 0.95, "eye": 0.45, "early": 1.0, "barge": 0.5, "fit": 0.985},
-	{"who": "Mouse", "coat": &"atlas", "nerve": 0.8, "eye": 0.9, "early": 0.2, "barge": 0.9, "fit": 0.965},
-	{"who": "Stan", "coat": &"juniper", "nerve": 0.25, "eye": 0.8, "early": 0.35, "barge": 0.1, "fit": 0.965},
-	{"who": "Kevin", "coat": &"juniper", "nerve": 0.7, "eye": 0.3, "early": 0.7, "barge": 0.7, "fit": 0.975},
-	{"who": "Pickle", "coat": &"comet", "nerve": 0.5, "eye": 0.65, "early": 0.5, "barge": 0.3, "fit": 0.97},
+	{"who": "Dolly", "jacket": &"scarlet", "pad": &"white_navy", "coat": &"comet", "nerve": 0.95, "eye": 0.45, "early": 1.0, "barge": 0.5, "fit": 0.985},
+	{"who": "Mouse", "jacket": &"bottle_green", "pad": &"sand", "coat": &"atlas", "nerve": 0.8, "eye": 0.9, "early": 0.2, "barge": 0.9, "fit": 0.965},
+	{"who": "Stan", "jacket": &"country_tweed", "pad": &"navy_gold", "coat": &"juniper", "nerve": 0.25, "eye": 0.8, "early": 0.35, "barge": 0.1, "fit": 0.965},
+	{"who": "Kevin", "jacket": &"burgundy", "pad": &"sky", "coat": &"juniper", "nerve": 0.7, "eye": 0.3, "early": 0.7, "barge": 0.7, "fit": 0.975},
+	{"who": "Pickle", "jacket": &"black", "pad": &"white_navy", "coat": &"comet", "nerve": 0.5, "eye": 0.65, "early": 0.5, "barge": 0.3, "fit": 0.97},
 ]
 
 var country := RaceCountry.new()
+var ground: RaceGround
 var player: RaceHorse
 var horses: Array[RaceHorse] = []
 var rivals: Array[RaceRival] = []
@@ -28,17 +29,23 @@ var _home: Array[RaceHorse] = []
 
 
 func _ready() -> void:
-	add_child(RaceGround.new(country))
+	ground = RaceGround.new(country)
+	add_child(ground)
 	var was := HorseRoster.chosen
 	for i in 6:
 		var horse := RaceHorse.new()
 		horse.country = country
 		HorseRoster.chosen = HorseRoster.BRAMBLE if i == 0 else FIELD[i - 1].coat
 		add_child(horse)
+		if i > 0:
+			horse.visual._model.dress(FIELD[i - 1].jacket, &"havana", FIELD[i - 1].pad)
 		horses.append(horse)
 	HorseRoster.chosen = was
 	player = horses[0]
 	player.add_to_group(&"player_horse")
+	add_child(RaceFx.new(self))
+	if DisplayServer.get_name() != "headless":
+		add_child(RaceSound.new(self))
 	line_up()
 
 
@@ -98,6 +105,19 @@ func _shelter(horse: RaceHorse, delta: float) -> void:
 		if gap.y > 1.8 and gap.y < 9.0 and absf(gap.x) < 1.5:
 			behind = 1.0
 	horse.cover = move_toward(horse.cover, behind, delta * 2.0)
+
+
+## The field in the order they pass the church: those in, then those still coming. Loose horses do not count.
+func home() -> Array[RaceHorse]:
+	var out := _home.duplicate()
+	var coming := horses.filter(func(h: RaceHorse) -> bool: return not h.loose and not h in out)
+	coming.sort_custom(func(a: RaceHorse, b: RaceHorse) -> bool: return a.at.y > b.at.y)
+	out.append_array(coming)
+	return out
+
+
+func name_of(horse: RaceHorse) -> String:
+	return "Bramble" if horse == player else str(FIELD[horses.find(horse) - 1].who)
 
 
 ## The horse gets up and carries on by itself.
