@@ -30,6 +30,8 @@ var _prints: MultiMesh
 var _next_print := 0
 var _skeleton: Skeleton3D
 var _hooves := {}
+var _torn := 0.0  ## seconds until the sliding hind feet throw up the next lump
+var _sprung := false
 
 
 func _ready() -> void:
@@ -60,9 +62,29 @@ func _process(delta: float) -> void:
 		_round = get_tree().get_first_node_in_group(&"round_state")
 		if _round:
 			_round.connect(&"round_finished", _on_round_finished)
+	if is_instance_valid(_horse):
+		_tear_ground(delta)
 	_clap = move_toward(_clap, 0.06, delta * 0.12)
 	_cheer = move_toward(_cheer, 0.0, delta * 0.10)
 	_surround.set_crowd(_clap, _cheer)
+
+
+## Hind feet sliding out of a turn plough a furrow and throw it outward; a hard push from behind throws it back.
+func _tear_ground(delta: float) -> void:
+	var slide := float(_horse.get("slide")) if "slide" in _horse else 0.0
+	_torn -= delta
+	if absf(slide) > 0.1 and _horse.get("speed") > 2.0 and _torn <= 0.0:
+		_torn = 0.055
+		var leg: StringName = [&"lh", &"rh"][_next % 2]
+		var at := _hoof(leg)
+		_leave_print(at, 1.0)
+		_burst(at, lerpf(0.7, 2.0, smoothstep(0.1, 0.4, absf(slide))), signf(slide) * PI / 2.0)
+	var spring := float(_horse.get("_springing")) if "_springing" in _horse else 0.0
+	if spring > 0.15 and not _sprung:
+		for leg: StringName in [&"lh", &"rh"]:
+			_leave_print(_hoof(leg), 1.0)
+			_burst(_hoof(leg), 0.8 + 1.2 * spring)
+	_sprung = spring > 0.05
 
 
 func _stir(clapping: float, cheering: float) -> void:
@@ -153,8 +175,9 @@ func _hoof(leg: StringName) -> Vector3:
 	return at
 
 
-func _burst(at: Vector3, power: float) -> void:
-	var facing := Transform3D(_horse.global_basis.orthonormalized(), at + Vector3.UP * 0.04)
+## Thrown out behind the horse, or `turned` from there.
+func _burst(at: Vector3, power: float, turned := 0.0) -> void:
+	var facing := Transform3D(_horse.global_basis.orthonormalized() * Basis(Vector3.UP, turned), at + Vector3.UP * 0.04)
 	var clods := _clods[_next]
 	var puff := _puffs[_next]
 	_next = (_next + 1) % _clods.size()
