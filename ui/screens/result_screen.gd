@@ -22,6 +22,7 @@ var hook := ""
 var _replay: Button
 
 const Stars := preload("res://ui/stars.gd")
+const Stamp := preload("res://ui/stamp.gd")
 const Touch := preload("res://ui/touch.gd")
 ## FEI disobedience and time codes from RoundState.
 const REASONS := {
@@ -64,9 +65,13 @@ func _ready() -> void:
 	column.add_child(UIKit.caption("Jump-off" if _result.get("jump_off", false) else "Result"))
 	var headline := "Eliminated" if out else ("Clear round" if _result.faults == 0 else "%d faults" % _result.faults)
 	column.add_child(UIKit.label(headline, 62, UIKit.INK, UIKit.HEAD))
+	if not out and _result.faults == 0:
+		column.add_child(Stamp.make("Clear"))
+	elif out:
+		column.add_child(Stamp.make("Eliminated"))
 	column.add_child(UIKit.rule(120))
 	if not tag.is_empty():
-		column.add_child(UIKit.label(tag, 26, UIKit.RED, UIKit.TYPE_BOLD))
+		column.add_child(UIKit.label(tag, 26, UIKit.INK, UIKit.TYPE_BOLD))
 	if not hook.is_empty():
 		column.add_child(UIKit.label(hook, 20, UIKit.INK))
 	if stars >= 0:
@@ -111,7 +116,7 @@ func _ready() -> void:
 	_replay.visible = false
 	buttons.add_child(_replay)
 	if not note.is_empty():
-		var line := UIKit.label(note, 18, UIKit.RED)
+		var line := UIKit.label(note, 18, UIKit.INK)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(line)
 	(next if next else again).grab_focus.call_deferred()
@@ -135,28 +140,51 @@ func offer_replay() -> void:
 		_replay.visible = true
 
 
+## The class start list: names printed, the scores written in as they came.
 func _build_leaderboard(cards: HBoxContainer) -> void:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UIKit.panel(0.96))
-	card.custom_minimum_size.x = 460
+	card.add_theme_stylebox_override("panel", UIKit.panel())
 	cards.add_child(card)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 3)
+	column.add_theme_constant_override("separation", 0)
 	card.add_child(column)
-	column.add_child(UIKit.caption("Results"))
+	column.add_child(UIKit.label("Results", 36, UIKit.INK, UIKit.HEAD))
+	column.add_child(_entry_row(["Pl.", "Rider", "Horse", "Faults", "Time"], UIKit.TYPE_BOLD, UIKit.INK, 18))
+	column.add_child(UIKit.rule())
 	for i in _standings.size():
 		var entry: Dictionary = _standings[i]
-		var colour := UIKit.RED if entry.you else UIKit.INK
-		var row := HBoxContainer.new()
-		var place := UIKit.label("–" if entry.eliminated else str(i + 1), 21, colour)
-		place.custom_minimum_size.x = 40
-		row.add_child(place)
-		var rider := UIKit.label(entry.name, 21, colour)
-		rider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(rider)
-		var score := "EL" if entry.eliminated else "%d    %s" % [entry.faults, UIKit.clock(entry.time)]
-		row.add_child(UIKit.label(score, 21, colour, UIKit.TYPE_BOLD))
-		column.add_child(row)
+		var out: bool = entry.eliminated
+		var row := _entry_row(["" if out else str(i + 1), entry.name, entry.get("horse", ""),
+			"Elim." if out else str(entry.faults), "" if out else UIKit.clock(entry.time)],
+			UIKit.TYPE, UIKit.INK, 20)
+		for scored: Label in [row.get_child(3), row.get_child(4)]:
+			scored.add_theme_font_override("font", UIKit.HAND)
+			scored.add_theme_color_override("font_color", UIKit.BIRO)
+		if entry.you:
+			# Run over with a highlighter, as you would your own name.
+			var mark := PanelContainer.new()
+			var ink := StyleBoxFlat.new()
+			ink.bg_color = Color(UIKit.YELLOW, 0.55)
+			mark.add_theme_stylebox_override("panel", ink)
+			mark.add_child(row)
+			column.add_child(mark)
+		else:
+			column.add_child(row)
+		column.add_child(UIKit.rule(0, Color(UIKit.INK, 0.18)))
+
+
+func _entry_row(cells: Array, font: Font, colour: Color, size: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var widths := [34, 170, 160, 58, 70]
+	for i in cells.size():
+		var cell := UIKit.label(cells[i], size, colour, font)
+		cell.custom_minimum_size.x = widths[i]
+		cell.clip_text = true
+		if i >= 3:
+			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(cell)
+	return row
 
 
 func _line(column: VBoxContainer, title: String, value: String) -> void:

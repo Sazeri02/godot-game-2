@@ -43,7 +43,7 @@ func _ready() -> void:
 	tally.add_theme_constant_override("separation", 8)
 	head.add_child(tally)
 	tally.add_child(star)
-	tally.add_child(UIKit.label("%d of %d" % [Career.total_stars(), Career.courses().size() * 3], 24, UIKit.RED, UIKit.TYPE_BOLD))
+	tally.add_child(UIKit.label("%d of %d" % [Career.total_stars(), Career.courses().size() * 3], 24, UIKit.INK, UIKit.TYPE_BOLD))
 	var horse := UIKit.button("")
 	horse.custom_minimum_size.x = 440
 	var name_horse := func() -> void:

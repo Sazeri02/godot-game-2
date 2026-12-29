@@ -1,9 +1,12 @@
-## The eleven computer riders. Names are made up.
+## The eleven computer riders and their horses: the same families who turn up
+## to every show round here. All made up.
 extends RefCounted
 
-const NAMES: Array[String] = [
-	"E. Marchetti", "J. van Dael", "C. Okafor", "L. Brandvold", "M. Duchesne", "R. Ashworth",
-	"S. Kowalczyk", "A. Ferreira", "T. Nakamura", "H. Lindqvist", "P. O'Rourke",
+const ENTRIES := [
+	["Jess Tuckwell", "Mudlark"], ["Harriet Tuckwell", "Biscuit"], ["Tom Pring", "Bertie"],
+	["Sam Pring", "Conker"], ["Liz Pring", "Old Sergeant"], ["Gary Mudge", "Dolly Mixture"],
+	["Kayleigh Mudge", "Tango"], ["Priya Loveridge", "Fern Hill Jasper"], ["Ann Hartley", "Pickle"],
+	["Dai Probert", "Captain"], ["Shannon Coles", "Murphy's Law"],
 ]
 const CLEARS := 4
 
@@ -11,7 +14,7 @@ const CLEARS := 4
 ## The other riders' rounds, drawn before the player's so there is a time to beat.
 ## In a jump-off they are the few who also went clear.
 static func field(time_allowed: float, jump_off := false) -> Array:
-	var order := NAMES.duplicate()
+	var order := ENTRIES.duplicate()
 	order.shuffle()
 	var table := []
 	for i in (CLEARS if jump_off else order.size()):
@@ -23,7 +26,7 @@ static func field(time_allowed: float, jump_off := false) -> Array:
 		elif i >= CLEARS and randf() < 0.3:
 			time = time_allowed + randf_range(0.1, 2.0)
 			faults += ceili(time - time_allowed)
-		table.append({"name": order[i], "you": false, "time": time, "faults": faults, "eliminated": false})
+		table.append({"name": order[i][0], "horse": order[i][1], "you": false, "time": time, "faults": faults, "eliminated": false})
 	_rank(table)
 	return table
 
@@ -37,7 +40,7 @@ static func placed(others: Array, result: Dictionary) -> Array:
 
 
 static func _you(result: Dictionary) -> Dictionary:
-	return {"name": "You", "you": true, "time": result.get("time", 0.0),
+	return {"name": "You", "horse": result.get("horse", ""), "you": true, "time": result.get("time", 0.0),
 		"faults": result.get("faults", 0), "eliminated": result.get("eliminated", false)}
 
 

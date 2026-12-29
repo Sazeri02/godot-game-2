@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ca2s8vukvdn2q"
-path="res://.godot/imported/CourierPrime-Bold.ttf-22d0ddea8db0781ef0882e15d15ff646.fontdata"
+uid="uid://dhs8x2n882yow"
+path="res://.godot/imported/BarlowSemiCondensed-Medium.ttf-160d73c81e3848a1bc574f798cd13398.fontdata"
 
 [deps]
 
-source_file="res://ui/fonts/CourierPrime-Bold.ttf"
-dest_files=["res://.godot/imported/CourierPrime-Bold.ttf-22d0ddea8db0781ef0882e15d15ff646.fontdata"]
+source_file="res://ui/fonts/BarlowSemiCondensed-Medium.ttf"
+dest_files=["res://.godot/imported/BarlowSemiCondensed-Medium.ttf-160d73c81e3848a1bc574f798cd13398.fontdata"]
 
 [params]
 

@@ -8,7 +8,7 @@ const LINE_Z := 12.0
 ## through, as (x, z). The last lesson is a small round, judged.
 const LESSONS: Array[Dictionary] = [
 	{"name": "First jump", "spawn_x": -26.0, "fences": [[0.0, 0.6]],
-		"keys": "Press Space when the box turns gold.", "touch": "Tap Jump when the box turns gold."},
+		"keys": "Press Space when the chalk goes white.", "touch": "Tap Jump when the chalk goes white."},
 	{"name": "Steer", "spawn_x": -34.0, "fences": [[22.0, 0.6]], "flags": [[-18.0, 9.0], [-5.0, 15.0], [8.0, 11.0]],
 		"keys": "A and D to steer. Ride between the flags.", "touch": "Drag left and right to steer."},
 	{"name": "Lengthen", "spawn_x": -28.0, "fences": [[6.0, 0.8]],

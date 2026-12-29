@@ -132,9 +132,11 @@ func _end_first_day() -> void:
 	column.add_theme_constant_override("separation", 12)
 	card.add_child(column)
 	column.add_child(UIKit.label("First time over the wall", 64, UIKit.INK, UIKit.HEAD))
-	column.add_child(UIKit.label("She has three courses to jump next.", 24))
+	column.add_child(UIKit.label("Schooling is next.", 24))
 	var next := UIKit.button("Carry on", true)
-	next.pressed.connect(show_title)
+	next.pressed.connect(func() -> void:
+		course = Partnership.course(0)
+		show_course_walk())
 	column.add_child(next)
 	_ui.add_child(card)
 	next.grab_focus.call_deferred()
@@ -460,6 +462,7 @@ func _on_finished(result: Dictionary, state: RoundState) -> void:
 		_finish_school(result)
 		return
 	var card := {"result": result, "stars": -1, "jump_off": false, "replay": false, "note": "", "tag": ""}
+	result.horse = HorseRoster.ABOUT[HorseRoster.chosen].name
 	card.standings = [] if _is_hers() else Rivals.placed(_field, result)
 	var place: int = 1 + card.standings.find_custom(func(e: Dictionary) -> bool: return e.you)
 	if _in_career():

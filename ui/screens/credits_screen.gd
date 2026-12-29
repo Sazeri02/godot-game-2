@@ -16,7 +16,7 @@ const OTHERS := [
 	["Rider and crowd: MakeHuman Community system assets (CC0)", "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html"],
 	["Sky, gravel, concrete and brick: Poly Haven (CC0)", "https://polyhaven.com"],
 	["Turf: ambientCG (CC0)", "https://ambientcg.com"],
-	["Typefaces: League Gothic, Courier Prime and Barlow Semi Condensed (SIL Open Font Licence)", "https://openfontlicense.org"],
+	["Typefaces: League Gothic, Kalam and Barlow Semi Condensed (SIL Open Font Licence)", "https://openfontlicense.org"],
 	["Made with Godot Engine (MIT licence)", "https://godotengine.org/license"],
 ]
 

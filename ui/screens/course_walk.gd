@@ -28,15 +28,15 @@ func _ready() -> void:
 		course.obstacle_count(), roundi(course.length_m()), course.time_allowed_s()], 20, UIKit.PENCIL))
 	var controls: Array = ["A and D steer. W lengthens, S shortens.",
 		"Hold W between fences to gallop.",
-		"Space when the box turns gold. R to start again."]
+		"Space when the chalk goes white. R to start again."]
 	if Touch.active():
 		controls = ["Drag to steer. Strip up to lengthen,",
-			"down to shorten. Jump when the box is gold.",
+			"down to shorten. Jump when the chalk is white.",
 			"Strip right up between fences to gallop."]
 	for line: String in controls:
 		column.add_child(UIKit.label(line, 24 if Touch.active() else 19))
 	if not note.is_empty():
-		column.add_child(UIKit.label(note, 24 if Touch.active() else 19, UIKit.RED))
+		column.add_child(UIKit.label(note, 24 if Touch.active() else 19, UIKit.BIRO, UIKit.HAND))
 	var ring := UIKit.button("Ring the bell", true)
 	ring.pressed.connect(bell_pressed.emit)
 	column.add_child(ring)

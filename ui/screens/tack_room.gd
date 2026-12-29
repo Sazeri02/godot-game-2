@@ -36,7 +36,7 @@ func _ready() -> void:
 		first = first if first else button
 	var reward := Tack.next_reward()
 	if not reward.is_empty():
-		column.add_child(UIKit.label(reward, 19, UIKit.RED))
+		column.add_child(UIKit.label(reward, 19, UIKit.INK))
 	var back := UIKit.button("Back")
 	back.pressed.connect(back_pressed.emit)
 	column.add_child(back)

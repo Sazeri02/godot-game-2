@@ -26,12 +26,12 @@ static func about(id: String) -> Dictionary:
 	return {}
 
 
-## The opening ride: a small fence, then the painted wall.
+## The opening ride: a small fence, half a circle, then the painted wall.
 static func first_day() -> CourseData:
 	return CourseData.from_dict({"id": "first-day", "title": "First day", "fences": [
-			[1, "", "vertical", -20.0, 12.0, -90.0, 0.5, 0.0],
-			[2, "", "wall", 12.0, 12.0, -90.0, 0.8, 0.0, "wall", 0.75]],
-		"start": [-31.0, 12.0, -90.0], "finish": [28.0, 12.0, -90.0], "spawn": [-34.0, 12.0, -90.0]})
+			[1, "", "vertical", 6.0, -13.0, -90.0, 0.5, 0.0],
+			[2, "", "wall", -5.0, 13.0, 90.0, 0.8, 0.0, "wall", 0.75]],
+		"start": [-26.0, -13.0, -90.0], "finish": [-24.0, 13.0, 90.0], "spawn": [-33.0, -13.0, -90.0]})
 
 
 static func opening_done() -> bool:
