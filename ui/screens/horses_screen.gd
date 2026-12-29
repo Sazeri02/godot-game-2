@@ -2,7 +2,8 @@
 ## each one's door, rub a neck.
 extends Control
 
-signal ride_pressed
+## With the id of the horse on the card.
+signal ride_pressed(id: StringName)
 signal story_pressed
 signal back_pressed
 
@@ -15,8 +16,11 @@ const HORSES := [
 		"note": "Looks at everything.\nDon't haul on her.\nLikes a pat.", "ready": true,
 		"at": Vector3(21.5, 0, 13.0), "facing": 60.0, "size": 1.0, "from": 0.0},
 	{"id": &"comet", "name": "Dolly", "about": "Grey mare, eight. Raced twice.",
-		"note": "Goes left. Vet's looked,\nback lady's looked.\nDon't try pulling her mane.", "ready": false,
+		"note": "Goes left. Vet's looked,\nback lady's looked.\nDon't try pulling her mane.", "ready": true,
 		"at": Vector3(22.6, 0, 9.6), "facing": 44.0, "size": 0.97, "from": 1.3},
+	{"id": &"juniper", "name": "Stan", "about": "Riding school's. Fourteen, sold twice.", "his": true,
+		"note": "Needs plenty of leg.", "ready": true,
+		"at": Vector3(22.8, 0, 5.4), "facing": 52.0, "size": 1.0, "from": 2.1},
 ]
 const WALK_S := 0.9
 const RUB_S := 1.8
@@ -81,20 +85,20 @@ func _fill() -> void:
 	_column.add_child(UIKit.label(horse.note, 27, UIKit.BIRO, UIKit.HAND))
 	var first: Button
 	if horse.ready:
-		if Jumpoff.best() > 0.0:
+		if horse.id == &"bramble" and Jumpoff.best() > 0.0:
 			_column.add_child(UIKit.label("Best clear: %s" % UIKit.clock(Jumpoff.best()), 22, UIKit.PENCIL))
-		first = UIKit.button("Ride her", true)
-		first.pressed.connect(ride_pressed.emit)
+		first = UIKit.button("Ride him" if horse.get("his") else "Ride her", true)
+		first.pressed.connect(ride_pressed.emit.bind(horse.id))
 		_column.add_child(first)
 	else:
 		_column.add_child(UIKit.label("Not going out yet.", 22, UIKit.PENCIL))
-	var rub := UIKit.button("Rub her neck")
+	var rub := UIKit.button("Rub his neck" if horse.get("his") else "Rub her neck")
 	rub.pressed.connect(func() -> void: _rubbing = RUB_S)
 	var along := UIKit.button(HORSES[(_shown + 1) % HORSES.size()].name)
 	along.pressed.connect(_walk_along)
 	var back := UIKit.button("Back")
 	back.pressed.connect(back_pressed.emit)
-	if horse.ready:
+	if horse.id == &"bramble":
 		var story := UIKit.button("Her first day")
 		story.pressed.connect(story_pressed.emit)
 		_pair(rub, story)

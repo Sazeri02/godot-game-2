@@ -46,6 +46,7 @@ static func finish_opening() -> void:
 
 ## A first meeting: she does not know this rider yet.
 static func meet() -> void:
+	HorseWays.none()
 	var script := bond()
 	if not script:
 		return
@@ -76,6 +77,7 @@ static func bond() -> Script:
 
 ## Call before a horse is spawned: hers for these courses, nobody's otherwise.
 static func saddle_up(with_her: bool, venue := "ashbourne") -> void:
+	HorseWays.none()
 	var script := bond()
 	if not script:
 		return

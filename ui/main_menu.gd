@@ -28,6 +28,9 @@ const OpeningCard := preload("res://ui/screens/opening_card.gd")
 const FirstDay := preload("res://ui/screens/first_day.gd")
 const Jumpoff := preload("res://ui/jumpoff.gd")
 const JumpoffCard := preload("res://ui/screens/jumpoff_card.gd")
+const Catch := preload("res://ui/catch_ride.gd")
+const CatchCard := preload("res://ui/screens/catch_card.gd")
+const WarmUp := preload("res://ui/screens/warm_up.gd")
 const Challenge := preload("res://ui/share/challenge.gd")
 const ChallengeCard := preload("res://ui/screens/challenge_card.gd")
 const SendCard := preload("res://ui/screens/send_card.gd")
@@ -156,11 +159,13 @@ func _end_first_day() -> void:
 
 
 func show_title() -> void:
+	Catch.id = &""
 	course = CourseData.new()
 	_load_arena()
 	_stand_horse(HorseRoster.BRAMBLE)
 	var title := TitleScreen.new()
 	title.jumpoff_pressed.connect(show_jumpoff)
+	title.catch_pressed.connect(show_catch)
 	title.practice_pressed.connect(show_practice)
 	title.horses_pressed.connect(show_horses)
 	_ui.add_child(title)
@@ -175,7 +180,11 @@ func show_horses() -> void:
 		(arena.get_node("Course/" + gate) as Node3D).visible = false
 	var screen := HorsesScreen.new()
 	screen.arena = arena
-	screen.ride_pressed.connect(show_jumpoff)
+	screen.ride_pressed.connect(func(id: StringName) -> void:
+		if id == HorseRoster.BRAMBLE:
+			show_jumpoff()
+		else:
+			show_catch(id))
 	screen.story_pressed.connect(show_opening)
 	screen.back_pressed.connect(show_title)
 	_ui.add_child(screen)
@@ -214,6 +223,37 @@ func show_partnership() -> void:
 
 func _is_jumpoff() -> bool:
 	return course.id == "jumpoff-ring"
+
+
+## Somebody has a horse and nobody to ride it.
+func show_catch(id: StringName) -> void:
+	Catch.id = id
+	course = Jumpoff.course()
+	course.fences = []
+	_load_arena()
+	for gate: String in ["Start", "Finish"]:
+		(arena.get_node("Course/" + gate) as Node3D).visible = false
+	var card := CatchCard.new()
+	card.arena = arena
+	card.ride_pressed.connect(start_warm_up)
+	card.back_pressed.connect(show_title)
+	_ui.add_child(card)
+
+
+func start_warm_up() -> void:
+	course = Catch.warm_up()
+	_load_arena()
+	Partnership.saddle_up(false)
+	HorseWays.borrow(Catch.id)
+	TakeoffGuide.help = TakeoffGuide.Help.NONE
+	var horse := _spawn_horse(true)
+	var warm := WarmUp.new()
+	warm.arena = arena
+	warm.horse = horse as HorseController
+	warm.finished.connect(show_jumpoff, CONNECT_DEFERRED)
+	_ui.add_child(warm)
+	_add_pause(start_warm_up, show_title)
+	_canter(horse)
 
 
 ## The start list, with the ring behind it.
@@ -283,7 +323,8 @@ func show_challenge(guest: Dictionary) -> void:
 ## A button on the card after a round, to send that round to somebody.
 func _offer_send(card: Control, result: Dictionary) -> void:
 	var extra := card.find_child("Extra", true, false)
-	if not extra or result.get("eliminated", false):
+	# A sent round is on Bramble until links can say which horse it was.
+	if not extra or result.get("eliminated", false) or Catch.id:
 		return
 	var to: String = Jumpoff.guest.get("name", "")
 	var send := UIKit.button("Send it back to %s" % to if to else "Send this round")
@@ -326,6 +367,8 @@ func _finish_jumpoff(result: Dictionary, state: RoundState) -> void:
 	card.result = result
 	card.legs_before = legs
 	card.best_before = best
+	if Catch.id:
+		card.owner_says = Catch.afterwards(result, (_horse as HorseController).ways)
 	card.go_pressed.connect(_again)
 	card.menu_pressed.connect(show_title)
 	_ui.add_child(card)
@@ -512,7 +555,9 @@ func start_round(jump_off := false) -> void:
 		HorseRoster.chosen = HorseRoster.BRAMBLE
 	if _is_jumpoff():
 		HorseRoster.chosen = HorseRoster.BRAMBLE
-	Partnership.saddle_up(_is_hers() or _is_jumpoff(), course.venue)
+	Partnership.saddle_up(_is_hers() or _is_jumpoff() and not Catch.id, course.venue)
+	if _is_jumpoff() and Catch.id:
+		HorseWays.borrow(Catch.id)
 	RidingHelp.apply()
 	if jump_off:
 		# The obstacles left out leave the ring, so there is no doubt which they are.
@@ -809,8 +854,8 @@ func _finish_school(result: Dictionary) -> void:
 		var rosette := Rosette.make(Rosette.CLEAR, "✓", 110.0)
 		rosette.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(rosette)
-	var next := UIKit.button("Go to the shows" if won else "Ride it again", true)
-	next.pressed.connect(show_career if won else start_round)
+	var next := UIKit.button("Jump-off" if won else "Ride it again", true)
+	next.pressed.connect(show_jumpoff if won else start_round)
 	column.add_child(next)
 	var back := UIKit.button("Main menu")
 	back.pressed.connect(show_title)
@@ -855,7 +900,7 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is JumpoffCard and c.result.is_empty() or c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom or c is HorsesScreen or c is SendCard or c is ChallengeCard):
+			func(c: Node) -> bool: return c is JumpoffCard and c.result.is_empty() or c is CatchCard or c is WarmUp or c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom or c is HorsesScreen or c is SendCard or c is ChallengeCard):
 		get_viewport().set_input_as_handled()
 		if _is_jumpoff():
 			_again()

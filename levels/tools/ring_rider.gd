@@ -17,6 +17,9 @@ const KINDS := {
 	"master": {"inside": [7], "radius": 6.0, "lead": 8.0, "late": 0.12, "edge": 0.88, "cruise": 7.4, "sees": 20.0, "eye": 0.25, "hands": 0.03, "rides": true, "press": 0.15, "pull": 0.4, "slack": 0.2, "tap": 0.1, "again": 0.35, "legs": 0.75, "beat": true, "fine": 0.12},
 }
 var course: CourseData
+## The strange horse this rider has worked out, or nothing: see horse_ways.gd.
+var knows := &""
+var _alone := 0.0
 var h: Dictionary
 var track := Curve3D.new()
 var along := 0.0
@@ -149,6 +152,15 @@ func _physics_process(_d):
 	elif v > want + (h.get("fine", 0.5) if seeing else 0.5) and (not seeing or d > (1.8 if h.has("fine") else 2.5)): held = clampf((v - want) / 3.5, 0.08 if h.has("fine") else 0.15, h.pull); pace = -1.0
 	elif t > next_leg and (v < want - (h.slack if not seeing else minf(h.slack, h.get("fine", 9.0))) or h.legs and _horse.power < h.legs or _horse.bond != null and _horse.bond.doubt > 0.18) and (off < 0.06 or not h.beat) and (not seeing or d > 1.5):
 		tap = h.tap; pace = 1.0; next_leg = t + h.tap + h.again; beat_off = rng.randfn(0, h.hands * 0.9)
+	if knows == &"comet" and a != null and a.distance < 15.0 and a.fence.height < 1.2:
+		# A little of the other rein, early, and never a lot.
+		steer = clampf(steer - HorseWays.GOES_LEFT, -0.46 if a.cos_angle > 0.93 and a.distance < 12.0 else -1.0, 1.0)
+	elif knows == &"juniper":
+		# One leg, and then nothing until he has had time to forget it.
+		_alone += 1.0 / 60.0
+		if pace > 0.0 and _alone > 0.13 and _alone < 3.2: pace = 0.0
+		elif pace > 0.0 and _alone >= 3.2: _alone = 0.0
+		elif _alone > 4.6 and _horse.state == 0: _alone = 0.0; pace = 1.0
 	_horse.ride(steer, pace, jump, 0)
 var steers := []; var t := 0.0; var pressed := false; var held := 0.0; var tap := 0.0; var next_leg := 0.0; var beat_off := 0.0; var press_off := 0.0
 var last_phase := 0.0; var look_d := INF; var misjudged := 0.0; var rng := RandomNumberGenerator.new()
