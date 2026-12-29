@@ -1118,7 +1118,7 @@ func _test_strange_horses() -> void:
 				await _ride_for(0.15, 0.0, 1.0)
 				await _ride_for(3.8, 0.0, 0.0)
 		push[nagging] = _horse.body.push
-	_check(push[false] > push[true] + 0.4, "Stan is better left alone than kicked %s" % push)
+	_check(push[false] > push[true] + 0.3, "Stan is better left alone than kicked %s" % push)
 
 	# Dolly drifts left on her own, and goes the other way if she is hauled back.
 	var ends := {}

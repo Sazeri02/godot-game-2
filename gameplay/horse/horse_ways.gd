@@ -31,7 +31,7 @@ const AWAKE_S := 5.0
 ## A second leg before this long has passed is nagging, and so is one that stays on.
 const LEAVE_ALONE_S := 2.4
 const TOO_LONG_S := 0.45
-const SULKS_S := 3.5
+const SULKS_S := 2.8
 ## How much he likes to go, and what his hind legs have in them: asleep, then awake.
 const GOES := Vector2(0.62, 1.75)
 const HAS := Vector2(1.0, 1.24)
@@ -190,6 +190,6 @@ func _nods_off(leg: float, delta: float) -> bool:
 	var up := clampf(_awake / 0.8, 0.0, 1.0)
 	forward = lerpf(GOES.x, GOES.y, up) - _own_forward
 	strength = lerpf(HAS.x, HAS.y, up) - _own_strength
-	deaf = 0.7 if _sulks > 0.0 else 0.0
+	deaf = 0.85 if _sulks > 0.0 else 0.0
 	ears = lerpf(-0.35, 0.9, up)
 	return cross
