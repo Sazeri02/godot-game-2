@@ -54,13 +54,11 @@ func _draw() -> void:
 	var tip := _at + _point * (26.0 + bob if _edge else bob)
 	var back := tip - _point * 26.0
 	var arrow := PackedVector2Array([tip, back + side * 20.0, back - side * 20.0])
-	draw_colored_polygon(arrow, UIKit.YELLOW)
+	draw_colored_polygon(arrow, UIKit.INK)
 	arrow.append(tip)
-	draw_polyline(arrow, UIKit.INK, 3.0, true)
+	draw_polyline(arrow, Color(UIKit.DARK, 0.5), 2.0, true)
 	var font := UIKit.HEAD
 	var width := font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 	var middle := back - _point * 30.0
-	var box := Rect2(middle - Vector2(width / 2.0 + 12.0, 22.0), Vector2(width + 24.0, 44.0))
-	draw_rect(box, Color(UIKit.INK, 0.9))
-	draw_rect(box, UIKit.YELLOW, false, 2.0)
+	draw_string_outline(font, middle + Vector2(-width / 2.0, 12.0), _text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 8, Color(UIKit.DARK, 0.4))
 	draw_string(font, middle + Vector2(-width / 2.0, 12.0), _text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UIKit.CHALK)

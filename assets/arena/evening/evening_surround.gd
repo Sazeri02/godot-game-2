@@ -7,7 +7,6 @@ extends ArenaSurround
 const HERE := DIR + "evening/"
 const EVENING_SUN := Vector3(-0.5346, 0.4540, 0.7128)
 const RING := Vector2(50, 36)
-const PENNANTS: Array[Color] = [Color(0.03, 0.10, 0.07), Color(0.72, 0.66, 0.52), Color(0.42, 0.05, 0.04), Color(0.60, 0.36, 0.06)]
 ## Light on the front rows: the west stand's roof keeps the sun off, and the south stand has it behind.
 const UNDER_ROOF := {"sun": Vector3(0.06, 0.05, 0.04), "sky": Vector3(0.62, 0.56, 0.52), "ground": Vector3(0.50, 0.38, 0.26)}
 const BACK_LIT := {"sky": Vector3(0.66, 0.64, 0.68), "ground": Vector3(0.50, 0.40, 0.29)}
@@ -43,7 +42,6 @@ func _ready() -> void:
 	add_child(_life)
 	_watching.append_array(_life.watching)
 	_greenery()
-	_bunting()
 	_board()
 	_pigeons()
 	_other_riders()
@@ -144,8 +142,8 @@ func _evening_light() -> void:
 	env.tonemap_exposure = 1.0
 	env.tonemap_white = 4.0
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.80, 0.70, 0.58)
-	env.fog_density = 0.0016
+	env.fog_light_color = Color(0.86, 0.84, 0.80)
+	env.fog_density = 0.0042
 	env.fog_sky_affect = 0.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.25
@@ -154,16 +152,16 @@ func _evening_light() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.0
-	_lighten(env, 0.96)
+	_lighten(env, 0.82)
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	_film(EVENING_SUN, {"saturation": 0.95, "contrast": 0.10, "sharpen": 0.18, "vignette": 0.14, "shade_tint": Vector3(0.97, 1.0, 1.05), "light_tint": Vector3(1.02, 1.0, 0.96)})
+	_film(EVENING_SUN, {})
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	add_child(sun)
 	sun.look_at_from_position(EVENING_SUN * 10.0, Vector3.ZERO)
-	sun.light_color = Color(1.0, 0.83, 0.62)
+	sun.light_color = Color(1.0, 0.92, 0.81)
 	sun.light_energy = 2.3
 	sun.light_angular_distance = 0.6
 	sun.shadow_enabled = true
@@ -179,7 +177,7 @@ func _evening_light() -> void:
 	bounce.name = "Bounce"
 	add_child(bounce)
 	bounce.look_at_from_position(Vector3(0.62, 0.30, -0.72) * 10.0, Vector3.ZERO)
-	bounce.light_color = Color(1.0, 0.86, 0.72)
+	bounce.light_color = Color(1.0, 0.93, 0.86)
 	bounce.light_energy = 0.42
 	bounce.light_specular = 0.2
 
@@ -208,6 +206,7 @@ func _court() -> void:
 				m.set_shader_parameter("albedo", from.albedo_color)
 				m.set_shader_parameter("strength", {"Slate": Vector3(0.60, 0.60, 0.63), "Planks": Vector3(0.85, 0.82, 0.78), "Brick": Vector3(0.86, 0.77, 0.71), "Stone": Vector3(0.76, 0.75, 0.74)}.get(from.resource_name, Vector3(1.10, 1.08, 1.04)))
 				if from.resource_name in pictures:
+					m.set_shader_parameter("weathered", {"Brick": 0.5, "Stone": 0.55, "Slate": 0.6}.get(from.resource_name, 0.3))
 					m.set_shader_parameter("albedo", Color.WHITE)
 					m.set_shader_parameter("albedo_tex", load(HERE + pictures[from.resource_name] + ".jpg"))
 				elif from.resource_name == "Sponsors":
@@ -215,7 +214,7 @@ func _court() -> void:
 					m.set_shader_parameter("albedo_tex", load(DIR + "structures_sponsors.jpg"))
 					m.set_shader_parameter("least", Vector3(0.75, 0.72, 0.68))
 				elif from.resource_name in ["Bulb", "LitPane"]:
-					m.set_shader_parameter("glow", Color(1.0, 0.70, 0.36) * (3.2 if from.resource_name == "Bulb" else 0.95))
+					m.set_shader_parameter("glow", Color(1.0, 0.84, 0.62) * (1.6 if from.resource_name == "Bulb" else 0.35))
 				node.set_surface_override_material(s, m)
 
 
@@ -231,6 +230,8 @@ func _footing() -> void:
 			m.set_shader_parameter("cobble_tex", load(HERE + "cobbles.jpg"))
 			m.set_shader_parameter("grass_tex", load(DIR + "turf_color.jpg"))
 		else:
+			m.set_shader_parameter("sand_tex", load(HERE + "ring_sand.jpg"))
+			m.set_shader_parameter("relief_tex", load(HERE + "ring_sand_n.jpg"))
 			_turf.append(m)
 		_plane(part[1], part[2], m)
 
@@ -255,7 +256,7 @@ func _seats() -> void:
 				spots.append(_stood(Vector3(along, 0.45 + row * 0.42, 20.22 + row * 0.85), PI))
 				picks.append(_person(0, 19, 1.0)))
 	_front_row(Vector3(0, 0.45, 20.22), PI, [[-20.7, -8.1], [-6.3, 6.3], [8.1, 20.7]], BACK_LIT,
-		spots, picks, {"light": Vector3(0.62, 0.60, 0.62), "roofed": 0.25, "rim": Vector3(1.5, 0.95, 0.50)})
+		spots, picks, {"light": Vector3(0.62, 0.60, 0.62), "roofed": 0.25, "rim": Vector3(1.0, 0.85, 0.68)})
 
 
 ## The row nearest the ring, which also has figures. `from` is one seat, the blocks run along x or z; the rows behind are
@@ -355,7 +356,7 @@ func _rail_birds() -> void:
 		else:
 			spots[in_sun].append(_stood(Vector3(place.x, -0.03, place.y), place.z))
 			picks[in_sun].append(_person(19, 10, 1.0))
-	_with_figures(seats[true], guests[true], {}, spots[true], picks[true], {"light": Vector3(1.28, 1.04, 0.80)})
+	_with_figures(seats[true], guests[true], {}, spots[true], picks[true], {"light": Vector3(1.14, 1.03, 0.92)})
 	_with_figures(seats[false], guests[false], UNDER_ROOF, spots[false], picks[false], {"light": Vector3(0.56, 0.54, 0.54), "roofed": 0.4})
 
 
@@ -380,7 +381,7 @@ func _other_riders() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load(HERE + "rider.gdshader")
 	material.set_shader_parameter("sheet", load(HERE + "riders.webp"))
-	material.set_shader_parameter("light", Vector3(1.30, 1.05, 0.80))
+	material.set_shader_parameter("light", Vector3(1.14, 1.03, 0.92))
 	var spots: Array = [Transform3D(), Transform3D(), Transform3D(), Transform3D(Basis(Vector3.UP, 1.9), Vector3(29.2, 0, -1.3)), Transform3D(Basis(Vector3.UP, 1.2), Vector3(31.5, 0, 0.9))]
 	var picks: Array[Color] = [Color(0, 0, 1), Color(1, 0, 1), Color(0, 0, 0.8), Color(1, 1, 1), Color(0, 2, 0.55)]
 	var node := _scatter(_card(), spots, material, picks)
@@ -403,17 +404,15 @@ func _walk_on() -> void:
 		_riders.set_instance_custom_data(i, Color(i % 2, fposmod(_now * 1.45 / 1.7 * 4.0 + i, 4.0), 0.95, 0))
 
 
-## Planter boxes, tubs, clay pots and straw beside every fence, and planted boxes at the corners and the way in.
+## A small conifer at either wing of every other fence, as far as the budget of a district show goes.
 func _dress() -> void:
+	if not is_inside_tree():
+		return
 	var dressing := FenceDressing.new()
 	for fence: Node3D in get_tree().get_nodes_in_group(&"jump_fences"):
-		var reach := 2.55 if fence.get("element") == "" else 2.5
-		for side: float in [-1.0, 1.0]:
-			dressing.beside(fence.global_transform, side, reach, fence.get("number"))
-	for at: Vector3 in [Vector3(-25.9, 0, -18.9), Vector3(25.9, 0, -18.9), Vector3(25.9, 0, 18.9), Vector3(-25.9, 0, 18.9)]:
-		dressing.corner(at)
-	for z: float in [-3.1, 3.1]:
-		dressing.gatepost(Vector3(25.9, 0, z))
+		if fence.get("number") % 2 == 1:
+			for side: float in [-1.0, 1.0]:
+				dressing.beside(fence.global_transform, side, 2.55 if fence.get("element") == "" else 2.5)
 	var material := ShaderMaterial.new()
 	material.shader = load(HERE + "dressing.gdshader")
 	material.set_shader_parameter("sheet", load(HERE + "dressing.webp"))
@@ -448,26 +447,6 @@ func _greenery() -> void:
 	material.set_shader_parameter("gain", 1.12)
 	material.render_priority = -10
 	_scatter(_card(), spots, material, picks).custom_aabb = AABB(Vector3(-120, -1, -120), Vector3(240, 60, 240))
-
-
-## Pennants on strings from the stand to the ranges, and along the back of the open seats.
-func _bunting() -> void:
-	var cloth := _triangles([Vector3(-0.15, 0, 0), Vector3(0.15, 0, 0), Vector3(0, -0.40, 0)])
-	var spots: Array = []
-	var colours: Array[Color] = []
-	for line: Array in [[Vector3(-26, 8.2, -19.5), Vector3(-14, 5.6, -26.3), 0.7], [Vector3(-20.8, 4.2, 24.4), Vector3(-7.8, 4.2, 24.4), 0.5], [Vector3(-6.4, 4.2, 24.4), Vector3(6.4, 4.2, 24.4), 0.5], [Vector3(7.8, 4.2, 24.4), Vector3(20.8, 4.2, 24.4), 0.5],
-			[Vector3(-26, 8.2, 19.5), Vector3(-20.8, 4.2, 24.4), 0.3], [Vector3(20.8, 4.2, 24.4), Vector3(30.2, 7.4, 21), 0.5], [Vector3(18, 5.6, -26.3), Vector3(30, 7.6, -17), 0.6]]:
-		var from: Vector3 = line[0]
-		var to: Vector3 = line[1]
-		var count := int(from.distance_to(to) / 0.42)
-		for i in count:
-			var u := (i + 0.5) / count
-			var at := from.lerp(to, u) + Vector3.DOWN * float(line[2]) * sin(PI * u)
-			spots.append(Transform3D(Basis(Vector3.UP, atan2(-(to - from).z, (to - from).x)), at))
-			colours.append(PENNANTS[[0, 1, 2, 1, 3, 1, 0, 2][i % 8]])
-	var material := ShaderMaterial.new()
-	material.shader = load(HERE + "pennant.gdshader")
-	_scatter(cloth, spots, material, [], colours)
 
 
 func _triangles(points: Array[Vector3]) -> ArrayMesh:
@@ -512,7 +491,7 @@ func _board() -> void:
 func _letters(parent: Node3D, text: String, size: int, at: Vector3) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
-	label.font = load("res://ui/fonts/LeagueGothic.ttf")
+	label.font = load("res://ui/fonts/besley_800.tres")
 	label.font_size = size
 	label.pixel_size = 0.0062
 	label.outline_size = 0

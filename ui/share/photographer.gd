@@ -16,8 +16,9 @@ const PLACES: Array[Vector3] = [
 
 
 ## The jump worth printing: the highest that left the rails up, or {}.
+## With `any`, a rail coming down will do.
 ## `fence` is its place in group jump_fences and `tick` the top of the flight.
-static func best_jump(ride: RideRecording) -> Dictionary:
+static func best_jump(ride: RideRecording, any := false) -> Dictionary:
 	if ride == null or ride.ticks() < 2:
 		return {}
 	var takeoffs := ride.events.filter(func(e: Array) -> bool: return e[1] == &"took_off")
@@ -25,7 +26,7 @@ static func best_jump(ride: RideRecording) -> Dictionary:
 	var best := {}
 	for i in spans.size():
 		var fence := int(takeoffs[i][2][0])
-		if spans[i].x < ride.clock_from or ride.events.any(func(e: Array) -> bool:
+		if spans[i].x < ride.clock_from or not any and ride.events.any(func(e: Array) -> bool:
 				return e[1] in [&"rail_knocked", &"rail_rubbed"] and int(e[2][0]) == fence):
 			continue
 		var top := spans[i].x
@@ -38,8 +39,11 @@ static func best_jump(ride: RideRecording) -> Dictionary:
 
 
 ## The picture, or null when no jump was good enough. `half_ring` keeps the camera inside the boards.
-func take(ride: RideRecording, horse: HorseController, half_ring: Vector2) -> Image:
+## `aside` puts the horse that many metres right of the middle, to leave room for words.
+func take(ride: RideRecording, horse: HorseController, half_ring: Vector2, size := SIZE, aside := 0.0) -> Image:
 	var jump := best_jump(ride)
+	if jump.is_empty() and aside > 0.0:
+		jump = best_jump(ride, true)
 	var fences := get_tree().get_nodes_in_group(&"jump_fences")
 	if jump.is_empty() or not is_instance_valid(horse) or jump.fence < 0 or jump.fence >= fences.size():
 		return null
@@ -60,7 +64,7 @@ func take(ride: RideRecording, horse: HorseController, half_ring: Vector2) -> Im
 	horse.reset_physics_interpolation()
 
 	var view := SubViewport.new()
-	view.size = SIZE
+	view.size = size
 	view.msaa_3d = Viewport.MSAA_4X
 	view.world_3d = get_viewport().find_world_3d()
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -69,12 +73,16 @@ func take(ride: RideRecording, horse: HorseController, half_ring: Vector2) -> Im
 	camera.near = 0.2
 	camera.far = 600.0
 	view.add_child(camera)
+	# The same print as the rest of the game.
+	var film := ArenaFilm.new()
+	view.add_child(film)
 	add_child(view)
 	var at := ride.transform(jump.tick)
 	var aim := at.origin * Vector3(1.0, 0.72, 1.0) + Vector3.UP * 1.25 - at.basis.z * 0.45
 	camera.global_position = _place(at, half_ring, fences)
 	camera.look_at(aim)
 	camera.fov = clampf(rad_to_deg(2.0 * atan(FRAMING * 0.5 / camera.global_position.distance_to(aim))), 12.0, 60.0)
+	camera.h_offset = -aside
 	camera.make_current()
 	# The skeleton is drawn one frame after it is posed.
 	for i in 2:

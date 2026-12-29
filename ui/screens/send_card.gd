@@ -82,7 +82,6 @@ func _photograph(right: float) -> void:
 	_print.fit(width)
 	_print.position = Vector2(room.x - right - width - 44.0, (room.y - _print.size.y) * 0.5)
 	_print.pivot_offset = _print.size * 0.5
-	_print.rotation = 0.022
 	_picture_button.visible = true
 	await _develop()
 
@@ -109,11 +108,11 @@ func _name_row() -> Control:
 	line.placeholder_text = "Your name"
 	line.max_length = Challenge.NAME_LENGTH
 	line.custom_minimum_size = Vector2(300, 54)
-	line.add_theme_font_override("font", UIKit.HAND)
+	line.add_theme_font_override("font", UIKit.TYPE)
 	line.add_theme_font_size_override("font_size", 28)
-	line.add_theme_color_override("font_color", UIKit.BIRO)
+	line.add_theme_color_override("font_color", UIKit.INK)
 	line.add_theme_color_override("font_placeholder_color", UIKit.PENCIL)
-	line.add_theme_color_override("caret_color", UIKit.BIRO)
+	line.add_theme_color_override("caret_color", UIKit.INK)
 	var ruled := StyleBoxFlat.new()
 	ruled.bg_color = Color.TRANSPARENT
 	ruled.border_color = UIKit.INK

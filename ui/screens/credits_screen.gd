@@ -86,7 +86,7 @@ const OTHERS := [
 	["Turf: ambientCG (CC0)", "https://ambientcg.com"],
 	["Hydrangeas: ffish.asia / floraZia.com (CC0)", "https://sketchfab.com/ffishAsia-and-floraZia"],
 	["Pots, tubs, buckets, trunk, broom, can and some plants: Poly Haven (CC0)", "https://polyhaven.com/models"],
-	["Typefaces: League Gothic, Kalam and Barlow Semi Condensed (SIL Open Font Licence)", "https://openfontlicense.org"],
+	["Typeface: Besley, by Owen Earl (SIL Open Font Licence)", "https://openfontlicense.org"],
 	["Made with Godot Engine (MIT licence)", "https://godotengine.org/license"],
 ]
 
@@ -104,15 +104,12 @@ static func text() -> String:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.4)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
+	add_child(UIKit.dim())
 	var centre := CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UIKit.panel(0.98))
+	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	centre.add_child(card)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
@@ -122,7 +119,7 @@ func _ready() -> void:
 
 	var body := RichTextLabel.new()
 	body.bbcode_enabled = true
-	body.custom_minimum_size = Vector2(980, 570)
+	body.custom_minimum_size = Vector2(980, 440)
 	body.add_theme_font_override("normal_font", UIKit.TYPE)
 	body.add_theme_font_size_override("normal_font_size", 18)
 	body.add_theme_color_override("default_color", UIKit.INK)

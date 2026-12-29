@@ -12,10 +12,8 @@ const REASONS := {"circle": "crossed your track", "run_out": "ran out", "angle":
 const RAILS := {"long": "Took off too far away", "deep": "Got too close", "flat": "Too fast and flat",
 	"dull": "No leg on", "hand": "Still holding her", "turning": "Still turning", "early": "Asked too soon"}
 const WORDS := {"perfect": "Perfect", "good": "Good", "long": "A little long", "deep": "A little deep"}
-# Brighter than the menu colours: these are read at a glance over sky and trees.
-const AHEAD := Color(0.52, 1.0, 0.6)
-const BEHIND := Color(1.0, 0.62, 0.52)
-const GOLD := Color(1.0, 0.85, 0.45)
+const AHEAD := UIKit.INK
+const BEHIND := UIKit.FAULT
 var _allowed := 0
 var _fences := 0
 ## The time to beat, and how far along the track each obstacle stands (0 to 1).
@@ -58,39 +56,17 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	add_child(UIKit.top_shade())
 	var top := VBoxContainer.new()
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	top.offset_top = 24 + Touch.insets(get_viewport()).y
-	top.add_theme_constant_override("separation", 8)
+	top.offset_top = 14 + Touch.insets(get_viewport()).y
+	top.add_theme_constant_override("separation", -4)
 	add_child(top)
-	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", UIKit.board())
-	top.add_child(bar)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 40)
-	bar.add_child(row)
-	_time = _cell(row, "Time", "0.00", 130)
-	if not checks.is_empty():
-		var cell := _time.get_parent()
-		var beside := HBoxContainer.new()
-		beside.add_theme_constant_override("separation", 10)
-		cell.add_child(beside)
-		_time.reparent(beside)
-		_time.custom_minimum_size.x = 110
-		_gap = UIKit.label("", 30, UIKit.CHALK, UIKit.HEAD)
-		_gap.custom_minimum_size.x = 60
-		beside.add_child(_gap)
-	if not quiet:
-		_cell(row, "Allowed", str(_allowed), 70).add_theme_color_override("font_color", Color(UIKit.CHALK, 0.65))
-	if _leader > 0.0 or not to_beat.is_empty():
-		_cell(row, "To beat", to_beat if not to_beat.is_empty() else UIKit.clock(_leader), 110).add_theme_color_override("font_color", UIKit.YELLOW)
-	_faults = _cell(row, "Faults", "0", 80)
-	_fence = _cell(row, "Next fence", "1", 100)
-	# The jump-off is the clock and the time to beat, until there is a fault to show.
 	if quiet:
-		_faults.get_parent().visible = false
-		_fence.get_parent().visible = false
+		_clock_only(top)
+	else:
+		_whole_board(top)
 
 	# One pip for each obstacle: empty, cleared or faulted.
 	var pips := HBoxContainer.new()
@@ -100,36 +76,33 @@ func _ready() -> void:
 	top.add_child(pips)
 	for i in _fences:
 		var pip := Panel.new()
-		pip.custom_minimum_size = Vector2(26, 8)
+		pip.custom_minimum_size = Vector2(26, 5)
 		pips.add_child(pip)
 		_pips.append(pip)
-		_paint(i + 1, Color(UIKit.INK, 0.6))
+		_paint(i + 1, Color(UIKit.INK, 0.28))
 
-	_notice = UIKit.label("", 40, UIKit.CHALK, UIKit.HEAD)
+	_notice = UIKit.label("", 32, UIKit.CHALK, UIKit.TYPE_BOLD)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_notice.offset_top = 160
-	_outline(_notice)
+	_notice.offset_top = 172
 	_notice.modulate.a = 0
 	add_child(_notice)
 
-	# The verdict sits on its own dark plate, sized to its words.
 	_verdict = PanelContainer.new()
 	_verdict.add_theme_stylebox_override("panel", UIKit.board(0.86))
 	_verdict.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_verdict.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_verdict.offset_top = 150 + Touch.insets(get_viewport()).y
+	_verdict.offset_top = 190 + Touch.insets(get_viewport()).y
 	_verdict.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_verdict.modulate.a = 0
 	add_child(_verdict)
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", -6)
 	_verdict.add_child(lines)
-	_word = UIKit.label("", 64, UIKit.CHALK, UIKit.HEAD)
-	_detail = UIKit.label("", 30, UIKit.CHALK, UIKit.HEAD)
+	_word = UIKit.label("", 58, UIKit.CHALK, UIKit.HEAD)
+	_detail = UIKit.label("", 28, UIKit.CHALK, UIKit.TYPE_BOLD)
 	for node: Label in [_word, _detail]:
 		node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_outline(node)
 		lines.add_child(node)
 
 	if not _state:
@@ -153,6 +126,50 @@ func _ready() -> void:
 	flash("The bell")
 
 
+## Against the clock: the clock, and under it what stands. The rest shows when there is some.
+func _clock_only(top: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 18)
+	top.add_child(row)
+	# Either side as wide as the other, so that the clock keeps still.
+	_faults = _cell(row, "", "", 150)
+	_faults.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_faults.add_theme_font_size_override("font_size", 40)
+	_time = UIKit.label("0.00", 84, UIKit.CHALK, UIKit.HEAD)
+	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_time.custom_minimum_size.x = 230
+	row.add_child(_time)
+	_gap = _cell(row, "", "", 150)
+	_gap.add_theme_font_size_override("font_size", 40)
+	for side: Label in [_faults, _gap]:
+		side.get_parent().size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_fence = UIKit.label("", 1)
+	_fence.visible = false
+	add_child(_fence)
+	if not to_beat.is_empty():
+		var stands := UIKit.label(to_beat, 38, UIKit.INK, UIKit.TYPE_BOLD)
+		stands.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		top.add_child(stands)
+		# Said in words as she goes in; the figure stays when the words have gone.
+		stands.modulate.a = 0.0
+		var come := create_tween()
+		come.tween_interval(4.0)
+		come.tween_property(stands, "modulate:a", 1.0, 0.4)
+
+
+func _whole_board(top: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 36)
+	top.add_child(row)
+	_time = _cell(row, "Time", "0.00", 130)
+	_cell(row, "Allowed", str(_allowed), 70).add_theme_color_override("font_color", UIKit.PENCIL)
+	if _leader > 0.0:
+		_cell(row, "To beat", UIKit.clock(_leader), 110)
+	_faults = _cell(row, "Faults", "0", 80)
+	_fence = _cell(row, "Next fence", "1", 120)
+
+
 func flash(text: String, for_s := 1.8) -> void:
 	_notice.text = text
 	_notice.modulate.a = 1.0
@@ -166,7 +183,7 @@ func flash(text: String, for_s := 1.8) -> void:
 
 ## The passing line sits under the big word while that is up, not behind it.
 func _clear_of_verdict() -> void:
-	var top := 160.0
+	var top := 118.0
 	if _verdict.modulate.a > 0.0:
 		top = _verdict.offset_top + _verdict.get_combined_minimum_size().y + 6.0
 	_notice.offset_bottom += top - _notice.offset_top
@@ -199,8 +216,7 @@ func _on_time(seconds: float) -> void:
 
 
 func _on_faults(total: int) -> void:
-	_faults.text = str(total)
-	_faults.get_parent().visible = total > 0 or not quiet
+	_faults.text = ("%d" % total if total else "") if quiet else str(total)
 	_faults.add_theme_color_override("font_color", UIKit.FAULT if total > 0 else UIKit.CHALK)
 	if total > _shown_faults:
 		_streak = 0
@@ -226,10 +242,10 @@ func _on_jump(result: Dictionary) -> void:
 	elif result.get("rail_down", false) or _down.has(_last_number):
 		# Already called by _on_fence_down; only the gap is still to give.
 		if checks.has(_last_number) and _state and _gap:
-			_gap.text = "%+.1f" % (_state.time - checks[_last_number])
+			_show_gap()
 	else:
 		_streak += 1
-		_paint(_last_number, UIKit.YELLOW)
+		_paint(_last_number, UIKit.INK)
 		# The stand joins in for a run of clear fences, and at the last one.
 		if _streak == 3:
 			get_tree().call_group("arena_life", "excite", 0.35)
@@ -238,7 +254,7 @@ func _on_jump(result: Dictionary) -> void:
 		# The jump-off says nothing here: the mark, the gap and the crowd do.
 		if quiet:
 			if checks.has(_last_number) and _state and _gap:
-				_gap.text = "%+.1f" % (_state.time - checks[_last_number])
+				_show_gap()
 			return
 		var split := _split(_last_number)
 		var detail := "%d in a row" % _streak if _streak > 1 else ""
@@ -251,10 +267,17 @@ func _on_jump(result: Dictionary) -> void:
 		var word: String = WORDS.get(quality, "Clear")
 		if not result.get("asked", true):
 			word = "She went on her own"
-		_shout(word, detail, GOLD if quality == "perfect" else UIKit.CHALK, colour)
+		_shout(word, detail, UIKit.CHALK, colour)
 		# The bell climbs with the run of clear fences.
 		var pitch := 659.25 * pow(2.0, mini(_streak - 1, 8) / 12.0)
 		Chime.play(self, [pitch, pitch * 1.5] if quality == "perfect" else [pitch])
+
+
+## White when you are up on them, red when you are down.
+func _show_gap() -> void:
+	var gap: float = _state.time - checks[_last_number]
+	_gap.text = "%+.1f" % gap
+	_gap.add_theme_color_override("font_color", UIKit.INK if gap <= 0.0 else UIKit.FAULT)
 
 
 func _on_fence_down(number: int) -> void:
@@ -283,23 +306,16 @@ func _paint(number: int, colour: Color) -> void:
 		return
 	var box := StyleBoxFlat.new()
 	box.bg_color = colour
-	box.border_color = Color(UIKit.CHALK, 0.7)
-	box.set_border_width_all(1)
 	_pips[number - 1].add_theme_stylebox_override("panel", box)
-
-
-func _outline(node: Label) -> void:
-	node.add_theme_color_override("font_outline_color", Color(UIKit.INK, 0.9))
-	node.add_theme_constant_override("outline_size", 12)
 
 
 func _cell(row: HBoxContainer, title: String, value: String, width: float) -> Label:
 	var cell := VBoxContainer.new()
 	cell.add_theme_constant_override("separation", -4)
 	cell.custom_minimum_size.x = width
-	cell.add_child(UIKit.caption(title, Color(UIKit.CHALK, 0.8)))
-	# Barlow's default figures are proportional; fix the cell width instead.
-	var number := UIKit.label(value, 46, UIKit.CHALK, UIKit.HEAD)
+	if title:
+		cell.add_child(UIKit.caption(title))
+	var number := UIKit.label(value, 42, UIKit.CHALK, UIKit.HEAD)
 	cell.add_child(number)
 	row.add_child(cell)
 	return number

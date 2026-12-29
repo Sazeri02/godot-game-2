@@ -20,7 +20,7 @@ func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_cover = PanelContainer.new()
-	_cover.add_theme_stylebox_override("panel", UIKit.board())
+	_cover.add_theme_stylebox_override("panel", _plain())
 	_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var words := UIKit.label("Turn your phone sideways", 80, UIKit.CHALK, UIKit.HEAD)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -31,6 +31,12 @@ func _ready() -> void:
 	add_child(_cover)
 	get_window().size_changed.connect(_fit)
 	_fit()
+
+
+static func _plain() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = UIKit.DARK
+	return box
 
 
 ## A finger anywhere, menus included, means keys are no use to this rider.

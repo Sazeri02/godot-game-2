@@ -24,10 +24,12 @@ const FreeRide := preload("res://ui/screens/free_ride.gd")
 const Phone := preload("res://ui/phone.gd")
 const HorsesScreen := preload("res://ui/screens/horses_screen.gd")
 const PracticeScreen := preload("res://ui/screens/practice_screen.gd")
-const OpeningCard := preload("res://ui/screens/opening_card.gd")
+const RailFilm := preload("res://ui/rail_film.gd")
+const FirstGo := preload("res://ui/screens/first_go.gd")
+const Photographer := preload("res://ui/share/photographer.gd")
 const FirstDay := preload("res://ui/screens/first_day.gd")
 const Jumpoff := preload("res://ui/jumpoff.gd")
-const JumpoffCard := preload("res://ui/screens/jumpoff_card.gd")
+const RoundPicture := preload("res://ui/screens/round_picture.gd")
 const Catch := preload("res://ui/catch_ride.gd")
 const CatchCard := preload("res://ui/screens/catch_card.gd")
 const WarmUp := preload("res://ui/screens/warm_up.gd")
@@ -58,6 +60,7 @@ var _orbit := 0.6
 var _walking := false
 ## On the title screen a horse and rider stand in the ring.
 var _portrait := false
+var _stand_z := 14.0
 var _drift := 0.0
 ## The other riders in the round being ridden.
 var _field: Array = []
@@ -81,10 +84,8 @@ func _ready() -> void:
 	add_child(Phone.new())
 	if not Challenge.arrived().is_empty():
 		show_challenge(Challenge.arrived())
-	elif Partnership.opening_done():
-		show_title()
 	else:
-		show_opening()
+		show_title()
 
 
 func _process(delta: float) -> void:
@@ -94,8 +95,8 @@ func _process(delta: float) -> void:
 			# A slow drift, a few metres across and back.
 			_drift += delta
 			var aside := Vector3(sin(_drift * 0.07) * 1.5, 0, 0)
-			_camera.position = Vector3(-3.6, 1.35, 20.6) + aside
-			_camera.look_at(Vector3(-4.0, 1.62, 14) + aside)
+			_camera.position = Vector3(-3.6, 1.35, _stand_z + 6.6) + aside
+			_camera.look_at(Vector3(-4.0, 1.62, _stand_z) + aside)
 		elif _walking:
 			_camera.position = Vector3(sin(_orbit * 0.6) * 10.0, 62.0, 33.0)
 			_camera.look_at(Vector3(0, 0, 2))
@@ -110,18 +111,6 @@ func _fade_in(node: Node) -> void:
 	if control:
 		control.modulate.a = 0.0
 		control.create_tween().tween_property(control, "modulate:a", 1.0, 0.22)
-
-
-func show_opening() -> void:
-	course = CourseData.new()
-	_load_arena()
-	_stand_horse(HorseRoster.BRAMBLE)
-	var card := OpeningCard.new()
-	card.ride_pressed.connect(start_first_day)
-	card.skip_pressed.connect(func() -> void:
-		Partnership.finish_opening()
-		show_title())
-	_ui.add_child(card)
 
 
 func start_first_day() -> void:
@@ -164,11 +153,23 @@ func _end_first_day() -> void:
 func show_title() -> void:
 	RidingHelp.apply()
 	Catch.id = &""
-	course = CourseData.new()
+	var kept := RailFilm.read()
+	var ride := RailFilm.ride_in(kept)
+	course = CourseData.from_dict(JSON.parse_string(kept.course)) if ride else Jumpoff.course()
 	_load_arena()
-	_stand_horse(HorseRoster.BRAMBLE)
+	if ride:
+		HorseRoster.chosen = HorseRoster.BRAMBLE
+		Partnership.saddle_up(false)
+		_spawn_horse(true)
+		var film := RailFilm.new()
+		arena.add_child(film)
+		film.start.call_deferred(ride)
+	else:
+		_stand_horse(HorseRoster.BRAMBLE)
 	var title := TitleScreen.new()
-	title.jumpoff_pressed.connect(show_jumpoff)
+	title.race = has_method("show_race")
+	title.ride_pressed.connect(show_jumpoff)
+	title.race_pressed.connect(func() -> void: call("show_race"))
 	title.catch_pressed.connect(show_catch)
 	title.practice_pressed.connect(show_practice)
 	title.horses_pressed.connect(show_horses)
@@ -189,14 +190,17 @@ func show_horses() -> void:
 			show_jumpoff()
 		else:
 			show_catch(id))
-	screen.story_pressed.connect(show_opening)
+	screen.story_pressed.connect(start_first_day)
 	screen.back_pressed.connect(show_title)
 	_ui.add_child(screen)
 
 
 func show_practice() -> void:
-	course = CourseData.new()
+	course = Jumpoff.course()
+	course.fences = []
 	_load_arena()
+	for gate: String in ["Start", "Finish"]:
+		(arena.get_node("Course/" + gate) as Node3D).visible = false
 	_stand_horse(Career.horse())
 	var practice := PracticeScreen.new()
 	practice.free_pressed.connect(show_free_ride)
@@ -261,18 +265,11 @@ func start_warm_up() -> void:
 	_canter(horse)
 
 
-## The start list, with the ring behind it.
+## Straight into the ring, cantering. Who leads is said on the way to the first fence.
 func show_jumpoff() -> void:
-	RidingHelp.apply()
 	course = Jumpoff.course()
-	_load_arena()
-	_walking = true
 	_order = Jumpoff.draw()
-	var card := JumpoffCard.new()
-	card.order = _order
-	card.go_pressed.connect(start_round)
-	card.menu_pressed.connect(show_title)
-	_ui.add_child(card)
+	start_round()
 
 
 ## Straight back in: the same ring, the fences up, the horse already cantering.
@@ -341,7 +338,7 @@ func _offer_send(card: Control, result: Dictionary) -> void:
 	var on := Catch.id if Catch.id else HorseRoster.BRAMBLE
 	# As this round was ridden: the setting may have been changed since.
 	var easier := not (_horse as HorseController).body
-	var send := UIKit.button("Send it back to %s" % to if to else "Send this round")
+	var send := UIKit.button("Send it back to %s" % to if to else "Send it to a friend")
 	send.pressed.connect(func() -> void:
 		var sending := SendCard.new()
 		sending.entry = {"name": "", "horse": Challenge.horse_name(on), "horse_id": on, "easier": easier,
@@ -412,8 +409,17 @@ func _finish_jumpoff(result: Dictionary, state: RoundState) -> void:
 	await get_tree().create_timer(1.1).timeout
 	if not is_instance_valid(state) or state.phase != RoundState.Phase.FINISHED:
 		return
+	var room := get_viewport().get_visible_rect().size
+	var photographer := Photographer.new()
+	add_child(photographer)
+	var picture: Image = await photographer.take(state.recording, _horse as HorseController, course.ring,
+		Vector2i(roundi(900.0 * room.x / room.y), 900), 1.5)
+	photographer.queue_free()
+	if not is_instance_valid(state) or state.phase != RoundState.Phase.FINISHED:
+		return
 	_clear_ui()
-	var card := JumpoffCard.new()
+	var card := RoundPicture.new()
+	card.picture = picture
 	card.order = _order
 	card.result = result
 	card.legs_before = legs
@@ -464,7 +470,8 @@ func show_rosettes() -> void:
 ## The player's horse, in the player's outfit, behind the menu.
 func _stand_horse(horse: StringName) -> void:
 	var model := (load(MODEL_PATH) as PackedScene).instantiate() as HorseModel
-	model.position = Vector3(-2.6, 0, 14)
+	_stand_z = 3.0 if course.venue == "evening" else 14.0
+	model.position = Vector3(-2.6, 0, _stand_z)
 	model.rotation_degrees.y = -68
 	arena.add_child(model)
 	model.wear(horse)
@@ -705,6 +712,11 @@ func _ring_hud(state: RoundState, horse: Node3D, allowed := 0.0, leader := 0.0, 
 		_ui.add_child(gauge)
 		_ui.move_child(gauge, 1)
 	# In the jump-off the arrow goes once the course is known.
+	if horse and _is_jumpoff():
+		var told := FirstGo.new()
+		told.horse = horse as HorseController
+		told.judge = state
+		_ui.add_child(told)
 	if horse and (not _is_jumpoff() or Jumpoff.best() == 0.0):
 		var marker := NextMarker.new()
 		marker.horse = horse as HorseController
@@ -951,7 +963,7 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is JumpoffCard and c.result.is_empty() or c is CatchCard or c is WarmUp or c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom or c is HorsesScreen or c is SendCard or c is ChallengeCard):
+			func(c: Node) -> bool: return c is CatchCard or c is WarmUp or c is TitleScreen or c is PracticeScreen or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom or c is HorsesScreen or c is SendCard or c is ChallengeCard):
 		get_viewport().set_input_as_handled()
 		if _is_jumpoff():
 			_again()
@@ -1015,7 +1027,7 @@ func _draw_track() -> void:
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
 		label.modulate = UIKit.INK
-		label.outline_modulate = UIKit.CHALK
+		label.outline_modulate = UIKit.DARK
 		label.outline_size = 24
 		label.position = fence.position + Vector3(0, 3.6, 0)
 		arena.add_child(label)
