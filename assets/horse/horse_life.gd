@@ -10,10 +10,10 @@ const ARM: Array[String] = ["Rider_upperarm_r", "Rider_lowerarm_r", "Rider_hand_
 const RIDER_BACK: Array[String] = ["Rider_spine_01", "Rider_spine_02", "Rider_spine_03"]
 const LOWER_NECK := "DEF-neck_02"
 ## Where the hand lands, on the right of the neck in front of the withers.
-const PAT_SPOT := Vector3(0.14, 1.60, -0.72)
+const PAT_SPOT := Vector3(0.148, 1.58, -0.72)
 ## Where a stroke starts, behind the ears, measured on the bone in the middle of the neck.
 const CREST_BONE := "DEF-neck_04"
-const CREST_SPOT := Vector3(0.105, 1.86, -0.98)
+const CREST_SPOT := Vector3(0.085, 1.82, -0.98)
 const PAT_TIME := 1.7
 ## Seconds of hard work to a full sweat, and of rest until the breath is quiet again.
 const SWEAT_TIME := 32.0
