@@ -124,6 +124,8 @@ var _spawn: Transform3D
 var _visual: HorseVisual
 ## The partnership this horse is ridden in, or null.
 var bond: Bond
+## What is particular about a horse that belongs to somebody else, or null.
+var ways: HorseWays
 var _since_pat := INF
 ## Her body and the rider's, when nothing is done for them. Null in all other riding.
 var body: HorseBody
@@ -148,11 +150,14 @@ func _ready() -> void:
 	add_to_group(&"player_horse")
 	if tuning == null:
 		tuning = HorseTuning.new()
-	tuning = HorseRoster.tuning(HorseRoster.chosen, tuning)
+	ways = HorseWays.current
+	tuning = HorseRoster.tuning(HorseRoster.chosen, tuning) if ways == null else ways.fit(tuning)
 	bond = Bond.current
 	if bond != null:
 		bond.racing = hot
 		bond.begin_round()
+	if ways != null:
+		ways.begin_round()
 	_give_a_body()
 	_spawn = global_transform
 	floor_snap_length = 0.35
@@ -218,6 +223,8 @@ func respawn(at: Variant = null) -> void:
 	approach = null
 	if bond != null:
 		bond.begin_round()
+	if ways != null:
+		ways.begin_round()
 	pose = HorsePose.new()
 	if hot:
 		# Nobody waits for a horse to pick up canter before every try.
@@ -235,7 +242,7 @@ func respawn(at: Variant = null) -> void:
 ## Is there nothing between the rider and the horse? Then she is a body with weight, and only hands, legs
 ## and seat move her.
 func is_ridden() -> bool:
-	return hot and not easy
+	return hot and (not easy or ways != null)
 
 
 ## Never in the middle of a round: `easy` counts from the next one.
@@ -418,14 +425,22 @@ func _ride_the_body(delta: float) -> void:
 	var locks := 0.0
 	if approach != null and absf(_aid_steer) < 0.1 and not approach.backwards:
 		locks = _line_help() * lerpf(tuning.locks_on.x, tuning.locks_on.y, bond.trust if bond != null else 0.5) * (1.0 - unsure)
+	if ways != null and ways.feel(approach, _aid_steer, asked, speed, delta):
+		felt.emit(&"against", 1.0)
 	_body_time += delta
 	while _body_time > HorseBody.DT * 0.5:
 		_body_time -= HorseBody.DT
 		body.strength = tuning.own_strength
 		body.supple = 1.0 - 0.3 * rush
 		body.forward = tuning.own_forward + 0.8 * rush - 1.3 * unsure
+		if ways != null:
+			body.strength += ways.strength
+			body.forward += ways.forward
 		# Folded for a jump that is not there yet, the rider lies on her neck.
 		_aids.give(body, -_aid_steer - locks, asked, float(_jump_armed) * clampf(_armed_for / 0.25, 0.0, 1.0))
+		if ways != null:
+			for i in 2:
+				body.leg[i] *= 1.0 - ways.deaf
 		body.step()
 		gone += body.rate * body.hurry * HorseBody.DT
 		round -= body.turn * HorseBody.DT
@@ -450,6 +465,8 @@ func _ride_the_body(delta: float) -> void:
 	if bond != null:
 		var at_fence := worry_ahead != null and worry_ahead.fence.node == bond.source
 		_yaw_rate += bond.drift(worry_ahead.lateral if at_fence else 0.0, at_fence)
+	if ways != null:
+		_yaw_rate += ways.pull
 	rotate_y(_yaw_rate * delta)
 	slide = atan2(body.drift, maxf(speed, 1.5))
 	if absf(slide) > tuning.slide_limit:
@@ -1111,6 +1128,8 @@ func _land() -> void:
 	_just_landed = true
 	pose.since_landing = 0.0
 	landed.emit(impact)
+	if ways != null:
+		ways.landed()
 	if pose.stumble > 0.15:
 		stumbled.emit(minf(pose.stumble, 1.0))
 	if body != null:
@@ -1250,6 +1269,10 @@ func _update_pose(delta: float) -> void:
 		pose.stumble = move_toward(pose.stumble, 0.0, delta / tuning.stumble_time)
 	if bond != null:
 		_update_mind(delta)
+	elif ways != null:
+		var smooth := 1.0 - exp(-7.0 * delta)
+		pose.ears = lerpf(pose.ears, ways.ears, smooth)
+		pose.attention = lerpf(pose.attention, ways.nose, smooth)
 	pose.turn = _steer
 	pose.look = lerpf(pose.look, _bearing_to_next(), 1.0 - exp(-6.0 * delta))
 	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.6

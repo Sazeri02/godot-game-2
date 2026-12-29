@@ -50,6 +50,7 @@ func _run() -> void:
 	await _test_hand()
 	await _test_against_the_clock()
 	await _test_a_body_to_ride()
+	await _test_strange_horses()
 	await _test_full_course()
 	await _test_from_the_menu()
 	if "--report" in OS.get_cmdline_user_args():
@@ -1101,3 +1102,48 @@ func _report() -> void:
 				clear += int(not _jumps[0]["rail_down"])
 				kinds[_jumps[0]["quality"]] = kinds.get(_jumps[0]["quality"], 0) + 1
 			print("  %.2f/%.2f %-8s clear %d of 24  %s" % [f.x, f.y, style, clear, kinds])
+
+
+## Two horses that belong to other people, each with something to find out.
+func _test_strange_horses() -> void:
+	# The same leg every stride that suits Bramble sends Stan to sleep, and one leg wakes him.
+	var push := {}
+	for nagging: bool in [true, false]:
+		HorseWays.borrow(HorseRoster.JUNIPER)
+		await _new_strange_world([])
+		if nagging:
+			await _leg_at(0.48, 8.0)
+		else:
+			for i in 2:
+				await _ride_for(0.15, 0.0, 1.0)
+				await _ride_for(3.8, 0.0, 0.0)
+		push[nagging] = _horse.body.push
+	_check(push[false] > push[true] + 0.4, "Stan is better left alone than kicked %s" % push)
+
+	# Dolly drifts left on her own, and goes the other way if she is hauled back.
+	var ends := {}
+	for rein: float in [0.0, -0.8]:
+		HorseWays.borrow(HorseRoster.COMET)
+		await _new_strange_world([_fence(1, Vector3(0, 0, -30), 1.0)])
+		while _horse.distance_to_takeoff > 9.0:
+			_horse.ride(0.0, 0.0)
+			await physics_frame
+		var from := _horse.global_position.x
+		ends[rein] = [from, _horse.ways.swung]
+		await _ride_for(0.6, rein, 0.0)
+		ends[rein] = [from, _horse.ways.swung]
+	_check(ends[0.0][0] < -0.05, "Dolly goes left if nobody minds it %s" % ends)
+	_check(ends[0.0][1] == 0 and ends[-0.8][1] == 1, "she swings when she is pulled about %s" % ends)
+
+	HorseWays.none()
+	await _new_strange_world([])
+	_check(_horse.ways == null, "no other horse has their ways")
+
+
+## The horse takes on her ways as she comes into the world, so she has to do that again.
+func _new_strange_world(fences: Array) -> void:
+	await _new_world(fences, true)
+	_horse.ways = HorseWays.current
+	var plain := HorseTuning.new()
+	_horse.tuning = _horse.ways.fit(plain) if _horse.ways else plain
+	_horse.respawn()

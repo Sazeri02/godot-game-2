@@ -7,6 +7,7 @@ signal go_pressed
 signal menu_pressed
 
 const Jumpoff := preload("res://ui/jumpoff.gd")
+const Catch := preload("res://ui/catch_ride.gd")
 const RidingHelp := preload("res://ui/riding_help.gd")
 const Stamp := preload("res://ui/stamp.gd")
 const Touch := preload("res://ui/touch.gd")
@@ -21,6 +22,8 @@ var result: Dictionary = {}
 ## Your best before this round, to say whether it was beaten.
 var legs_before: Array = []
 var best_before := 0.0
+## What the owner of a borrowed horse says at the gate.
+var owner_says := ""
 var _controls: Label
 var _head: Label
 var _line: Label
@@ -62,11 +65,15 @@ func _ready() -> void:
 	if after:
 		_lost = UIKit.label("", 24, UIKit.BIRO, UIKit.HAND)
 		column.add_child(_lost)
+		if owner_says:
+			column.add_child(UIKit.label("%s: %s" % [Catch.about().from.get_slice(",", 0), owner_says], 23, UIKit.INK, UIKit.TYPE_BOLD))
 		_write_you(you)
 		_say(you)
 	else:
 		var level := "Class %d of %d" % [Jumpoff.level() + 1, Jumpoff.CLASSES.size()]
 		_line.text = level + (", %d won running" % Jumpoff.run() if Jumpoff.run() > 1 else "")
+		if Catch.id:
+			_line.text = "On %s, for %s" % [Catch.about().name, Catch.about().from.get_slice(",", 0)]
 		if Jumpoff.best() > 0.0:
 			column.add_child(UIKit.label("Your best clear: %s" % UIKit.clock(Jumpoff.best()), 24, UIKit.BIRO, UIKit.HAND))
 		if (HorseController as Script).get_script_property_list().any(
@@ -106,6 +113,10 @@ func _process(_delta: float) -> void:
 
 
 func _how() -> String:
+	if Catch.id:
+		# How much leg is for the rider to have found out.
+		return "Thumb up is your leg, down sits up. Tap Jump." if Touch.in_use() \
+			else "W is your leg, S sits up. A and D steer, Space to jump."
 	if not RidingHelp.easier():
 		if Touch.in_use():
 			return "Thumb up is your leg. Short nudges, don't hold it.\nDown sits her up, then let go. Tap Jump to jump."

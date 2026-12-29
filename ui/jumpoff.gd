@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Career := preload("res://ui/career.gd")
+const Catch := preload("res://ui/catch_ride.gd")
 const COURSE_PATH := "res://levels/courses/jumpoff.json"
 const ROUNDS_PATH := "res://levels/courses/rounds/%s.json"
 ## Goes up when a fence moves or the riding changes, so times are never set
@@ -49,16 +50,22 @@ static func course() -> CourseData:
 
 ## Which class you are in, from 0.
 static func level() -> int:
+	if Catch.id:
+		return 0
 	return clampi(int(Career._load().get_value("jumpoff", "beaten", 0)), 0, CLASSES.size() - 1)
 
 
 ## Classes won one after the other, up to now.
 static func run() -> int:
+	if Catch.id:
+		return 0
 	return int(Career._load().get_value("jumpoff", "run", 0))
 
 
-## Easier riding has times of its own.
+## Easier riding has times of its own, and so has every borrowed horse.
 static func _kept(what: String) -> String:
+	if Catch.id:
+		return "%s_%d_%s" % [what, VERSION, Catch.id]
 	return "%s_%d%s" % [what, VERSION, "_easier" if HorseController.easy else ""]
 
 
@@ -82,7 +89,8 @@ static func draw(at_level := level()) -> Array:
 	if not guest.is_empty():
 		# Five rows is what a phone has room for.
 		order.pop_back()
-	var you := {"you": true, "name": "You", "horse": "Bramble"}
+	var you := {"you": true, "name": "You", "horse": Catch.about().get("name", "Bramble"),
+		"horse_id": Catch.id if Catch.id else HorseRoster.BRAMBLE}
 	# The first time you go last and know what you have to do.
 	var place := order.size() if at_level == 0 and best() == 0.0 else randi_range(0, order.size())
 	order.insert(place, you)
@@ -188,8 +196,10 @@ static func record(result: Dictionary, order: Array) -> void:
 	var file := Career._load()
 	var others := order.filter(func(e: Dictionary) -> bool: return not e.has("you"))
 	var won: bool = not is_out(result) and place(result, others) == 1
-	file.set_value("jumpoff", "run", run() + 1 if won else 0)
-	if won:
+	# A class on somebody else's horse is theirs. It moves nothing of yours.
+	if not Catch.id:
+		file.set_value("jumpoff", "run", run() + 1 if won else 0)
+	if won and not Catch.id:
 		file.set_value("jumpoff", "beaten", mini(level() + 1, CLASSES.size() - 1))
 	if result.get("clear", false):
 		if best() == 0.0 or result.time < best():
@@ -207,6 +217,8 @@ static func record(result: Dictionary, order: Array) -> void:
 
 ## Walking out of a class part way loses it.
 static func retire() -> void:
+	if Catch.id:
+		return
 	var file := Career._load()
 	file.set_value("jumpoff", "run", 0)
 	file.save(Career.save_path)

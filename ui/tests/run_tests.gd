@@ -27,6 +27,23 @@ func _initialize() -> void:
 	check(Challenge.clean_name("  <b>[url=x]Dana[/url]\n") == "burlxDanaurl", "no markup in a name: " + Challenge.clean_name("  <b>[url=x]Dana[/url]\n"))
 	check(Challenge.clean_name("A".repeat(50)).length() == Challenge.NAME_LENGTH, "names are cut")
 	check(not Challenge.write({"name": "x", "faults": 0, "time": 30.0}, 1).is_empty(), "splits are optional")
+	# A class on somebody else's horse leaves your own record alone.
+	var Career := load("res://ui/career.gd")
+	Career.save_path = "user://ui_test_career.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
+	var Jumpoff := load("res://ui/jumpoff.gd")
+	var Catch := load("res://ui/catch_ride.gd")
+	var won := {"faults": 0, "time": 1.0, "clear": true, "eliminated": false, "splits": []}
+	for id: StringName in Catch.HORSES:
+		Catch.id = id
+		var order: Array = Jumpoff.draw()
+		var you: Dictionary = order[Jumpoff.place_of_you(order)]
+		check(you.horse_id == id and you.horse == Catch.HORSES[id].name, "you are drawn on %s" % id)
+		Jumpoff.record(won, order)
+		check(Jumpoff.best() == 1.0, "%s has a best time" % id)
+	Catch.id = &""
+	check(Jumpoff.best() == 0.0 and Jumpoff.level() == 0 and Jumpoff.run() == 0, "Bramble's record is untouched")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
 	print("ui: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	quit(1 if _failed else 0)
 
