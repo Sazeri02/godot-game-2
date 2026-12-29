@@ -75,7 +75,7 @@ Landscape only. Controls keep clear of the notch and home bar, and fade while no
 - At working canter the clean window around the ideal spot is about -0.8 to +0.9 m for a 1.35 m vertical and -0.55 to +0.9 m for an oxer.
 - **Refusal:** a takeoff far too long, a very crooked approach or too little speed for the fence.
 - **Run-out** if the horse passes the line of the fence outside its wings.
-- **Fall**: not in version 1. A very bad jump knocks the fence down or is refused.
+- **Fall**: in the ring only. Going through the rails, pecking on landing, a stop at pace or a turn too sharp for a loose seat puts the rider on the floor and ends the round. The horse is never hurt. One press and you are back at the start.
 - The rider can ask for a slight turn in the air.
 
 ### Riding help

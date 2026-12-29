@@ -19,7 +19,7 @@ func apply_pose(_pose: HorsePose, _delta: float) -> void:
 
 
 ## The rider comes off, with this speed and spin in the world.
-func throw_rider(_velocity: Vector3, _spin: Vector3, _ground: Variant = null) -> void:
+func throw_rider(_velocity: Vector3, _spin: Vector3, _ground: Variant = null, _walls: Array[Plane] = []) -> void:
 	pass
 
 

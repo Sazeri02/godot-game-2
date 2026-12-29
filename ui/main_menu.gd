@@ -361,7 +361,7 @@ func _offer_send(card: Control, result: Dictionary) -> void:
 func _back_on(state: RoundState) -> void:
 	_getting_up = 0.0
 	if is_instance_valid(_hud):
-		_hud.flash("You're off. %s" % ("Tap" if Touch.in_use() else "Space") + " to get back on", 2.6)
+		_hud.off(("Tap" if Touch.in_use() else "Space") + " to get back on")
 	while is_instance_valid(state) and state.phase == RoundState.Phase.FINISHED and _getting_up >= 0.0:
 		await get_tree().process_frame
 		if not get_tree().paused:

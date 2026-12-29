@@ -179,6 +179,7 @@ func _draw_pose(pose: HorsePose, delta: float) -> void:
 	_model.live(pose, delta)
 	if not _throw.is_empty():
 		_tumble = RiderTumble.new()
+		_tumble.walls = _throw[3]
 		_tumble.start(_skeleton, _throw[0], _throw[1], global_position.y if _throw[2] == null else _throw[2])
 		_throw = []
 		_model.drop_reins(true)
@@ -202,8 +203,8 @@ func _slip(pose: HorsePose) -> void:
 	_turn_bone(bone, global_basis.x, -0.3 * absf(off))
 
 
-func throw_rider(velocity: Vector3, spin: Vector3, ground: Variant = null) -> void:
-	_throw = [velocity, spin, ground]
+func throw_rider(velocity: Vector3, spin: Vector3, ground: Variant = null, walls: Array[Plane] = []) -> void:
+	_throw = [velocity, spin, ground, walls]
 
 
 func mount_rider() -> void:

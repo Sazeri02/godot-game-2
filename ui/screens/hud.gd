@@ -181,6 +181,12 @@ func flash(text: String, for_s := 1.8) -> void:
 	_tween.tween_property(_notice, "modulate:a", 0.0, 0.6)
 
 
+## The rider is on the floor. Nothing else is worth reading then.
+func off(back_on: String) -> void:
+	_notice.modulate.a = 0.0
+	_shout("You're off", back_on, BEHIND, UIKit.CHALK, 4.0)
+
+
 ## The passing line sits under the big word while that is up, not behind it.
 func _clear_of_verdict() -> void:
 	var top := 118.0
@@ -191,7 +197,7 @@ func _clear_of_verdict() -> void:
 
 
 ## The big word after a fence, with a smaller line under it.
-func _shout(word: String, detail: String, colour: Color, detail_colour := UIKit.CHALK) -> void:
+func _shout(word: String, detail: String, colour: Color, detail_colour := UIKit.CHALK, for_s := 1.1) -> void:
 	_word.text = word
 	_word.add_theme_color_override("font_color", colour)
 	_detail.text = detail
@@ -206,7 +212,7 @@ func _shout(word: String, detail: String, colour: Color, detail_colour := UIKit.
 		_pop.kill()
 	_pop = create_tween()
 	_pop.tween_property(_verdict, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_pop.tween_interval(1.1)
+	_pop.tween_interval(for_s)
 	_pop.tween_property(_verdict, "modulate:a", 0.0, 0.35)
 
 

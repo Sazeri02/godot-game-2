@@ -20,6 +20,8 @@ const STEP := 1.0 / 120.0
 const SITS_UP_AFTER := 1.5
 
 var age := 0.0
+## Boards she may roll up against but not through, facing the ring.
+var walls: Array[Plane] = []
 
 var _skeleton: Skeleton3D
 var _at := PackedVector3Array()
@@ -120,6 +122,10 @@ func _step() -> void:
 				_at[pair[1]] -= share
 		for i in _at.size():
 			_at[i].y = maxf(_at[i].y, _ground + THICK[i])
+			for wall in walls:
+				var clear := wall.distance_to(_at[i]) - THICK[i]
+				if clear < 0.0:
+					_at[i] -= wall.normal * clear
 
 
 ## Unhurt: up on the seat of the breeches, knees drawn in, to see where the horse has got to.

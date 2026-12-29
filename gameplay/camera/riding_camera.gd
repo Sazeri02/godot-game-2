@@ -220,6 +220,16 @@ func _watch_the_fall(delta: float) -> void:
 		beside.z = lerpf(beside.z, 2.3, _ease(0.3, delta))
 		spot = _horse.global_transform * beside
 	spot.y = lerpf(spot.y, _horse.global_position.y + 3.1 if _from_here else who.y * 0.25 + 0.75, _ease(0.35, delta))
+	if not _from_here:
+		# Round the horse, not through her.
+		var by := _horse.global_transform.affine_inverse() * spot
+		if absf(by.z) < 2.3 and absf(by.x) < 1.5 and by.y < 2.6:
+			var side := signf((_horse.global_transform.affine_inverse() * who).x)
+			by.x = lerpf(by.x, 1.5 * (side if side != 0.0 else 1.0), _ease(0.07, delta))
+			by.y = lerpf(by.y, 2.6, _ease(0.12, delta))
+			spot = _horse.global_transform * by
+	for wall in _horse.boards:
+		spot += wall.normal * maxf(0.9 - wall.distance_to(spot), 0.0)
 	global_position = _clear_of_walls(who + Vector3.UP * 0.4, spot)
 	_seen = _seen.lerp(who + Vector3.UP * 0.12, _ease(0.1, delta))
 	if global_position.distance_to(_seen) > 0.3:

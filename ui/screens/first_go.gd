@@ -22,6 +22,7 @@ func _ready() -> void:
 	var file := Career._load()
 	var told := int(file.get_value("rider", "told", 0))
 	if told >= ROUNDS:
+		set_process(false)
 		queue_free()
 		return
 	file.set_value("rider", "told", told + 1)

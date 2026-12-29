@@ -86,6 +86,7 @@ var stride_setting := 0.0
 var power := 0.0
 var slide := 0.0
 ## 0..1, how much of the seat is lost. At 1 the rider is off.
+var boards: Array[Plane] = []  ## what stood round the last fall, facing the ring
 var unseated := 0.0
 ## Is the rider holding that setting right now? A shorter stride left alone is not a pull.
 var hand_on := true
@@ -1340,10 +1341,31 @@ func _throw(how: StringName, pace: float) -> void:
 	elif how == &"stopped":
 		over = ahead * maxf(pace, 5.5) * 0.82 + Vector3.UP * 2.7 + left * _slips_to * 0.4
 	if _visual != null:
-		_visual.throw_rider(over, spin, global_position.y)
+		boards = _boards_near()
+		for wall in boards:
+			# She drops short of the boards. Nobody flies into the crowd.
+			var into := -over.dot(wall.normal)
+			var most := maxf(wall.distance_to(global_position) - 0.5, 0.0) / 0.8
+			if into > most:
+				over += wall.normal * (into - most)
+		_visual.throw_rider(over, spin, global_position.y, boards)
 	if bond != null:
 		bond.stumbled(1.0)
 	rider_fell.emit(how)
+
+
+func _boards_near() -> Array[Plane]:
+	var walls: Array[Plane] = []
+	var from := global_position + Vector3.UP * 0.8
+	for i in 8:
+		var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * 9.0, 1, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty() or absf(hit.normal.y) > 0.3:
+			continue
+		var wall := Plane(hit.normal, hit.position)
+		if not walls.any(func(w: Plane) -> bool: return w.is_equal_approx(wall)):
+			walls.append(wall)
+	return walls
 
 
 ## Where the rider lies, or where the saddle is.
