@@ -18,8 +18,12 @@ var _fences := 0
 ## The time to beat, and how far along the track each obstacle stands (0 to 1).
 var _leader := 0.0
 ## Obstacle number to the time to beat there. Where set, the gap stands beside
-## the clock at those fences and clear jumps pass without a word or a chime.
+## the clock at those fences.
 var checks := {}
+## Clear jumps pass without a word or a chime.
+var quiet := false
+## What stands against you, where it is more than a time.
+var to_beat := ""
 var _gap: Label
 var _marks: Array[float] = []
 var _time: Label
@@ -74,16 +78,22 @@ func _ready() -> void:
 		_gap = UIKit.label("", 30, UIKit.CHALK, UIKit.HEAD)
 		_gap.custom_minimum_size.x = 60
 		beside.add_child(_gap)
-	_cell(row, "Allowed", str(_allowed), 70).add_theme_color_override("font_color", Color(UIKit.CHALK, 0.65))
-	if _leader > 0.0:
-		_cell(row, "To beat", UIKit.clock(_leader), 110).add_theme_color_override("font_color", UIKit.YELLOW)
+	if not quiet:
+		_cell(row, "Allowed", str(_allowed), 70).add_theme_color_override("font_color", Color(UIKit.CHALK, 0.65))
+	if _leader > 0.0 or not to_beat.is_empty():
+		_cell(row, "To beat", to_beat if not to_beat.is_empty() else UIKit.clock(_leader), 110).add_theme_color_override("font_color", UIKit.YELLOW)
 	_faults = _cell(row, "Faults", "0", 80)
 	_fence = _cell(row, "Next fence", "1", 100)
+	# The jump-off is the clock and the time to beat, until there is a fault to show.
+	if quiet:
+		_faults.get_parent().visible = false
+		_fence.get_parent().visible = false
 
 	# One pip for each obstacle: empty, cleared or faulted.
 	var pips := HBoxContainer.new()
 	pips.alignment = BoxContainer.ALIGNMENT_CENTER
 	pips.add_theme_constant_override("separation", 6)
+	pips.visible = not quiet
 	top.add_child(pips)
 	for i in _fences:
 		var pip := Panel.new()
@@ -133,18 +143,20 @@ func _ready() -> void:
 		_state.rebuild_finished.connect(func(_f: Node3D) -> void: flash("6 seconds added"))
 	if _state.has_signal("round_started"):
 		_state.round_started.connect(func() -> void:
-			flash("Go")
+			# The jump-off is still telling you who leads.
+			if not quiet:
+				flash("Go")
 			Chime.play(self, [783.99, 1046.5]))
 	flash("The bell")
 
 
-func flash(text: String) -> void:
+func flash(text: String, for_s := 1.8) -> void:
 	_notice.text = text
 	_notice.modulate.a = 1.0
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()
-	_tween.tween_interval(1.8)
+	_tween.tween_interval(for_s)
 	_tween.tween_property(_notice, "modulate:a", 0.0, 0.6)
 
 
@@ -174,6 +186,7 @@ func _on_time(seconds: float) -> void:
 
 func _on_faults(total: int) -> void:
 	_faults.text = str(total)
+	_faults.get_parent().visible = total > 0 or not quiet
 	_faults.add_theme_color_override("font_color", UIKit.FAULT if total > 0 else UIKit.CHALK)
 	if total > _shown_faults:
 		_streak = 0
@@ -183,7 +196,7 @@ func _on_faults(total: int) -> void:
 
 func _on_next_fence(number: int) -> void:
 	_fence.text = str(number) if number > 0 and number <= _fences else "Finish"
-	if number == 0 and _fences > 0:
+	if number == 0 and _fences > 0 and not quiet:
 		flash("Gallop for the finish")
 
 
@@ -209,7 +222,7 @@ func _on_jump(result: Dictionary) -> void:
 		if _last_number == _fences and _shown_faults == 0:
 			get_tree().call_group("arena_life", "excite", 0.6)
 		# The jump-off says nothing here: the mark, the gap and the crowd do.
-		if not checks.is_empty():
+		if quiet:
 			if checks.has(_last_number) and _state and _gap:
 				_gap.text = "%+.1f" % (_state.time - checks[_last_number])
 			return
