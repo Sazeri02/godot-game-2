@@ -28,6 +28,9 @@ const OpeningCard := preload("res://ui/screens/opening_card.gd")
 const FirstDay := preload("res://ui/screens/first_day.gd")
 const Jumpoff := preload("res://ui/jumpoff.gd")
 const JumpoffCard := preload("res://ui/screens/jumpoff_card.gd")
+const Challenge := preload("res://ui/share/challenge.gd")
+const ChallengeCard := preload("res://ui/screens/challenge_card.gd")
+const SendCard := preload("res://ui/screens/send_card.gd")
 const Partnership := preload("res://ui/partnership.gd")
 const PartnershipScreen := preload("res://ui/screens/partnership_screen.gd")
 const RosetteWall := preload("res://ui/screens/rosette_wall.gd")
@@ -70,7 +73,9 @@ func _ready() -> void:
 	add_child(_ui)
 	_ui.child_entered_tree.connect(_fade_in)
 	add_child(Phone.new())
-	if Partnership.opening_done():
+	if not Challenge.arrived().is_empty():
+		show_challenge(Challenge.arrived())
+	elif Partnership.opening_done():
 		show_title()
 	else:
 		show_opening()
@@ -257,6 +262,49 @@ func _on_split(jump: Dictionary, state: RoundState) -> void:
 	_splits.append(state.time)
 
 
+## Somebody's round came with the address: theirs is the one to beat.
+func show_challenge(guest: Dictionary) -> void:
+	course = Jumpoff.course()
+	_load_arena()
+	_walking = true
+	var card := ChallengeCard.new()
+	card.guest = guest
+	# A time over other fences is no use to anybody.
+	card.stale = guest.version != Jumpoff.VERSION
+	Jumpoff.guest = {} if card.stale else guest
+	card.go_pressed.connect(show_jumpoff)
+	card.learn_pressed.connect(start_first_day)
+	card.menu_pressed.connect(func() -> void:
+		Jumpoff.guest = {}
+		show_title())
+	_ui.add_child(card)
+
+
+## A button on the card after a round, to send that round to somebody.
+func _offer_send(card: Control, result: Dictionary) -> void:
+	var extra := card.find_child("Extra", true, false)
+	if not extra or result.get("eliminated", false):
+		return
+	var to: String = Jumpoff.guest.get("name", "")
+	var send := UIKit.button("Send it back to %s" % to if to else "Send this round")
+	send.pressed.connect(func() -> void:
+		var sending := SendCard.new()
+		sending.entry = {"name": "", "horse": "Bramble", "faults": result.faults, "time": result.time,
+			"splits": result.get("splits", [])}
+		sending.course_version = Jumpoff.VERSION
+		sending.ride = _state.recording
+		sending.horse = _horse as HorseController
+		sending.half_ring = course.ring
+		sending.answering = to
+		sending.back_pressed.connect(func() -> void:
+			sending.queue_free()
+			card.visible = true
+			send.grab_focus())
+		card.visible = false
+		_ui.add_child(sending))
+	extra.add_child(send)
+
+
 func _finish_jumpoff(result: Dictionary, state: RoundState) -> void:
 	var splits := _splits.duplicate()
 	if not result.eliminated:
@@ -281,6 +329,7 @@ func _finish_jumpoff(result: Dictionary, state: RoundState) -> void:
 	card.go_pressed.connect(_again)
 	card.menu_pressed.connect(show_title)
 	_ui.add_child(card)
+	_offer_send(card, result)
 
 
 func _is_hers() -> bool:
@@ -805,7 +854,7 @@ func _keep_ghost(recording: RideRecording) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Restart is instant, from the saddle or the result card.
 	if event.is_action_pressed("restart_round") and not _walking and not _ui.get_children().any(
-			func(c: Node) -> bool: return c is JumpoffCard and c.result.is_empty() or c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom or c is HorsesScreen):
+			func(c: Node) -> bool: return c is JumpoffCard and c.result.is_empty() or c is TitleScreen or c is PracticeScreen or c is OpeningCard or c is FirstDay or c is CareerMap or c is FreeRide or c is PartnershipScreen or c is RosetteWall or c is TackRoom or c is HorsesScreen or c is SendCard or c is ChallengeCard):
 		get_viewport().set_input_as_handled()
 		if _is_jumpoff():
 			_again()
