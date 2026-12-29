@@ -965,6 +965,7 @@ func _update_pose(delta: float) -> void:
 			near = clampf(1.0 - distance_to_takeoff / tuning.stride_length(speed), 0.0, 1.0)
 		if hot:
 			near = maxf(near, _sat * 0.7)
+			pose.seat = lerpf(pose.seat, clampf(_aid_pace + stride_setting, -1.0, 1.0), 1.0 - exp(-9.0 * delta))
 		pose.gather = lerpf(pose.gather, 1.0 if pose.refusing else near, 1.0 - exp(-10.0 * delta))
 	if _visual != null:
 		_visual.apply_pose(pose, delta)

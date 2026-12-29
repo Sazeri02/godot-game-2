@@ -46,6 +46,7 @@ extends Camera3D
 @export var hot_interest := 0.75
 @export var hot_limit := 0.95
 @export var hot_bank := 0.12
+@export var hot_aim := 0.65  ## metres above the ground: more turf, less sky
 @export_group("Partnership")
 ## A horse with opinions is ridden from closer in and further out to the side, or its rider would
 ## hide the head and ears that say what it thinks. x is distance, y height, z shoulder.
@@ -77,6 +78,7 @@ var _normal_scale := 1.0
 var _normal_ticks := 60
 var _focus := 0.0
 var _roll := 0.0
+var _aim_height := 1.1
 var _sway := 0.0
 var _stood := 0.0  ## seconds the horse has been standing
 var _beside := 0.0  ## 0..1, how far the view has come round to its head
@@ -101,6 +103,7 @@ func _ready() -> void:
 		next_limit = hot_limit
 		bank = hot_bank
 		approach_rise = 0.6
+		_aim_height = hot_aim
 		rush_drop = 0.4
 	_horse.landed.connect(func(impact: float) -> void:
 		_dip.speed -= landing_drop * impact * 24.0
@@ -183,7 +186,7 @@ func _place(delta: float, horse: Transform3D) -> void:
 
 	# Aim well ahead of the horse so the ground before the fence stays in view.
 	var view := Basis(Vector3.UP, _yaw + _look_yaw)
-	var target := Vector3(horse.origin.x, _ground + 1.1, horse.origin.z) + view * Vector3(shoulder * aim, 0, -5.0)
+	var target := Vector3(horse.origin.x, _ground + _aim_height, horse.origin.z) + view * Vector3(shoulder * aim, 0, -5.0)
 	_come_round(delta, horse, target)
 	rotate_object_local(Vector3.BACK, _roll)
 	if _trauma > 0.0:
