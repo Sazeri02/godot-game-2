@@ -8,11 +8,16 @@ var wanted := false
 ## Show it from the first rail down or stop in `state`'s round.
 func watch(state: Node) -> void:
 	state.jump_result.connect(_on_jump)
+	state.fence_down.connect(_on_fence_down)
 
 
 func _on_jump(result: Dictionary) -> void:
-	if result.get("quality", "") == "refused" or result.get("rail_down", false):
+	if result.get("quality", "") == "refused":
 		wanted = true
+
+
+func _on_fence_down(_number: int) -> void:
+	wanted = true
 
 
 func _place() -> void:

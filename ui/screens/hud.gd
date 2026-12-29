@@ -33,6 +33,8 @@ var _pips: Array[Panel] = []
 var _streak := 0
 var _last_number := 0
 var _shown_faults := 0
+## Fence numbers with a rail on the floor: their marks stay red.
+var _down := {}
 var _tween: Tween
 var _pop: Tween
 
@@ -124,6 +126,8 @@ func _ready() -> void:
 	_state.next_fence_changed.connect(_on_next_fence)
 	if _state.has_signal("jump_result"):
 		_state.jump_result.connect(_on_jump)
+	if _state.has_signal("fence_down"):
+		_state.fence_down.connect(_on_fence_down)
 	if _state.has_signal("rebuild_started"):
 		_state.rebuild_started.connect(func(_f: Node3D) -> void: flash("Clock stopped while the fence is rebuilt"))
 		_state.rebuild_finished.connect(func(_f: Node3D) -> void: flash("6 seconds added"))
@@ -173,7 +177,6 @@ func _on_faults(total: int) -> void:
 	_faults.add_theme_color_override("font_color", UIKit.FAULT if total > 0 else UIKit.CHALK)
 	if total > _shown_faults:
 		_streak = 0
-		_paint(_last_number, UIKit.FAULT)
 		Chime.play(self, [220.0, 164.81])
 	_shown_faults = total
 
@@ -193,12 +196,10 @@ func _on_jump(result: Dictionary) -> void:
 		_streak = 0
 		_paint(_last_number, UIKit.FAULT)
 		_shout("Refusal", _and_again(why), BEHIND)
-	elif result.get("rail_down", false):
-		_streak = 0
-		_paint(_last_number, UIKit.FAULT)
+	elif result.get("rail_down", false) or _down.has(_last_number):
+		# Already called by _on_fence_down; only the gap is still to give.
 		if checks.has(_last_number) and _state and _gap:
 			_gap.text = "%+.1f" % (_state.time - checks[_last_number])
-		_shout("Fence down", _and_again(""), BEHIND)
 	else:
 		_streak += 1
 		_paint(_last_number, UIKit.YELLOW)
@@ -227,6 +228,13 @@ func _on_jump(result: Dictionary) -> void:
 		# The bell climbs with the run of clear fences.
 		var pitch := 659.25 * pow(2.0, mini(_streak - 1, 8) / 12.0)
 		Chime.play(self, [pitch, pitch * 1.5] if quality == "perfect" else [pitch])
+
+
+func _on_fence_down(number: int) -> void:
+	_down[number] = true
+	_streak = 0
+	_paint(number, UIKit.FAULT)
+	_shout("Fence down", _and_again(""), BEHIND)
 
 
 ## `said`, with the key to start over where there is a keyboard to press it on.
