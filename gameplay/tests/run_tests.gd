@@ -1125,13 +1125,13 @@ func _test_strange_horses() -> void:
 	for rein: float in [0.0, -0.8]:
 		HorseWays.borrow(HorseRoster.COMET)
 		await _new_strange_world([_fence(1, Vector3(0, 0, -30), 1.0)])
-		while _horse.distance_to_takeoff > 9.0:
-			_horse.ride(0.0, 0.0)
+		# A little right rein from the start holds her straight.
+		while _horse.distance_to_takeoff > 9.0 and _horse.global_position.z > -30.0:
+			_horse.ride(-0.2 if _horse.distance_to_takeoff < 15.5 else 0.0, 0.0)
 			await physics_frame
 		var from := _horse.global_position.x
-		ends[rein] = [from, _horse.ways.swung]
 		await _ride_for(0.6, rein, 0.0)
-		ends[rein] = [from, _horse.ways.swung]
+		ends[rein] = [_horse.global_position.x - from, _horse.ways.swung]
 	_check(ends[0.0][0] < -0.05, "Dolly goes left if nobody minds it %s" % ends)
 	_check(ends[0.0][1] == 0 and ends[-0.8][1] == 1, "she swings when she is pulled about %s" % ends)
 
