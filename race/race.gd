@@ -62,6 +62,7 @@ func line_up() -> void:
 	for i in 6:
 		horses[i].loose = false
 		horses[i].visual._model.rider_visible = true
+		horses[i].mount()
 		horses[i].put(DRAW[i], 0.0 if i == 0 else [1.0, -0.6, 0.4, 0.8, -0.3][i - 1])
 		if i > 0:
 			rivals.append(RaceRival.new(horses[i], FIELD[i - 1], luck + i * 77))
@@ -91,6 +92,9 @@ func _physics_process(delta: float) -> void:
 				player.jump()
 	for horse in horses:
 		horse.step(delta)
+	# The picture is black just then.
+	if player.down > 0.0 and player.down < 0.75:
+		player.mount()
 	for horse in horses:
 		_shelter(horse, delta)
 	for i in 6:
@@ -148,7 +152,8 @@ func name_of(horse: RaceHorse) -> String:
 func _go_loose(horse: RaceHorse) -> void:
 	horse.loose = true
 	horse.down = 0.01
-	horse.visual._model.rider_visible = false
+	if not horse.visual.has_method(&"throw_rider"):
+		horse.visual._model.rider_visible = false
 
 
 func _judge() -> void:

@@ -167,7 +167,7 @@ func _process(delta: float) -> void:
 	_wind.color = Color.WHITE.lerp(Color(0.80, 0.09, 0.06), smoothstep(0.28, 0.12, me.wind))
 	# On the floor: dark for a moment, then up.
 	var since := RaceHorse.DOWN_FOR - me.down if me.down > 0.0 else 0.0
-	_black.color.a = smoothstep(1.0, 1.25, since) * (1.0 - smoothstep(1.7, 2.2, since)) if me.down > 0.0 else 0.0
+	_black.color.a = smoothstep(1.3, 1.6, since) * (1.0 - smoothstep(2.0, 2.5, since)) if me.down > 0.0 else 0.0
 	if me.drive > 0.5:
 		_pushed += delta
 	for horse in race.horses:

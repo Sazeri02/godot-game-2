@@ -340,7 +340,17 @@ func _fall() -> void:
 	form = 0.0
 	airborne = false
 	lift = 0.0
+	# Out over her shoulder, at the pace she had. (Asked for by name: older horses only peck.)
+	if visual.has_method(&"throw_rider"):
+		var out := Vector3(-sin(way), 0.0, -cos(way)) * speed * 0.8 + Vector3(cos(way), 0.0, -sin(way)) * (1.6 if shove >= 0.0 else -1.6) + Vector3.UP * 2.6
+		visual.call(&"throw_rider", out, Vector3(cos(way), 0.0, -sin(way)) * -5.0, country.height(at.x, at.y + speed * 0.45))
 	fell.emit()
+
+
+## Back in the saddle, wherever the rider had got to.
+func mount() -> void:
+	if visual.has_method(&"mount_rider"):
+		visual.call(&"mount_rider")
 
 
 func _lie(delta: float) -> void:

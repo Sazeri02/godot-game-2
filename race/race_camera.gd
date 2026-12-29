@@ -88,6 +88,10 @@ func _process(delta: float) -> void:
 	position = spot
 	var ahead := horse.country.height(from.x - sin(_way) * 14.0, -from.z + 14.0)
 	var aim := Vector3(from.x, lerpf(_floor + 1.45, ahead + 1.5, 0.38), from.z) + behind * Vector3(side * 0.55, 0.0, -7.0)
+	if fallen > 0.0 and horse.visual.has_method(&"rider_place"):
+		var them: Variant = horse.visual.call(&"rider_place")
+		if them != null:
+			aim = aim.lerp(them as Vector3 + Vector3.UP * 0.3, 0.75 * _low)
 	if home:
 		aim = aim.lerp(from + Vector3(0, 1.6, 0) + behind * Vector3(-0.9, 0, 0), smoothstep(0.0, 0.5, _home_for / 3.6))
 	look_at(aim, Vector3.UP)
