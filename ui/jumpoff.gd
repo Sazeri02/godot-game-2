@@ -4,11 +4,12 @@ extends RefCounted
 
 const Career := preload("res://ui/career.gd")
 const COURSE_PATH := "res://levels/courses/jumpoff.json"
-## First guesses from the test riders (31 to 36 s), until the rival has been ridden.
+## Set from the riding test riders: a beginner usually takes 36 s, a very good
+## rider 31.
 const RIVALS := [
-	{"name": "Liz Pring", "horse": "Old Sergeant", "time": 37.8},
-	{"name": "Gary Mudge", "horse": "Dolly Mixture", "time": 35.1},
-	{"name": "Jess Tuckwell", "horse": "Mudlark", "time": 32.4},
+	{"name": "Liz Pring", "horse": "Old Sergeant", "time": 36.8},
+	{"name": "Gary Mudge", "horse": "Dolly Mixture", "time": 33.4},
+	{"name": "Jess Tuckwell", "horse": "Mudlark", "time": 31.2},
 ]
 
 
