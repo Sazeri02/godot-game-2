@@ -3,7 +3,7 @@ extends Control
 
 signal jumpoff_pressed
 signal practice_pressed
-signal story_pressed
+signal horses_pressed
 
 const Credits := preload("res://ui/screens/credits_screen.gd")
 const Touch := preload("res://ui/touch.gd")
@@ -31,12 +31,12 @@ func _ready() -> void:
 	ride.custom_minimum_size = Vector2(420, 72)
 	ride.pressed.connect(jumpoff_pressed.emit)
 	column.add_child(ride)
+	var horses := UIKit.button("The horses")
+	horses.pressed.connect(horses_pressed.emit)
+	column.add_child(horses)
 	var practice := UIKit.button("Practice and shows")
 	practice.pressed.connect(practice_pressed.emit)
 	column.add_child(practice)
-	var story := UIKit.button("Her first day again")
-	story.pressed.connect(story_pressed.emit)
-	column.add_child(story)
 	var credits := UIKit.button("Credits")
 	credits.pressed.connect(func() -> void:
 		var screen := Credits.new()

@@ -14,6 +14,7 @@ script = ExtResource("1")
 script = ExtResource("3")
 ambience_db = -5.0
 birds = false
+yard = false
 
 [node name="Life" type="Node3D" parent="."]
 script = ExtResource("4")
