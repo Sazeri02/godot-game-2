@@ -156,11 +156,21 @@ func _ready() -> void:
 func flash(text: String, for_s := 1.8) -> void:
 	_notice.text = text
 	_notice.modulate.a = 1.0
+	_clear_of_verdict()
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_interval(for_s)
 	_tween.tween_property(_notice, "modulate:a", 0.0, 0.6)
+
+
+## The passing line sits under the big word while that is up, not behind it.
+func _clear_of_verdict() -> void:
+	var top := 160.0
+	if _verdict.modulate.a > 0.0:
+		top = _verdict.offset_top + _verdict.get_combined_minimum_size().y + 6.0
+	_notice.offset_bottom += top - _notice.offset_top
+	_notice.offset_top = top
 
 
 ## The big word after a fence, with a smaller line under it.
@@ -174,6 +184,7 @@ func _shout(word: String, detail: String, colour: Color, detail_colour := UIKit.
 	_verdict.pivot_offset = _verdict.get_combined_minimum_size() / 2.0
 	_verdict.scale = Vector2.ONE * 1.35
 	_verdict.modulate.a = 1.0
+	_clear_of_verdict()
 	if _pop:
 		_pop.kill()
 	_pop = create_tween()
