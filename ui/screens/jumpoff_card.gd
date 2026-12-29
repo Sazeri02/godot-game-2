@@ -13,6 +13,7 @@ var rival: Dictionary
 ## Empty before the round; afterwards the steward's headline and line.
 var verdict: Array[String] = []
 var result: Dictionary = {}
+var _controls: Label
 
 
 func _ready() -> void:
@@ -49,8 +50,8 @@ func _ready() -> void:
 
 	if not after and (HorseController as Script).get_script_property_list().any(
 			func(p: Dictionary) -> bool: return p.name == "hot"):
-		column.add_child(UIKit.label("Thumb up to go, down to sit up. Tap Jump." if Touch.in_use()
-			else "W to go, S to sit up, A and D to steer, Space to jump.", 22, UIKit.PENCIL))
+		_controls = UIKit.label(_how(), 22, UIKit.PENCIL)
+		column.add_child(_controls)
 
 	var go := UIKit.button("Again" if after else "Go in", true)
 	go.custom_minimum_size = Vector2(440, 76)
@@ -60,6 +61,18 @@ func _ready() -> void:
 	menu.pressed.connect(menu_pressed.emit)
 	column.add_child(menu)
 	go.grab_focus.call_deferred()
+
+
+## The first touch may come after the card is up.
+func _process(_delta: float) -> void:
+	if _controls:
+		_controls.text = _how()
+
+
+func _how() -> String:
+	if Touch.in_use():
+		return "Thumb up to go, down to sit up. Tap Jump."
+	return "W to go, S to sit up, A and D to steer, Space to jump."
 
 
 func _line(rider: String, horse: String, faults: String, time: String) -> HBoxContainer:

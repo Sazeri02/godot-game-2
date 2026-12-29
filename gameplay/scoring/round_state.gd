@@ -9,6 +9,9 @@ signal faults_changed(total: int)
 signal next_fence_changed(number: int)
 ## fence, number, quality, error, rail_down, backwards; a refusal has quality "refused" and a reason.
 signal jump_result(result: Dictionary)
+## A rail has fallen at this fence number, once per fence. It can come before
+## jump_result or, when the rail rattles out late, well after it.
+signal fence_down(number: int)
 signal round_finished(result: Dictionary)
 ## A refusal knocked the fence down. The clock stands still until rebuilt, then 6 s are added.
 signal rebuild_started(fence: Node3D)
@@ -313,6 +316,7 @@ func _count_knockdown(fence: Node3D) -> void:
 	_knocked[fence] = true
 	_record(fence)["rail_down"] = true
 	jumping_faults += KNOCKDOWN_FAULTS
+	fence_down.emit(_record(fence)["fence"])
 
 
 func _on_refused(fence: Node3D, reason: StringName) -> void:

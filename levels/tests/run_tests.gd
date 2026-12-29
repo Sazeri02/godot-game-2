@@ -272,6 +272,24 @@ func _jumpoff(_store: Script) -> void:
 	await physics_frame
 	check(menu.arena.spawn_transform().origin.distance_to(horse.global_position) < 1.0
 		and horse.get("speed") > 4.0, "again puts them back, already cantering")
+	var button: Control
+	for child: Node in menu._ui.get_children():
+		if child.get_script() == load("res://ui/screens/restart_button.gd"):
+			button = child
+	check(button != null and not button.wanted, "no restart button before anything goes wrong")
+	# A rail that rattles out after the landing has already been judged.
+	var state: RoundState = menu._state
+	state.jump_result.emit({"number": 1, "quality": "good", "rail_down": false})
+	check(not button.wanted, "a clear jump does not")
+	state.phase = RoundState.Phase.RUNNING
+	state.next_index = state.course.find(menu.arena.fences[0]) + 1
+	state._on_fence_knocked(1, menu.arena.fences[0])
+	var hud: Node
+	for child: Node in menu._ui.get_children():
+		if child.get_script() == load("res://ui/screens/hud.gd"):
+			hud = child
+	check(button.wanted and state.jumping_faults == 4, "a late rail brings up the restart button")
+	check(hud._down.has(1) and hud._word.text == "Fence down", "and is called on the board")
 	paused = false
 	root.remove_child(menu)
 	menu.free()

@@ -12,6 +12,7 @@ const ResultScreen := preload("res://ui/screens/result_screen.gd")
 const PauseMenu := preload("res://ui/screens/pause_menu.gd")
 const RidingHelp := preload("res://ui/riding_help.gd")
 const Touch := preload("res://ui/touch.gd")
+const RestartButton := preload("res://ui/screens/restart_button.gd")
 const PauseButton := preload("res://ui/screens/pause_button.gd")
 const Rivals := preload("res://ui/rivals.gd")
 const NextMarker := preload("res://ui/screens/next_marker.gd")
@@ -494,6 +495,10 @@ func _ring_hud(state: RoundState, horse: Node3D, allowed := 0.0, leader := 0.0, 
 	hud.setup(state, allowed, course.obstacle_count(), leader, _marks(ridden))
 	if _is_jumpoff():
 		hud.checks = Jumpoff.checks(_rival)
+		var again := RestartButton.new()
+		again.watch(state)
+		again.pressed.connect(_again, CONNECT_DEFERRED)
+		_ui.add_child(again)
 	_ui.add_child(hud)
 	_ui.move_child(hud, 0)
 	if horse:
