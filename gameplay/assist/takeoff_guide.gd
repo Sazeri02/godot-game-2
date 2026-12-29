@@ -1,10 +1,10 @@
 class_name TakeoffGuide
 extends Node3D
-## Help for learning to see a stride, drawn on the sand in front of the next fence.
+## Help for learning to see a stride, scuffed in chalk on the ground in front of the next fence.
 ##
-## The outlined box is where the horse should leave the ground. The bars are where its coming
-## strides will push off. Lengthen or shorten until a bar falls in the box, then press jump while
-## the box is lit.
+## The wide patch is where the horse should leave the ground. The thin marks are where its coming
+## strides will push off. Lengthen or shorten until a mark falls in the patch, then press jump while
+## the patch is white.
 
 enum Help { NONE, ZONE, ZONE_AND_STRIDES }
 
@@ -12,7 +12,8 @@ const SHOW_FROM := 24.0
 const ZONE_HALF_DEPTH := 0.6
 const BARS := 6
 const CHALK := Color(0.95, 0.92, 0.84)
-const BRASS := Color(1.0, 0.74, 0.26)
+const FAINT := 0.34  ## share of the ground the chalk covers
+const FULL := 0.55
 
 ## Shared by every ride, so a settings screen can change it at any time.
 static var help := Help.ZONE_AND_STRIDES
@@ -31,9 +32,9 @@ func _ready() -> void:
 	_horse = get_node(horse_path) as HorseController
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_zone = _mark(Vector2(3.6, ZONE_HALF_DEPTH * 2.0), 1.0)
+	_zone = _mark(Vector2(4.2, ZONE_HALF_DEPTH * 2.0 + 0.6))
 	for i in BARS:
-		_bars.append(_mark(Vector2(2.9, 0.2), 0.0))
+		_bars.append(_mark(Vector2(3.0, 0.5)))
 
 
 func _process(delta: float) -> void:
@@ -52,8 +53,7 @@ func _process(delta: float) -> void:
 
 	var offs := _horse.coming_push_offs()
 	_lit = lerpf(_lit, 1.0 if is_good_moment() else 0.0, 1.0 - exp(-delta / 0.04))
-	_paint(_zone, CHALK.lerp(BRASS, _lit), lerpf(0.75, 1.0, _lit) * _fade)
-	(_zone.material_override as ShaderMaterial).set_shader_parameter(&"hollow", 1.0 - 0.75 * _lit)
+	_paint(_zone, lerpf(FAINT, FULL, _lit), _fade)
 	for i in BARS:
 		var used := i < offs.size() and help == Help.ZONE_AND_STRIDES
 		_bars[i].visible = used and _fade > 0.0
@@ -63,18 +63,18 @@ func _process(delta: float) -> void:
 		var at := _spot(_horse.distance_to_takeoff - offs[i])
 		_bars[i].global_transform = _nearest(at, soft, 0.0 if fresh else 1.6)
 		var good := clampf(1.0 - (absf(offs[i]) - 0.3) / 0.4, 0.0, 1.0)
-		_paint(_bars[i], CHALK.lerp(BRASS, good), lerpf(0.65, 1.0, good) * _fade)
+		_paint(_bars[i], lerpf(0.46, FULL, good), _fade)
 
 
-## True while pressing jump now would give a good takeoff.
+## True while pressing jump now would give a good takeoff. Never when the horse is going to say no.
 func is_good_moment() -> bool:
 	var offs := _horse.coming_push_offs()
-	return not offs.is_empty() and absf(offs[0]) <= ZONE_HALF_DEPTH
+	return not offs.is_empty() and absf(offs[0]) <= ZONE_HALF_DEPTH and not _horse.will_refuse()
 
 
 func _dim() -> void:
 	_zone.visible = _fade > 0.0 and _fence != null
-	_paint(_zone, CHALK, 0.75 * _fade)
+	_paint(_zone, FAINT, _fade)
 	for bar in _bars:
 		bar.visible = false
 
@@ -103,13 +103,13 @@ func _nearest(at: Transform3D, soft: float, reach: float) -> Transform3D:
 	return best.interpolate_with(at, soft)
 
 
-func _mark(size: Vector2, hollow: float) -> MeshInstance3D:
+func _mark(size: Vector2) -> MeshInstance3D:
 	var mesh := PlaneMesh.new()
 	mesh.size = size
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://gameplay/assist/sand_mark.gdshader")
 	material.set_shader_parameter(&"size", size)
-	material.set_shader_parameter(&"hollow", hollow)
+	material.set_shader_parameter(&"tint", CHALK)
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.material_override = material
@@ -119,7 +119,7 @@ func _mark(size: Vector2, hollow: float) -> MeshInstance3D:
 	return node
 
 
-func _paint(mark: MeshInstance3D, colour: Color, strength: float) -> void:
+func _paint(mark: MeshInstance3D, cover: float, strength: float) -> void:
 	var material := mark.material_override as ShaderMaterial
-	material.set_shader_parameter(&"tint", colour)
+	material.set_shader_parameter(&"cover", cover)
 	material.set_shader_parameter(&"strength", strength)

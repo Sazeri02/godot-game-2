@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled;
-// A raked mark on the sand: soft edges, broken up by the grain, lit like the ground around it.
+// Chalk dust scuffed into the ground by hand: no outline, thin where the ground shows through, and
+// lit like the ground around it.
 
-uniform vec4 tint : source_color = vec4(0.93, 0.9, 0.82, 1.0);
+uniform vec4 tint : source_color = vec4(0.93, 0.91, 0.85, 1.0);
 uniform float strength : hint_range(0.0, 1.0) = 0.6;
-// 0 is a solid bar, 1 is only the outline.
-uniform float hollow : hint_range(0.0, 1.0) = 0.0;
+// How much of the ground the chalk covers.
+uniform float cover : hint_range(0.0, 1.0) = 0.4;
 uniform vec2 size = vec2(2.0, 0.3);
 
 varying vec2 ground;
@@ -26,12 +27,15 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 edge = (0.5 - abs(UV - 0.5)) * size;
-	float inside = min(edge.x, edge.y);
-	float body = smoothstep(0.0, 0.06, inside);
-	float line = body * (1.0 - smoothstep(0.07, 0.13, inside));
-	float broken = 0.72 + 0.28 * grain(ground * 24.0);
+	vec2 out_from = abs(UV - 0.5) * 2.0;
+	float reach = pow(pow(out_from.x, 3.5) + pow(out_from.y, 2.2), 0.4);
+	float patchy = 0.6 * grain(ground * 2.3) + 0.4 * grain(ground * 6.1);
+	float body = smoothstep(0.0, 0.5, 1.0 - reach + (patchy - 0.5) * 0.45) * smoothstep(1.0, 0.86, max(out_from.x, out_from.y));
+	// Dragged across the track with the side of a boot, then crumbled by the turf.
+	vec2 along = (UV - 0.5) * size;
+	float drag = 0.55 * grain(vec2(along.x * 2.2 + 7.0, along.y * 17.0) + ground * 0.4) + 0.45 * grain(ground * 34.0);
+	float chalk = smoothstep(1.0 - cover - 0.28, 1.0 - cover + 0.28, drag * 0.7 + patchy * 0.3);
 	ALBEDO = tint.rgb;
 	ROUGHNESS = 1.0;
-	ALPHA = mix(body, max(line, body * 0.16), hollow) * broken * strength;
+	ALPHA = body * chalk * strength;
 }
