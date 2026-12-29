@@ -66,10 +66,10 @@ func _process(delta: float) -> void:
 		_paint(_bars[i], lerpf(0.46, FULL, good), _fade)
 
 
-## True while pressing jump now would give a good takeoff.
+## True while pressing jump now would give a good takeoff. Never when the horse is going to say no.
 func is_good_moment() -> bool:
 	var offs := _horse.coming_push_offs()
-	return not offs.is_empty() and absf(offs[0]) <= ZONE_HALF_DEPTH
+	return not offs.is_empty() and absf(offs[0]) <= ZONE_HALF_DEPTH and not _horse.will_refuse()
 
 
 func _dim() -> void:

@@ -12,6 +12,7 @@ var _world: Node3D
 var _horse: HorseController
 var _jumps: Array[Dictionary] = []
 var _refusals: Array[StringName] = []
+var _told_to_jump := false  # the chalk went white during the last _ride_at_it
 
 
 func _initialize() -> void:
@@ -560,6 +561,7 @@ func _test_bond() -> void:
 func _test_first_meeting() -> void:
 	Bond.save_path = "user://test_bond.cfg"
 	var tries := {}
+	var lit := 0
 	# The hand on the reins for each rider: leg on, nothing at all, and pulling the whole way.
 	for pace: float in [1.0, 0.0, -0.6]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Bond.save_path))
@@ -575,7 +577,9 @@ func _test_first_meeting() -> void:
 			await _ride_at_it(pace)
 			if tries[pace] == 1:
 				_check(_refusals == [&"doubt"], "a stranger is stopped by the wall (pace %.1f) %s" % [pace, _refusals])
+			_check(not _told_to_jump or _refusals.is_empty(), "the chalk never goes white before a stop")
 			if _refusals.is_empty():
+				lit += int(_told_to_jump)
 				continue
 			await _ride_for(1.6, 0.0, 0.0)
 			var pats := 0
@@ -589,6 +593,7 @@ func _test_first_meeting() -> void:
 				"then she jumps it (try %d, trust %.2f)" % [tries[pace], bond.trust])
 		var tomorrow := Bond.ride_with(HorseRoster.BRAMBLE)
 		_check(is_equal_approx(tomorrow.trust, bond.trust) and tomorrow.known.size() == 1, "and remembers it")
+	_check(lit > 0, "and does go white when she jumps from a good stride (%d of 3)" % lit)
 	_check(tries == {1.0: 2, 0.0: 3, -0.6: 3}, "leg gets her over at the second try, anything at the third %s" % tries)
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Bond.save_path))
@@ -691,9 +696,12 @@ func _wall(z: float, height: float, spook: float) -> Node3D:
 ## From a halt, straight at the fence, until something happens. Never asks for the jump.
 func _ride_at_it(pace: float) -> void:
 	_horse.asked_gait = HorsePose.Gait.CANTER
+	_told_to_jump = false
+	var guide := _horse.get_node(^"TakeoffGuide") as TakeoffGuide
 	for i in 60 * 14:
 		_horse.ride(0.0, pace if _horse.speed > 5.0 or pace > 0.0 else 0.0)
 		await physics_frame
+		_told_to_jump = _told_to_jump or _horse.state == HorseController.State.RIDING and guide.is_good_moment()
 		if not _jumps.is_empty() or not _refusals.is_empty():
 			return
 

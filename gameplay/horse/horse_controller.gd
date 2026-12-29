@@ -583,6 +583,11 @@ func _is_jump_coming() -> bool:
 			and (_jump_armed or room_after < 0.0) and _reason_to_refuse() == &""
 
 
+## Would it stop at the fence ahead if nothing changed?
+func will_refuse() -> bool:
+	return approach != null and _reason_to_refuse() != &""
+
+
 func _reason_to_refuse() -> StringName:
 	if approach.cos_angle < cos(deg_to_rad(tuning.max_jump_angle_deg)):
 		return &"angle"
