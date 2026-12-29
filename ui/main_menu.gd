@@ -572,6 +572,10 @@ func _add_pause(retry: Callable, leave: Callable) -> void:
 	pause.title_pressed.connect(leave)
 	var tap := PauseButton.new()
 	tap.pressed.connect(pause.toggle)
+	# Nothing shows through from behind it.
+	pause.visibility_changed.connect(func() -> void:
+		if is_instance_valid(_hud):
+			_hud.visible = not pause.visible)
 	_ui.add_child(tap)
 	_ui.add_child(pause)
 

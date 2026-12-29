@@ -87,6 +87,8 @@ var power := 0.0
 var slide := 0.0
 ## 0..1, how much of the seat is lost. At 1 the rider is off.
 var boards: Array[Plane] = []  ## what stood round the last fall, facing the ring
+var _unsteered := 0.0  ## seconds since the rider last steered
+var _rail_side := 0.0  ## how she turns along the boards by herself, positive is left
 var unseated := 0.0
 ## Is the rider holding that setting right now? A shorter stride left alone is not a pull.
 var hand_on := true
@@ -231,6 +233,8 @@ func respawn(at: Variant = null) -> void:
 	_teetering = null
 	unseated = 0.0
 	_strong = 0.0
+	_unsteered = 0.0
+	_rail_side = 0.0
 	_threw_at = 0.0
 	if _visual != null:
 		_visual.mount_rider()
@@ -334,6 +338,7 @@ func _ride(delta: float) -> void:
 		asked_gait = HorsePose.Gait.CANTER
 	_armed_for += delta
 	if body != null:
+		_follow_the_rail(delta)
 		_ride_the_body(delta)
 	else:
 		if hot and asked_gait >= HorsePose.Gait.CANTER:
@@ -480,7 +485,7 @@ func _ride_the_body(delta: float) -> void:
 			body.strength += ways.strength
 			body.forward += ways.forward
 		# Folded for a jump that is not there yet, the rider lies on her neck.
-		_aids.give(body, -_aid_steer * firm - locks, asked, float(_jump_armed) * clampf(_armed_for / 0.25, 0.0, 1.0))
+		_aids.give(body, -_aid_steer * firm - _rail_side - locks, asked, float(_jump_armed) * clampf(_armed_for / 0.25, 0.0, 1.0))
 		if ways != null:
 			for i in 2:
 				body.leg[i] *= 1.0 - ways.deaf
@@ -1328,6 +1333,7 @@ func _throw(how: StringName, pace: float) -> void:
 	state = State.FALLEN
 	_since_fall = 0.0
 	unseated = 0.0
+	_rail_side = 0.0
 	_jump_armed = false
 	_threw_at = 0.0
 	_loose_turn = 0.0
@@ -1341,7 +1347,7 @@ func _throw(how: StringName, pace: float) -> void:
 	elif how == &"stopped":
 		over = ahead * maxf(pace, 5.5) * 0.82 + Vector3.UP * 2.7 + left * _slips_to * 0.4
 	if _visual != null:
-		boards = _boards_near()
+		boards = boards_near()
 		for wall in boards:
 			# She drops short of the boards. Nobody flies into the crowd.
 			var into := -over.dot(wall.normal)
@@ -1354,7 +1360,8 @@ func _throw(how: StringName, pace: float) -> void:
 	rider_fell.emit(how)
 
 
-func _boards_near() -> Array[Plane]:
+## The boards within nine metres of her, as planes that face her.
+func boards_near() -> Array[Plane]:
 	var walls: Array[Plane] = []
 	var from := global_position + Vector3.UP * 0.8
 	for i in 8:
@@ -1415,6 +1422,24 @@ func _way_out() -> float:
 	if hit.is_empty():
 		return _loose_turn * 0.3
 	return 1.0 if ahead.cross(hit["normal"]).y > 0.0 else -1.0
+
+
+## Nobody steering, and boards ahead: she goes round with them, as any horse would.
+func _follow_the_rail(delta: float) -> void:
+	_unsteered = _unsteered + delta if absf(_aid_steer) < 0.05 else 0.0
+	if _unsteered < 0.35 or approach != null:
+		_rail_side = 0.0
+		return
+	var ahead := forward()
+	var from := global_position + Vector3.UP
+	var query := PhysicsRayQueryParameters3D.create(from, from + ahead * 7.5, 1, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		_rail_side = move_toward(_rail_side, 0.0, 2.0 * delta)
+	else:
+		# Once she has picked a side she keeps to it, through a corner too.
+		var side := signf(_rail_side) if _rail_side != 0.0 else 1.0 if ahead.cross(hit["normal"]).y > 0.0 else -1.0
+		_rail_side = move_toward(_rail_side, side, 3.0 * delta)
 
 
 # --- A mind of its own ---------------------------------------------------------------------------
