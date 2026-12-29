@@ -36,6 +36,7 @@ The game is designed for iPhone and, for now, played and tested in the browser. 
 
 - Devices with a touch screen as their main pointer load `index-phone.pck` (textures at 1024 px or less), draw 3D at about 1.2 million pixels.
 - CI builds it with `.github/phone_build.sh`.
+- `?fps` on the play link shows the frame rate, the quality step (0 is full) and the 3D size. `?quality=0` to `3` holds a step; otherwise a slow device steps down by itself (`boot/render_budget.gd`).
 - An emulated screen shows layout and touch, not speed, memory limits or Safari itself. Those need a real iPhone.
 
 Notes for a later native build: an iOS preset with `application/export_project_only=true`, `import_etc2_astc=true` and an app icon produces an Xcode project even on Linux; compile it on a GitHub macOS runner with `CODE_SIGNING_ALLOWED=NO` (not yet tried). The Mobile renderer draws the current lighting darker and would need its own pass.

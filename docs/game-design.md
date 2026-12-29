@@ -117,6 +117,17 @@ Based on FEI Jumping Rules, Table A ([rulebook](https://inside.fei.org/sites/def
 - Ride between the flags, red on the right and white on the left.
 - **Jump-off:** clear riders only. Shortened course, against the clock. Fewest penalties wins, then fastest time.
 
+### The jump-off class (built)
+
+The round most people play: `ui/jumpoff.gd`, `ui/screens/jumpoff_card.gd`.
+
+- Five riders in a drawn order. The first time you go last and know what you need. After that you may go anywhere, and riders after you can still beat you or have a rail down.
+- What stands when you go in decides how to ride. A slow clear leading: a tidy round wins. A clear under 31 s leading: only the quick, risky lines do.
+- The other riders' times, faults and splits come from rounds ridden by the test riders. Each has a style, and the start list shows the faults in their last five rounds.
+- Winning moves you up a class, four in all. The count of classes won running ends with the first one lost. Starting over part way through is a lost class.
+- After the round the card says where the time went: the stretch where the leader, or your own best, was quickest against you.
+- After a fence moves or the riding changes, raise `VERSION` in `ui/jumpoff.gd` and ride the rounds again with `levels/tools/ride_rounds.gd`, once for each style.
+
 ## 7. Ashbourne grand prix (built)
 
 This is the browser demo course and the pattern for course data.
