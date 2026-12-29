@@ -3,6 +3,8 @@ extends RefCounted
 ## Finished show jump art, in metres. Ground-level origin, except poles and planks (centred, along X).
 
 const PARTS := "res://assets/fences/fence_parts.glb"
+const PLANTING := "res://assets/fences/planting.webp"
+const SHOW_WALL := "res://assets/fences/show_wall.webp"
 const STANDARD_HEIGHT := 1.75
 const STYLES := {"vertical": "WingPicket", "planks": "WingPicket", "oxer": "WingLattice", "triple": "WingLattice", "wall": "WingColumn"}
 ## The seven looks of the grand prix course. A fence whose accent is one of these gets the whole look.
@@ -54,7 +56,7 @@ static func plank(width: float, size: Vector2, accent: Color, luck := 0.5) -> Me
 	return mesh
 
 
-## Brick wall with a stone plinth and a painted coping, `top` metres high.
+## A show wall: boards painted as brickwork on a plinth, capped with loose blocks, `top` metres high.
 static func wall(width: float, top: float, accent: Color) -> Node3D:
 	var root := Node3D.new()
 	var body := _part("WallBody", accent)
@@ -64,11 +66,20 @@ static func wall(width: float, top: float, accent: Color) -> Node3D:
 	var mesh := body.mesh
 	for s in mesh.get_surface_count():
 		var brick := (mesh.surface_get_material(s) as BaseMaterial3D).duplicate() as BaseMaterial3D
+		brick.albedo_texture = load(SHOW_WALL)
+		brick.normal_enabled = false
 		brick.uv1_scale = Vector3(width, top - 0.24, 1)
 		body.set_surface_override_material(s, brick)
-	_block(root, Vector3(width + 0.06, 0.16, 0.38), 0.08, Color(0.50, 0.46, 0.39), 0.85)
-	_block(root, Vector3(width + 0.06, 0.05, 0.40), top - 0.055, Color(0.66, 0.65, 0.61), 0.45)
-	_block(root, Vector3(width + 0.02, 0.05, 0.34), top - 0.012, accent, 0.45)
+	_block(root, Vector3(width + 0.06, 0.16, 0.38), 0.08, Color(0.62, 0.60, 0.54), 0.85)
+	# The top comes apart: separate blocks, none sitting quite true.
+	var count := maxi(1, roundi((width + 0.06) / 0.42))
+	var each := (width + 0.06) / count
+	for i in count:
+		var x := -(width + 0.06) / 2.0 + (i + 0.5) * each
+		var settle := 0.004 * sin(i * 7.3)
+		for piece: Array in [[Vector3(each - 0.014, 0.075, 0.39), top - 0.044, Color(0.80, 0.77, 0.68)], [Vector3(each - 0.05, 0.028, 0.30), top + 0.004, accent]]:
+			_block(root, piece[0], piece[1] + settle, piece[2], 0.5)
+			(root.get_child(-1) as Node3D).position.x = x
 	return root
 
 
@@ -220,9 +231,11 @@ static func _part(title: String, accent: Color, bloom := Color.WHITE) -> MeshIns
 			node.set_surface_override_material(s, material)
 		if material.resource_name in ["Planting", "Bloom"]:
 			# Leaves and petals let the sun through.
+			# Leaves and blossom pictured from scanned plants, over the drawn ones inside the model.
 			material = material.duplicate()
+			material.albedo_texture = load(PLANTING)
 			material.backlight_enabled = true
-			material.backlight = Color(0.5, 0.5, 0.35)
+			material.backlight = Color(0.26, 0.27, 0.17)
 			node.set_surface_override_material(s, material)
 		if title == "FlagPart":
 			# Flags are mirrored to fly outward, which turns their normals inside out; thin cloth needs no shading.
