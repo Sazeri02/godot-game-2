@@ -64,8 +64,9 @@ func _pace(s: float, player: RaceHorse) -> void:
 		_until = _rng.randf_range(7.0, 16.0)
 		_station = _rng.randf_range(-7.0, 9.0)
 	var gap := s - player.at.y
-	var wanted := _station + lerpf(9.0, -6.0, player.form)
-	horse.spare = clampf((wanted - gap) / 9.0, -1.5, 1.9) * lerpf(1.0, 0.22, smoothstep(0.76, 0.90, done))
+	# They close up for the last fences, so that the finish is there to be ridden for.
+	var wanted := _station * lerpf(1.0, 0.45, smoothstep(0.66, 0.84, done)) + lerpf(9.0, -9.0, player.form) - 3.5 * smoothstep(0.80, 0.92, done)
+	horse.spare = clampf((wanted - gap) / 9.0, -1.5, 1.9) * lerpf(1.0, 0.22, smoothstep(0.90, 0.985, done))
 	if gap < -60.0:
 		horse.spare = 2.6
 
@@ -92,7 +93,7 @@ func _choose() -> void:
 		var edge := minf(1.6, (part[1] - part[0]) * 0.45)
 		var x := clampf(horse.at.x + _rng.randf_range(-7.0, 7.0), part[0] + edge, part[1] - edge)
 		var fear: float = part[3] * part[3] * lerpf(30.0, 6.0, nerve)
-		var cost := absf(x - horse.at.x) + fear + _rng.randf() * 4.0
+		var cost := absf(x - horse.at.x) + fear + absf(x) * 0.7 * smoothstep(900.0, 1150.0, line.s) + _rng.randf() * 4.0
 		if cost < best:
 			best = cost
 			_aim = x

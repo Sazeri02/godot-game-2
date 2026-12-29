@@ -38,10 +38,23 @@ func _ready() -> void:
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud)
 	var inset := Touch.insets(get_viewport())
+	# The corner of the picture is a little burnt in, or white figures are lost against a morning sky.
+	var burnt := GradientTexture2D.new()
+	burnt.gradient = Gradient.new()
+	burnt.gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	burnt.gradient.colors = PackedColorArray([Color(0.05, 0.05, 0.04, 0.55), Color(0.05, 0.05, 0.04, 0.26), Color(0.05, 0.05, 0.04, 0.0)])
+	burnt.fill = GradientTexture2D.FILL_RADIAL
+	burnt.fill_from = Vector2.ZERO
+	burnt.fill_to = Vector2(1.0, 0.0)
+	var corner := TextureRect.new()
+	corner.texture = burnt
+	corner.size = Vector2(620 + inset.x, 420)
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(corner)
 	_place = _words("", 96)
 	_place.position = Vector2(34 + inset.x, 6)
 	_hud.add_child(_place)
-	_clock = _words("", 34)
+	_clock = _words("", 40)
 	_clock.position = Vector2(40 + inset.x, 126)
 	_hud.add_child(_clock)
 	# What she has left. It is only a line, and it goes red when there is nothing.
@@ -86,7 +99,7 @@ func _words(text: String, size: int) -> Label:
 	node.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
 	node.add_theme_constant_override("shadow_offset_x", 0)
 	node.add_theme_constant_override("shadow_offset_y", 2)
-	node.add_theme_constant_override("shadow_outline_size", 8 if size > 60 else 3)
+	node.add_theme_constant_override("shadow_outline_size", 8 if size > 60 else 5)
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return node
 

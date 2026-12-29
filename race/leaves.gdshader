@@ -29,11 +29,14 @@ void fragment() {
 	}
 	ALPHA = clamp(c.a * (1.0 + lod * 0.28), 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = cut;
-	float patch_ = 0.5 + 0.5 * sin(at.x * 0.21 + sin(at.x * 0.057) * 4.0);
-	ALBEDO = c.rgb * tint * mix(vec3(0.85, 0.95, 0.85), vec3(1.25, 1.08, 0.85), patch_) * mix(1.0, 0.55, depth);
+	float along = at.x + at.z * 0.83;
+	float patch_ = 0.5 + 0.5 * sin(along * 0.21 + sin(along * 0.057) * 4.0);
+	// Bushes stand side by side in it: hollows between them stay dark however far off.
+	float bush = 0.5 + 0.5 * sin(along * 2.3 + sin(along * 0.71) * 2.6 + at.y * 1.3);
+	ALBEDO = c.rgb * tint * mix(vec3(0.85, 0.95, 0.85), vec3(1.25, 1.08, 0.85), patch_) * mix(1.0, 0.55, depth) * mix(0.62, 1.08, bush);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(0.0, 0.85, 0.35)), 0.0)).xyz);
 	// The low sun comes through the thin top.
-	BACKLIGHT = vec3(0.20, 0.19, 0.09) * (1.0 - depth);
+	BACKLIGHT = vec3(0.12, 0.12, 0.05) * (1.0 - depth) * bush;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.15;
 }
