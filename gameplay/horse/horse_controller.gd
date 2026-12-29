@@ -461,6 +461,8 @@ func _ride_the_body(delta: float) -> void:
 	# After a gallop she is strong in the hand and long for a while. Sitting up brings her back sooner.
 	var lit := smoothstep(tuning.gets_strong.x, tuning.gets_strong.y, speed)
 	_strong = move_toward(_strong, lit, delta * (0.7 if lit > _strong else 0.2 + 0.35 * _sat))
+	if ways != null:
+		_strong = minf(_strong, 1.0 - ways.deaf)  # Nobody sets a sleeping horse alight.
 	# An honest horse holds on to the fence she has been shown, the more so the more she trusts this rider.
 	var locks := 0.0
 	if approach != null and absf(_aid_steer) < 0.1 and not approach.backwards:
