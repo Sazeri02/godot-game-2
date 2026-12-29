@@ -242,9 +242,14 @@ func _on_felt(kind: StringName, strength: float) -> void:
 		&"first_push":
 			_ride("body", level - 4.0, 0.95)
 			_ride("puff", level - 1.0, 1.0, 0.02)
-		&"lean":
-			_ride("creak", level - 3.0, 1.2)
-			_ride("ring", level - 4.0, 0.88, 0.02)
+		&"push":
+			# The breath of it comes with the spring, in _follow_ride; this is the ground.
+			_ride("body", level - 6.0, 1.05)
+			_ride("skidsand", level - 7.0, 1.1, 0.03)
+		&"against":
+			_ride("ring", level - 4.0, 0.88)
+			_ride("creak", level - 3.0, 1.2, 0.03)
+			_ride("grunt", level - 9.0, 0.85, 0.08)
 
 
 ## Hind feet that slide out of a turn: one scrape runs into the next, lower the further they go.
