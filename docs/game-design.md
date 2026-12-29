@@ -119,13 +119,13 @@ Based on FEI Jumping Rules, Table A ([rulebook](https://inside.fei.org/sites/def
 
 ### The jump-off class (built)
 
-The round most people play: `ui/jumpoff.gd`, `ui/screens/jumpoff_card.gd`.
+The round most people play: `ui/jumpoff.gd`, `ui/screens/round_picture.gd`.
 
 - Five riders in a drawn order. The first time you go last and know what you need. After that you may go anywhere, and riders after you can still beat you or have a rail down.
 - What stands when you go in decides how to ride. A slow clear leading: a tidy round wins. A clear under 31 s leading: only the quick, risky lines do.
-- The other riders' times, faults and splits come from rounds ridden by the test riders. Each has a style, and the start list shows the faults in their last five rounds.
+- The other riders' times, faults and splits come from rounds ridden by the test riders. Each has a style, which decides how often they have a rail down.
 - Winning moves you up a class, four in all. The count of classes won running ends with the first one lost. Starting over part way through is a lost class.
-- After the round the card says where the time went: the stretch where the leader, or your own best, was quickest against you.
+- The round ends on a photograph of its best jump, or of the fence that went wrong, with the time and the standings on it. It says where the time went: the stretch where the leader, or your own best, was quickest against you.
 - The course (`levels/courses/jumpoff.json`) has eight jumps and asks two questions: from 4 to 5, turn between the wall and the first fence or go round the first; from 6 to 7, turn inside the second or go round it. The first is worth about two seconds. A simulated rider with average hands goes clear less often on the inside; one with good hands loses nothing.
 - After a fence moves or the riding changes, raise `VERSION` in `ui/jumpoff.gd` and ride the rounds again with `levels/tools/ride_rounds.gd`, once for each style.
 

@@ -12,9 +12,9 @@ uniform vec4 event; // see people_live.gdshader
 uniform vec4 before;
 uniform vec2 horse;
 uniform float hush = 0.0;
-uniform vec3 sun = vec3(1.12, 0.84, 0.56);
+uniform vec3 sun = vec3(1.02, 0.90, 0.75);
 uniform vec3 to_sun = vec3(-0.5346, 0.4540, 0.7128);
-uniform vec3 sky = vec3(0.50, 0.52, 0.60);
+uniform vec3 sky = vec3(0.52, 0.53, 0.56);
 uniform vec3 ground = vec3(0.36, 0.27, 0.18);
 varying flat vec3 top_colour;
 varying float low;
@@ -164,6 +164,7 @@ void fragment() {
 	// Two in three wear a top of another colour than the one they were scanned in.
 	float cloth = texture(dye, UV).r;
 	c = mix(c, top_colour * cloth * 2.0, smoothstep(0.05, 0.12, cloth) * dyed);
+	c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(0.72, 0.80, 0.98), smoothstep(0.004, 0.03, min(c.r, c.b) - c.g)); // a scanned purple jumper that turned up everywhere
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(FRONT_FACING ? NORMAL : -NORMAL, 0.0)).xyz);
 	float lit = max(dot(n, to_sun), 0.0);
 	vec3 above = mix(ground, sky, 0.5 + 0.5 * n.y);

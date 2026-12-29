@@ -4,11 +4,11 @@
 extends RefCounted
 
 const HORSES := {
-	&"comet": {"name": "Dolly", "whose": "Shannon's mum's", "from": "Shannon's mum",
+	&"comet": {"name": "Dolly", "by": "Shannon's mum", "from": "Shannon's mum",
 		"why": "Shannon's got two in the class\nand they're drawn together.",
 		"says": "\"She goes left. Vet's looked,\nback lady's looked. You'll feel it.\nDon't go pulling at her.\"",
 		"at": Vector3(22.6, 0, 9.6), "facing": 44.0},
-	&"juniper": {"name": "Stan", "whose": "the riding school's", "from": "Jean, riding school",
+	&"juniper": {"name": "Stan", "by": "the riding school", "from": "Jean, riding school",
 		"why": "Their girl's gone home\nwith a migraine.",
 		"says": "\"He's a saint, Stan. Needs plenty\nof leg, mind. Keep at him\nor he'll stop.\"",
 		"at": Vector3(21.5, 0, 13.0), "facing": 60.0},

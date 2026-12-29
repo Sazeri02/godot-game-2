@@ -32,7 +32,7 @@ func _process(_delta: float) -> void:
 
 ## An arrow going round.
 func _draw() -> void:
-	draw_style_box(UIKit.board(0.72), Rect2(Vector2.ZERO, size))
+	draw_circle(size / 2.0, 46.0, Color(UIKit.DARK, 0.28), true, -1.0, true)
 	var middle := size / 2.0
 	draw_arc(middle, 30.0, deg_to_rad(-40.0), deg_to_rad(250.0), 32, UIKit.CHALK, 11.0, true)
 	var end := middle + Vector2.from_angle(deg_to_rad(250.0)) * 30.0

@@ -82,7 +82,7 @@ func _fill() -> void:
 	_column.add_child(UIKit.label(horse.name, 76, UIKit.INK, UIKit.HEAD))
 	_column.add_child(UIKit.label(horse.about, 24))
 	_column.add_child(UIKit.rule())
-	_column.add_child(UIKit.label(horse.note, 27, UIKit.BIRO, UIKit.HAND))
+	_column.add_child(UIKit.label(horse.note, 27, UIKit.INK, UIKit.TYPE))
 	var first: Button
 	if horse.ready:
 		if horse.id == &"bramble" and Jumpoff.best() > 0.0:

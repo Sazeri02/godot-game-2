@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cof0gmcuvhym2"
-path="res://.godot/imported/board_white.png-818129d35233a9e287e3948881f71b7a.ctex"
+uid="uid://c47rve3kkjxvx"
+path="res://.godot/imported/ring_sand_n.jpg-f9f2adafdf5d1cb989659eeae5da3ee1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/theme/board_white.png"
-dest_files=["res://.godot/imported/board_white.png-818129d35233a9e287e3948881f71b7a.ctex"]
+source_file="res://assets/arena/evening/ring_sand_n.jpg"
+dest_files=["res://.godot/imported/ring_sand_n.jpg-f9f2adafdf5d1cb989659eeae5da3ee1.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

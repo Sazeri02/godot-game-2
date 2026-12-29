@@ -15,15 +15,12 @@ var _resume: Button
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.4)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
+	add_child(UIKit.dim())
 	var centre := CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
 	var sheet := PanelContainer.new()
-	sheet.add_theme_stylebox_override("panel", UIKit.panel())
+	sheet.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	centre.add_child(sheet)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)

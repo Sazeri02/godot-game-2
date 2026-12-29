@@ -7,9 +7,15 @@ uniform sampler2D light_tex : filter_linear_mipmap;
 uniform vec3 strength = vec3(1.0);
 uniform vec3 least = vec3(0.20, 0.25, 0.30);
 uniform vec3 glow = vec3(0.0);
+uniform float weathered = 0.0; // pulls loud brick and stone toward one worn colour
 
 void fragment() {
 	// Even the darkest corner sees some sky.
 	vec3 light = max(pow(texture(light_tex, UV2).rgb, vec3(2.2)) * 3.2, least) * strength;
-	ALBEDO = texture(albedo_tex, UV).rgb * albedo * light + glow;
+	light = mix(vec3(dot(light, vec3(0.3, 0.5, 0.2))), light, 0.55);
+	vec3 c = texture(albedo_tex, UV).rgb;
+	vec3 whole = textureLod(albedo_tex, UV, 5.0).rgb;
+	c = mix(c, whole, weathered);
+	c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.0 - 0.6 * weathered);
+	ALBEDO = c * albedo * light + glow;
 }

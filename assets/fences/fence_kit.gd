@@ -7,15 +7,16 @@ const PLANTING := "res://assets/fences/planting.webp"
 const SHOW_WALL := "res://assets/fences/show_wall.webp"
 const STANDARD_HEIGHT := 1.75
 const STYLES := {"vertical": "WingPicket", "planks": "WingPicket", "oxer": "WingLattice", "triple": "WingLattice", "wall": "WingColumn"}
-## The seven looks of the grand prix course. A fence whose accent is one of these gets the whole look.
+## Three sets of poles, as one course builder brings on one lorry: navy, red and dark green, each with white.
+## A fence whose accent is one of these gets the whole look. Accents differ a hair so that each can be told apart.
 const THEMES: Array[Dictionary] = [
-	{"accent": Color(0.02, 0.05, 0.25), "second": Color(0.80, 0.48, 0.08), "wing": "WingLattice", "bloom": Color(0.95, 0.62, 0.12)},
-	{"accent": Color(0.62, 0.02, 0.04), "second": Color(0.92, 0.45, 0.55), "wing": "WingRose", "bloom": Color(0.85, 0.05, 0.12)},
-	{"accent": Color(0.0, 0.27, 0.32), "second": Color(0.92, 0.24, 0.12), "wing": "WingFan", "bloom": Color(0.98, 0.45, 0.30)},
-	{"accent": Color(0.88, 0.45, 0.02), "second": Color(0.05, 0.25, 0.08), "wing": "WingPicket", "bloom": Color(1.0, 0.68, 0.05)},
-	{"accent": Color(0.03, 0.20, 0.08), "second": Color(0.75, 0.62, 0.35), "wing": "WingColumn", "bloom": Color(0.95, 0.90, 0.85)},
-	{"accent": Color(0.20, 0.04, 0.33), "second": Color(0.62, 0.42, 0.80), "wing": "WingYew", "bloom": Color(0.55, 0.32, 0.80)},
-	{"accent": Color(0.02, 0.14, 0.52), "second": Color(0.75, 0.03, 0.05), "wing": "WingFan", "bloom": Color(0.90, 0.12, 0.25)},
+	{"accent": Color(0.020, 0.045, 0.17), "wing": "WingLattice"},
+	{"accent": Color(0.55, 0.020, 0.030), "wing": "WingPicket"},
+	{"accent": Color(0.020, 0.115, 0.070), "wing": "WingColumn"},
+	{"accent": Color(0.53, 0.018, 0.028), "wing": "WingLattice"},
+	{"accent": Color(0.022, 0.050, 0.18), "wing": "WingPicket"},
+	{"accent": Color(0.022, 0.120, 0.075), "wing": "WingLattice"},
+	{"accent": Color(0.56, 0.022, 0.032), "wing": "WingColumn"},
 ]
 const BLOOMS: Array[Color] = [Color(0.80, 0.10, 0.16), Color(0.95, 0.62, 0.12), Color(0.86, 0.36, 0.55), Color(0.50, 0.30, 0.72)]
 
@@ -110,8 +111,8 @@ static func number_board(text: String, accent := Color(0.05, 0.13, 0.30)) -> Nod
 	var root := _part("NumberBoard", accent)
 	var label := Label3D.new()
 	label.text = text
-	label.font = load("res://ui/fonts/BarlowSemiCondensed-SemiBold.ttf")
-	label.font_size = 128
+	label.font = load("res://ui/fonts/besley_800.tres")
+	label.font_size = 128 if text.length() < 2 else 92
 	label.pixel_size = 0.0026
 	label.outline_size = 0
 	label.modulate = Color(0.02, 0.03, 0.06)
@@ -221,7 +222,7 @@ static func _part(title: String, accent: Color, bloom := Color.WHITE) -> MeshIns
 	var theme := _theme(accent)
 	for s in node.mesh.get_surface_count():
 		var material := node.mesh.surface_get_material(s) as BaseMaterial3D
-		var second: Color = theme.get("second", Color(0.80, 0.48, 0.08))
+		var second: Color = theme.get("second", accent)
 		if bloom == Color.WHITE:
 			bloom = theme.get("bloom", bloom)
 		var tint: Variant = {"Accent": accent, "Second": second, "Bloom": bloom}.get(material.resource_name)

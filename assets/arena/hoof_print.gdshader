@@ -11,11 +11,11 @@ varying flat float depth;
 // Height across the print: below zero is pressed in, above is pushed up.
 float height(vec2 p, float n) {
 	p.y *= 0.88;
-	float r = length(p) + (n - 0.5) * (0.10 + 0.45 * ragged);
+	float r = length(p) + (n - 0.5) * (0.34 + 0.25 * ragged);
 	float wall = exp(-pow((r - 0.52) * 7.0, 2.0)) * (1.0 - ragged * 0.6) * smoothstep(-0.75, -0.2, -p.y + 0.35);
 	float floor_of = smoothstep(0.66, 0.40, r);
-	float rim = exp(-pow((r - 0.76) * 8.0, 2.0));
-	return -0.55 * floor_of - 0.45 * wall + 0.5 * rim;
+	float rim = exp(-pow((r - 0.74) * 7.0, 2.0));
+	return -0.55 * floor_of - 0.45 * wall + 0.16 * rim;
 }
 
 void vertex() {
@@ -33,5 +33,5 @@ void fragment() {
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.15;
 	float far = 1.0 - smoothstep(16.0, 34.0, length(VERTEX));
-	ALPHA = smoothstep(1.0, 0.72, length(p) + (n - 0.5) * 0.3) * depth * far * (0.45 + 0.55 * smoothstep(0.08, 0.35, abs(h)));
+	ALPHA = smoothstep(1.0, 0.72, length(p) + (n - 0.5) * 0.3) * depth * far * smoothstep(0.03, -0.45, h) * 0.75;
 }
