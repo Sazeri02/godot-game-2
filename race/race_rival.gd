@@ -66,8 +66,11 @@ func _pace(s: float, player: RaceHorse) -> void:
 		_station = _rng.randf_range(-7.0, 9.0)
 	var gap := s - player.at.y
 	# They close up for the last fences, so that the finish is there to be ridden for.
-	var wanted := 1.2 if duel else _station * lerpf(1.0, 0.45, smoothstep(0.66, 0.84, done)) + lerpf(9.0, -9.0, player.form) - 3.5 * smoothstep(0.80, 0.92, done)
+	var wanted := 1.2 if duel else _station * lerpf(1.0, 0.45, smoothstep(0.66, 0.84, done)) + lerpf(9.0, lerpf(1.0, -9.0, smoothstep(0.70, 0.88, done)), player.form) - 3.5 * smoothstep(0.80, 0.92, done)
 	horse.spare = clampf((wanted - gap) / 9.0, -1.5, 1.9) * lerpf(1.0, 0.22, smoothstep(0.90, 0.985, done))
+	# Somebody new to this must not be left alone in a field either.
+	if gap > 13.0:
+		horse.spare -= clampf((gap - 13.0) / 12.0, 0.0, 1.0) * 2.0 * lerpf(1.0, 0.4, smoothstep(0.90, 0.985, done))
 	if duel:
 		horse.spare = clampf((wanted - gap) / 3.5, -1.0, 3.6) * lerpf(1.0, 0.3, smoothstep(0.93, 0.985, done))
 	if gap < -60.0:
