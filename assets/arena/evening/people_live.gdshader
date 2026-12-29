@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 // cheering, and two easier ways of sitting) and 10 standing (watching,
 // clapping, arms up), each from in front, half and three quarters round, turned to face the ring.
 // INSTANCE_CUSTOM: person (0 to 18 seated, 19 to 28 standing),
-// a random number, brightness.
+// a random number, brightness, 1 while a figure stands in for them (see near_guests.gd).
 uniform sampler2D sheet : source_color, filter_linear_mipmap;
 uniform sampler2D dye : filter_linear_mipmap;
 uniform float now = 0.0;
@@ -78,7 +78,7 @@ void vertex() {
 	tile = vec2(mod(index, 26.0), floor(index / 26.0 + 0.001));
 
 	vec2 card = stands && !up && !(claps > 0.5 && beat > 0.45) ? vec2(1.09, 1.98) : up || stands ? vec2(1.58, 2.17) : vec2(1.085, 1.49);
-	float size = length(MODEL_MATRIX[1].xyz);
+	float size = length(MODEL_MATRIX[1].xyz) * (1.0 - INSTANCE_CUSTOM.w);
 	float high = VERTEX.y;
 	card *= vec2(0.93 + 0.16 * fract(luck * 61.0), 1.0); // some are broader
 	float lean = sin(now * (0.5 + luck * 0.6) + other * 6.3) * 0.018;
