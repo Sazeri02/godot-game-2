@@ -47,6 +47,8 @@ const HORSE_PATH := "res://gameplay/horse/horse.tscn"
 const ROUND_STATE_PATH := "res://gameplay/scoring/round_state.tscn"
 ## The recording is complete this long after the finish.
 const RECORDING_S := 1.6
+## Seconds on the ground before the next go starts by itself.
+const BACK_ON_S := 3.6
 
 var arena: GrandPrixArena
 var _camera: Camera3D
@@ -67,6 +69,7 @@ var _hud: Hud
 ## The jump-off's class in the order they go, and the clock at each fence so far.
 var _order: Array = []
 var _splits: Array[float] = []
+var _getting_up := -1.0  ## seconds since the fall, or -1 in the saddle
 
 
 func _ready() -> void:
@@ -294,6 +297,7 @@ func _again() -> void:
 
 func _canter(horse: Node3D) -> void:
 	var ridden := horse as HorseController
+	HorseController.minds_the_rider = Jumpoff.green() if _is_jumpoff() else 0.0
 	ridden.move_off()
 	ridden.speed = ridden.tuning.canter_speed.y
 
@@ -356,7 +360,44 @@ func _offer_send(card: Control, result: Dictionary) -> void:
 	extra.add_child(send)
 
 
+## No card and no list after a fall. Any press, and a moment later without one, she is under you again.
+func _back_on(state: RoundState) -> void:
+	_getting_up = 0.0
+	if is_instance_valid(_hud):
+		_hud.flash("You're off. %s" % ("Tap" if Touch.in_use() else "Space") + " to get back on", 2.6)
+	while is_instance_valid(state) and state.phase == RoundState.Phase.FINISHED and _getting_up >= 0.0:
+		await get_tree().process_frame
+		if not get_tree().paused:
+			_getting_up += get_process_delta_time()
+		if _getting_up > BACK_ON_S:
+			_mount()
+
+
+func _mount() -> void:
+	_getting_up = -1.0
+	_again()
+
+
+func _input(event: InputEvent) -> void:
+	# Not in the first moment: that press was still meant for the horse.
+	if _getting_up < 0.5 or get_tree().paused:
+		return
+	var touch := event as InputEventScreenTouch
+	if event.is_action_pressed("jump") or event.is_action_pressed("ui_accept") or event.is_action_pressed("restart_round") \
+			or touch != null and touch.pressed and not _on_pause(touch.position):
+		get_viewport().set_input_as_handled()
+		_mount()
+
+
+func _on_pause(at: Vector2) -> bool:
+	return _ui.get_children().any(func(c: Node) -> bool: return c is PauseButton and (c as Control).get_global_rect().has_point(at))
+
+
 func _finish_jumpoff(result: Dictionary, state: RoundState) -> void:
+	if result.reason == "fall":
+		Jumpoff.record(result, _order)
+		_back_on(state)
+		return
 	var splits := _splits.duplicate()
 	if not result.eliminated:
 		splits.append(result.time)

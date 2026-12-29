@@ -23,6 +23,8 @@ var _hands: Array[int] = []
 var _bits: Array[Vector3] = []
 var _fists: Array[Vector3] = []
 var _scale := 1.0
+## Nobody holds them: they lie over the neck.
+var dropped := false
 
 
 func follow(skeleton: Skeleton3D) -> void:
@@ -59,6 +61,8 @@ func _draw_reins() -> void:
 	for side in 2:
 		var bit := to_here * (_skeleton.get_bone_global_pose(_head) * _bits[side])
 		var fist := to_here * (_skeleton.get_bone_global_pose(_hands[side]) * _fists[side])
+		if dropped:
+			fist = neck[1] + Vector3(0.0, 0.3, 0.06) + Vector3(0.05 * signf(bit.x - neck[-1].x), 0.0, 0.0)
 		fists.append(fist)
 		var outward := signf(fist.x - neck[0].x)
 		var path := PackedVector3Array()

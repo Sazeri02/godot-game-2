@@ -93,6 +93,7 @@ func _connect_world() -> void:
 		return
 	_horse.jump_finished.connect(_on_jump_finished)
 	_horse.refused.connect(_on_refused)
+	_horse.rider_fell.connect(_on_rider_fell)
 	if phase != Phase.IDLE:
 		_recorder.start(_horse)  # The bell may ring before the horse is found.
 		_point_out_next()
@@ -325,6 +326,12 @@ func _count_knockdown(fence: Node3D) -> void:
 func _on_refused(fence: Node3D, reason: StringName) -> void:
 	if phase == Phase.RUNNING and fence == next_fence():
 		_count_refusal(fence, reason)
+
+
+## A rider who parts company with the horse is out, wherever it happens.
+func _on_rider_fell(_how: StringName) -> void:
+	if not forgiving and (phase == Phase.RUNNING or phase == Phase.WAITING_FOR_START):
+		_finish("fall")
 
 
 ## Any disobedience. fence is the one still to be jumped, or null on the way to the finish.

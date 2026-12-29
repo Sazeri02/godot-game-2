@@ -9,7 +9,7 @@ const COURSE_PATH := "res://levels/courses/jumpoff.json"
 const ROUNDS_PATH := "res://levels/courses/rounds/%s.json"
 ## Goes up when a fence moves or the riding changes, so times are never set
 ## against a round over another course.
-const VERSION := 3
+const VERSION := 4
 ## Everyone who turns up, and how they ride. A style is a file of rounds really
 ## ridden over this course by levels/tools/ride_rounds.gd.
 const RIDERS := {
@@ -60,6 +60,16 @@ static func run() -> int:
 	if Catch.id:
 		return 0
 	return int(Career._load().get_value("jumpoff", "run", 0))
+
+
+## Rounds ridden in all, on anything.
+static func goes() -> int:
+	return int(Career._load().get_value("jumpoff", "goes", 0))
+
+
+## How much a horse has to look after you, 1 for somebody who has never ridden a round. Gone after four, or a win.
+static func green() -> float:
+	return 0.0 if run() > 0 or level() > 0 else clampf(1.0 - goes() / 4.0, 0.0, 1.0)
 
 
 ## Easier riding has times of its own, and so has every borrowed horse.
@@ -208,6 +218,7 @@ static func record(result: Dictionary, order: Array) -> void:
 	var file := Career._load()
 	var others := order.filter(func(e: Dictionary) -> bool: return not e.has("you"))
 	var won: bool = not is_out(result) and place(result, others) == 1
+	file.set_value("jumpoff", "goes", goes() + 1)
 	# A class on somebody else's horse is theirs. It moves nothing of yours.
 	if not Catch.id:
 		file.set_value("jumpoff", "run", run() + 1 if won else 0)

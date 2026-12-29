@@ -43,6 +43,8 @@ var _stop_time := 0.0
 var _shuffle := 0.0
 var _landing_done := true
 var _body := BodyMotion.new()
+var _tumble: RiderTumble  ## the rider, once off
+var _throw: Array = []
 
 
 func _ready() -> void:
@@ -117,6 +119,8 @@ func apply_pose(pose: HorsePose, _delta: float) -> void:
 		_body.push_off(pose.impact)
 	elif _from.airborne and not _to.airborne:
 		_body.land(pose.impact, pose.stumble)
+		if pose.stumble > 0.5:
+			_body.pitch_on_her_nose(pose.stumble - 0.25)
 	if _to.refusing and not _from.refusing:
 		_body.balk()
 		_stop_time = 0.0
@@ -170,7 +174,50 @@ func _draw_pose(pose: HorsePose, delta: float) -> void:
 	_fit_stride(pose)
 	_body.apply(pose, global_transform.affine_inverse() * _skeleton.global_transform, delta)
 	_bend_into_turn(pose, delta)
+	if _tumble == null:
+		_slip(pose)
 	_model.live(pose, delta)
+	if not _throw.is_empty():
+		_tumble = RiderTumble.new()
+		_tumble.start(_skeleton, _throw[0], _throw[1], global_position.y if _throw[2] == null else _throw[2])
+		_throw = []
+		_model.drop_reins(true)
+	if _tumble != null:
+		_tumble.apply(delta)
+
+
+## The saddle goes out from under the rider, who hangs on with a knee and a handful of mane.
+func _slip(pose: HorsePose) -> void:
+	if absf(pose.slipping) < 0.01:
+		return
+	var off := pose.slipping + 0.12 * absf(pose.slipping) * sin(pose.phase * TAU)
+	var bone: int = _body._bones[BodyMotion.BACK[0]]
+	bone = _skeleton.get_bone_parent(bone)
+	var at := _skeleton.get_bone_global_pose(bone)
+	var left := (_skeleton.global_basis.inverse() * -global_basis.x).normalized()
+	var ahead := (_skeleton.global_basis.inverse() * -global_basis.z).normalized()
+	var place := at.origin + (left * 0.36 * off + Vector3.DOWN * 0.1 * absf(off) + ahead * 0.1 * absf(off)) / _skeleton.global_basis.get_scale().x
+	_skeleton.set_bone_pose_position(bone, _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(bone)).affine_inverse() * place)
+	_turn_bone(bone, global_basis.z, 0.95 * off)
+	_turn_bone(bone, global_basis.x, -0.3 * absf(off))
+
+
+func throw_rider(velocity: Vector3, spin: Vector3, ground: Variant = null) -> void:
+	_throw = [velocity, spin, ground]
+
+
+func mount_rider() -> void:
+	_throw = []
+	if _tumble != null:
+		_tumble = null
+		_model.drop_reins(false)
+		for bone in _skeleton.get_bone_count():
+			if _skeleton.get_bone_name(bone).begins_with("Rider_"):
+				_skeleton.reset_bone_pose(bone)
+
+
+func rider_place() -> Variant:
+	return null if _tumble == null else _tumble.place()
 
 
 ## Swings each leg wider or narrower about its top joint, so hooves stay planted at any speed.

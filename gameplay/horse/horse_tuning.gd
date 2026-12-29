@@ -137,8 +137,8 @@ extends Resource
 
 @export_group("Ridden body")
 ## For a `hot` horse without the easier riding: a HorseBody under a rider's hands, legs and weight.
-@export var own_forward := 1.2  ## how much she likes to go
-@export var own_strength := 1.1
+@export var own_forward := 2.1  ## how much she likes to go
+@export var own_strength := 1.2
 @export var own_least := 3.2  ## slowest canter she will try a fence from
 ## The clearance she jumps for when she can, in metres.
 @export var own_margin := 0.11
@@ -155,8 +155,26 @@ extends Resource
 @export var own_heart := 0.25  ## share of what a trusting horse finds extra that is left in this riding
 ## How much of a turn she takes on herself to stay on her line to a fence: at no trust, and at full trust.
 @export var locks_on := Vector2(0.2, 1.1)
-@export var own_long := 1.3  ## furthest before the ideal spot that she will go when she is asked
+## Share of a stride she gives or takes by herself to meet a fence, from this many metres out.
+@export var own_eye := Vector2(0.07, 11.0)
+@export var own_long := 1.45  ## furthest before the ideal spot that she will go when she is asked
 @export var own_late_grace := 0.07
+
+@export_group("Staying on")
+## Only for a `hot` horse. Going faster than this she cannot stop any more and tries it, whatever it looks like.
+@export var past_stopping := 6.6
+## A stop from a pace over this, met without sitting up, sends the rider on over her head.
+@export var throws_from := 6.35
+## How bad a landing can be (0 to 1) before the seat goes, and how much of the seat goes with the rest.
+@export var seat_holds := 0.34
+@export var seat_goes := 1.15
+## Share of it that is saved by sitting up in time.
+@export var braced := 0.45
+## A leg this far under the rail, in metres, takes the fence with it; from the second number the rider goes too.
+@export var goes_through := Vector2(0.15, 0.26)
+## Share of a lost seat won back in a second on a straight line, and the sideways pull in m/s2 against which none is.
+@export var climbs_back := 0.75
+@export var slips_at := 3.4
 
 @export_group("Willingness")
 ## Slowest pace for a fence under and over 1.2 m. The horse will not trot a big one.

@@ -99,7 +99,7 @@ func _find_ride() -> void:
 		if _horse:
 			var answers := {&"footfall": _on_footfall, &"took_off": _on_took_off, &"landed": _on_landed,
 				&"rail_rubbed": _on_rubbed, &"rail_knocked": _on_knocked, &"refused": _on_refused,
-				&"jump_finished": _on_jump_finished, &"stumbled": _on_stumbled, &"eased": _on_eased, &"felt": _on_felt}
+				&"jump_finished": _on_jump_finished, &"stumbled": _on_stumbled, &"eased": _on_eased, &"felt": _on_felt, &"rider_fell": _on_fell}
 			for moment: StringName in answers:
 				if _horse.has_signal(moment):
 					_horse.connect(moment, answers[moment])
@@ -223,6 +223,20 @@ func _on_stumbled(strength: float) -> void:
 	_ride("grunt", -2.0, 0.92, 0.08)
 	_ride("iron", -3.0, 1.0, 0.12)
 	_answer("gasp", 0.35 + 0.5 * strength)
+
+
+## Out of the saddle there is a moment with no sound in it, and then the ground.
+func _on_fell(how: StringName) -> void:
+	_held_breath = 0.0
+	_clean = 0
+	_ride("creak", 0.0, 0.7)
+	_ride("iron", -1.0, 0.95, 0.05)
+	_answer("gasp", 1.0)
+	var falls := 0.42 if how == &"slipped" else 0.85  # Time runs slower for the first of it.
+	_ride("body", 4.0, 0.72, falls)
+	_ride("fallsand", 1.0, 0.8, falls)
+	_ride("scrapesand", -1.0, 0.8, falls + 0.08)
+	_ride("grunt", -1.0, 1.3, falls + 0.1)
 
 
 ## Moments the rider should feel in the hands and the seat.

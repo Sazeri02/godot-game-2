@@ -16,6 +16,9 @@ signal stumbled(strength: float)
 ## fence, number, quality, error, rail_down, backwards
 signal jump_finished(result: Dictionary)
 signal refused(fence: Node3D, reason: StringName)
+## The rider is off. how: "crashed" through a fence, "pecked" over her neck, "stopped" when she did, "slipped" out of
+## a turn. Only against the clock. The horse is never hurt.
+signal rider_fell(how: StringName)
 # Only a horse with a Bond sends these.
 signal noticed(what: Node3D, strength: float)
 ## It found something extra and cleared a fence the rider had got wrong.
@@ -32,12 +35,14 @@ signal eased
 ## deep, reach: the last stride before a close or a far take-off. first_push: the stride after a landing.
 signal felt(what: StringName, strength: float)
 
-enum State { RIDING, JUMPING, REFUSING }
+enum State { RIDING, JUMPING, REFUSING, FALLEN }
 
 ## Where in the stride the hind legs finish their push, and where the forelegs land again.
 const TAKEOFF_PHASE := 0.15
 const LANDING_PHASE := 0.3
 const REFUSAL_TIME := 1.2
+## Seconds after a fall until the rider is back on, where there is no judge to send anybody out.
+const BACK_ON := 3.0
 ## After a stop the horse has to get this far from the fence before coming again counts, in metres.
 const FRESH_START := 6.0
 ## Pats that settle a standing horse on a quiet day, and the least time between two of them.
@@ -58,6 +63,9 @@ const LEFT_CANTER_FOOTFALLS := {&"rh": 0.8, &"lh": 0.0, &"rf": 0.02, &"lf": 0.22
 
 ## Easier riding against the clock: she finds her own distances, keeps her own canter and turns on rails.
 static var easy := false
+## 0..1. A horse knows when somebody has hardly ridden before: she measures her own strides more, and does not
+## put them over her head when she stops. Wears off in the first few rounds.
+static var minds_the_rider := 0.0
 
 @export var tuning: HorseTuning
 ## Ridden against the clock: it keeps its speed, sits down for tight turns, can lose its grip, and
@@ -77,6 +85,8 @@ var stride_setting := 0.0
 ## 0..1, power stored under a hot horse, and radians its quarters have slid out (positive is a left turn).
 var power := 0.0
 var slide := 0.0
+## 0..1, how much of the seat is lost. At 1 the rider is off.
+var unseated := 0.0
 ## Is the rider holding that setting right now? A shorter stride left alone is not a pull.
 var hand_on := true
 ## Where the rider should be looking: the next fence on the course, or the finish. The judge sets it.
@@ -137,6 +147,12 @@ var _first_stride := false
 var _leg_heard := 0.0  ## seconds a leg that went through still speaks to her
 var _to_pass := 0.0  ## metres until the hind feet are over the fence
 var _hang := 0.0  ## metres her folded legs hang lower than they should, in this jump
+var _slips_to := 1.0  ## the side the rider hangs off, positive is left
+var _deepest := 0.0  ## how far below a rail a leg was in this jump, in metres
+var _threw_at := 0.0  ## pace she stopped from with a rider who was not ready for it
+var _stopped_in := 0.0  ## metres she has needed to stop so far
+var _since_fall := 0.0
+var _loose_turn := 0.0
 var _hand := 0.0  ## seconds the rider's hand will still be on the neck
 
 # Aids for this tick. Tests and replays call ride() instead of using Input.
@@ -211,6 +227,10 @@ func respawn(at: Variant = null) -> void:
 	slide = 0.0
 	_springing = 0.0
 	_teetering = null
+	unseated = 0.0
+	_threw_at = 0.0
+	if _visual != null:
+		_visual.mount_rider()
 	state = State.RIDING
 	_steer = 0.0
 	_yaw_rate = 0.0
@@ -279,10 +299,14 @@ func _physics_process(delta: float) -> void:
 			_fly(delta)
 		State.REFUSING:
 			_refuse(delta)
+		State.FALLEN:
+			_run_loose(delta)
 	_update_pose(delta)
 
 
 func _read_aids() -> void:
+	if state == State.FALLEN:
+		return
 	if _external_aids:
 		return
 	if not accepts_input:
@@ -318,6 +342,10 @@ func _ride(delta: float) -> void:
 			_update_turn(delta)
 		_update_balance(delta)
 		_advance_stride(delta)
+	if unseated > 0.0:
+		_climb_back(delta)
+		if state == State.FALLEN:
+			return
 	if approach == null:
 		_jump_armed = false
 	elif _consider_jump():
@@ -402,8 +430,11 @@ func _ride_the_body(delta: float) -> void:
 	elif body.gait == 0:
 		body.strike_off()
 	_take_rein(delta)
+	# Half out of the saddle there is no leg to ride with, and not much of a rein.
+	var firm := 1.0 - 0.6 * unseated
 	var asked := clampf(_aid_pace + stride_setting, -1.0, 1.0)
 	_sat = maxf(-asked, 0.0)
+	asked *= firm if asked < 0.0 else float(unseated < 0.4)
 	var rush := bond.rush() if bond != null else 0.0
 	var unsure := minf(bond.doubt, 0.8) if bond != null else 0.0
 	var before := body.phase
@@ -421,6 +452,9 @@ func _ride_the_body(delta: float) -> void:
 			# The forefeet prop in it, and the weight goes back.
 			body.speed = maxf(body.speed - tuning.chip_props * (body.hurry - 1.0) * delta, minf(body.speed, 4.4))
 			body.rear = minf(body.rear + 0.3 * delta, 0.6)
+		elif distance_to_takeoff < tuning.own_eye.y and not approach.backwards:
+			body.hurry = 1.0 / JumpSolver.stride_factor(tuning, tuning.own_eye.x + 0.09 * minds_the_rider, distance_to_takeoff, body.length,
+					body.phase, TAKEOFF_PHASE)
 	# An honest horse holds on to the fence she has been shown, the more so the more she trusts this rider.
 	var locks := 0.0
 	if approach != null and absf(_aid_steer) < 0.1 and not approach.backwards:
@@ -437,7 +471,7 @@ func _ride_the_body(delta: float) -> void:
 			body.strength += ways.strength
 			body.forward += ways.forward
 		# Folded for a jump that is not there yet, the rider lies on her neck.
-		_aids.give(body, -_aid_steer - locks, asked, float(_jump_armed) * clampf(_armed_for / 0.25, 0.0, 1.0))
+		_aids.give(body, -_aid_steer * firm - locks, asked, float(_jump_armed) * clampf(_armed_for / 0.25, 0.0, 1.0))
 		if ways != null:
 			for i in 2:
 				body.leg[i] *= 1.0 - ways.deaf
@@ -536,6 +570,7 @@ func _lose_her_feet() -> void:
 	stumbled.emit(0.8)
 	if bond != null:
 		bond.stumbled(0.8)
+	_unseat(0.5, &"slipped")
 
 
 ## 0..1, how far the horse has opened up into a gallop.
@@ -760,6 +795,8 @@ func _look_for_fence() -> void:
 
 ## The jump aid means "at the next push-off", so it is only taken inside the last stride or so.
 func ask_to_jump() -> void:
+	if state == State.FALLEN:
+		return
 	if can_stroke():
 		if _since_pat > PAT_EVERY:
 			_since_pat = 0.0
@@ -795,6 +832,10 @@ func has_stopped() -> bool:
 ## Height of the fence it is in the air over, or 0.
 func jumping_height() -> float:
 	return _jump_fence.height if _jump_fence != null else 0.0
+
+
+func jumping_spread() -> float:
+	return _jump_fence.spread if _jump_fence != null else 0.0
 
 
 ## Would the jump aid be a pat right now?
@@ -944,7 +985,7 @@ func _reason_to_refuse() -> StringName:
 	if bond != null and bond.will_stop(approach.fence.node):
 		return &"doubt"
 	if body != null:
-		if not _asks_too_much():
+		if speed > tuning.past_stopping or not _asks_too_much():
 			return &""
 		return &"pace" if speed < 4.6 else &"distance"
 	if balance < tuning.min_jump_balance:
@@ -986,6 +1027,7 @@ func _take_off(margin_loss: float) -> void:
 		"asked": _jump_armed, "saved": was_saved, "why": why,
 	}
 	_to_pass = approach.distance + approach.spread + tuning.hoof_reach
+	_deepest = 0.0
 	_vertical = _plan.takeoff_speed
 	_came_in = speed
 	speed = _plan.ground_speed
@@ -1079,9 +1121,18 @@ func _check_rails(from: Vector3, to: Vector3, heading: Vector3) -> void:
 			rail_rubbed.emit(_jump_fence.node)
 		elif _teetering == _jump_fence and hit.get("pole") == _teeter_hit.get("pole") and clearance > -tuning.teeter:
 			pass
+		elif clearance < tuning.knock_clearance and _jump_fence.solid:
+			_catch_on(-clearance)
 		elif clearance < tuning.knock_clearance:
+			_deepest = maxf(_deepest, -clearance)
 			hit_strength = clampf(-clearance / tuning.hard_hit, 0.0, 1.0)
-			_jump_fence.knock(hit, velocity, hit_strength)
+			if hot and -clearance > tuning.goes_through.x:
+				hit_strength = 1.0
+				_jump_fence.smash(velocity, hit["offset"])
+				speed *= 0.86
+				_vertical = maxf(_vertical - 0.4, -4.5)
+			else:
+				_jump_fence.knock(hit, velocity, hit_strength)
 			_jump["rail_down"] = true
 			balance = maxf(balance - 0.12 - 0.2 * hit_strength, 0.0)
 			speed *= 1.0 - 0.06 * hit_strength
@@ -1091,6 +1142,18 @@ func _check_rails(from: Vector3, to: Vector3, heading: Vector3) -> void:
 			hit_strength = 0.35 * (1.0 - clearance / tuning.rub_clearance)
 			_jump_fence.rattle(hit, hit_strength + 0.1)
 			rail_rubbed.emit(_jump_fence.node)
+
+
+## Timber does not fall. She hits it with her knees, and what happens next is up to how hard.
+func _catch_on(deep: float) -> void:
+	if deep <= _deepest + 0.02:
+		return
+	if _deepest == 0.0:
+		speed *= 0.88
+	_deepest = deep
+	hit_strength = clampf(deep / tuning.hard_hit, 0.0, 1.0)
+	pose.hit = maxf(pose.hit, 0.25 + 0.75 * hit_strength)
+	rail_rubbed.emit(_jump_fence.node)
 
 
 ## Down or not? For half a second nobody knows. The judge sees it when it falls.
@@ -1144,6 +1207,13 @@ func _land() -> void:
 			bond.stumbled(minf(pose.stumble, 1.0))
 	jump_finished.emit(_jump)
 	_jump_fence = null
+	if not hot:
+		return
+	var lost := maxf(pose.stumble - tuning.seat_holds, 0.0) * tuning.seat_goes
+	if _deepest > tuning.goes_through.y:
+		_unseat(1.0, &"crashed")
+	elif lost > 0.0:
+		_unseat(lost, &"crashed" if _deepest > tuning.goes_through.x else &"pecked")
 
 
 ## Half a tonne comes down on two forelegs. The steeper, the more they prop and the more pace it costs, and
@@ -1167,8 +1237,10 @@ func _come_down() -> void:
 
 func _start_refusal(reason: StringName) -> void:
 	state = State.REFUSING
+	_threw_at = speed if hot and speed > tuning.throws_from + 3.0 * minds_the_rider and not _is_braced() else 0.0
 	_stood_at = approach.fence
 	_refusal_time = 0.0
+	_stopped_in = 0.0
 	_jump_armed = false
 	_refusal_braking = tuning.refusal_braking
 	_slides_into = null
@@ -1186,6 +1258,12 @@ func _refuse(delta: float) -> void:
 	_refusal_time += delta
 	var before := speed
 	speed = move_toward(speed, 0.0, _refusal_braking * delta)
+	if _threw_at > 0.0 and speed < _threw_at * 0.35:
+		_throw(&"stopped", _threw_at)
+		return
+	if before > 1.5 and speed <= 1.5 and _threw_at == 0.0 and not _is_braced():
+		_unseat(clampf((sqrt(2.0 * _refusal_braking * maxf(_stopped_in, 0.0)) - 4.6) * 0.45, 0.0, 0.85), &"stopped")  # Up her neck, and back.
+	_stopped_in += before * delta
 	if _slides_into != null and speed < 1.5:
 		_slides_into.push_over(forward() * maxf(before, 1.0))
 		_slides_into = null
@@ -1200,6 +1278,109 @@ func _refuse(delta: float) -> void:
 			body.start(0.0, pose.lead)
 			_body_speed = 0.0
 			_aids.start()
+
+
+# --- Staying on ----------------------------------------------------------------------------------
+
+## Is the rider sitting up and back, ready for what is coming?
+func _is_braced() -> bool:
+	return _aid_pace < -0.3 or _aids != null and _aids.hand > 0.4
+
+
+func _unseat(amount: float, how: StringName) -> void:
+	if not hot or state == State.FALLEN or amount <= 0.0:
+		return
+	if unseated < 0.05:
+		# Off to the outside of whatever she is doing.
+		_slips_to = -signf(_steer) if absf(_steer) > 0.1 else 1.0 if pose.lead > 0 else -1.0
+	amount *= 1.0 - 0.35 * minds_the_rider
+	unseated += amount * (1.0 - tuning.braced if _is_braced() else 1.0) if amount < 1.0 else 1.0
+	if unseated >= 1.0:
+		_throw(how, speed)
+
+
+## Straight on, and the seat comes back. Turn hard before it has, and the ground does.
+func _climb_back(delta: float) -> void:
+	var pull := absf(_yaw_rate) * speed
+	var worse := clampf((pull - tuning.slips_at) / 3.0, -1.0, 1.0)
+	if worse > 0.0:
+		unseated += worse * 0.9 * delta
+		if unseated >= 1.0:
+			_throw(&"slipped", speed)
+	else:
+		unseated = maxf(unseated + worse * tuning.climbs_back * (1.0 + 0.7 * _sat) * delta, 0.0)
+
+
+func _throw(how: StringName, pace: float) -> void:
+	state = State.FALLEN
+	_since_fall = 0.0
+	unseated = 0.0
+	_jump_armed = false
+	_threw_at = 0.0
+	_loose_turn = 0.0
+	var ahead := _travel()
+	var left := -global_basis.x.normalized()
+	var over := ahead * pace * 0.85 + Vector3.UP * 2.3 + left * _slips_to * 2.5  # Clear of her feet.
+	var spin := -left * 5.2 + ahead * _slips_to * -1.2  # Heels over head.
+	if how == &"slipped":
+		over = ahead * pace * 0.8 + Vector3.UP * 0.7 + left * _slips_to * 2.4
+		spin = ahead * _slips_to * -3.6 - left * 0.8
+	elif how == &"stopped":
+		over = ahead * maxf(pace, 5.5) * 0.82 + Vector3.UP * 2.7 + left * _slips_to * 0.4
+	if _visual != null:
+		_visual.throw_rider(over, spin, global_position.y)
+	if bond != null:
+		bond.stumbled(1.0)
+	rider_fell.emit(how)
+
+
+## Where the rider lies, or where the saddle is.
+func rider_place() -> Vector3:
+	var place: Variant = _visual.rider_place() if _visual != null else null
+	return global_position + Vector3.UP * 1.5 if place == null else place
+
+
+## On she goes with nobody to tell her anything: round whatever stands in her way, and slower and slower.
+func _run_loose(delta: float) -> void:
+	_since_fall += delta
+	_aid_pace = 0.0
+	stride_setting = 0.0
+	approach = null
+	if asked_gait == HorsePose.Gait.HALT:
+		speed = move_toward(speed, 0.0, _refusal_braking * delta)
+		_yaw_rate = 0.0
+	else:
+		_loose_turn = move_toward(_loose_turn, _way_out(), 2.5 * delta)
+		_aid_steer = _loose_turn
+		if body != null:
+			body.wish = minf(body.wish, 0.35)
+			_ride_the_body(delta)
+			body.speed = move_toward(body.speed, 3.4, 1.1 * delta)
+		else:
+			_drive(delta)
+			_carve(delta)
+			_advance_stride(delta)
+	_move(delta)
+	var judge := get_tree().get_first_node_in_group(&"round_state") as RoundState
+	if _since_fall > BACK_ON and (judge == null or judge.forgiving or judge.phase == RoundState.Phase.IDLE):
+		respawn()
+
+
+## Which way a loose horse turns: -1 to 1, positive is left.
+func _way_out() -> float:
+	var ahead := forward()
+	for node in get_tree().get_nodes_in_group(&"jump_fences"):
+		var to := (node as Node3D).global_position - global_position
+		var far := to.dot(ahead)
+		var aside := to.dot(-global_basis.x)
+		if far > 0.5 and far < 11.0 and absf(aside) < 3.4:
+			return -1.0 if aside > 0.0 else 1.0
+	var from := global_position + Vector3.UP
+	var query := PhysicsRayQueryParameters3D.create(from, from + ahead * 11.0, 1, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return _loose_turn * 0.3
+	return 1.0 if ahead.cross(hit["normal"]).y > 0.0 else -1.0
 
 
 # --- A mind of its own ---------------------------------------------------------------------------
@@ -1273,6 +1454,7 @@ func _update_pose(delta: float) -> void:
 		var smooth := 1.0 - exp(-7.0 * delta)
 		pose.ears = lerpf(pose.ears, ways.ears, smooth)
 		pose.attention = lerpf(pose.attention, ways.nose, smooth)
+	pose.slipping = lerpf(pose.slipping, unseated * _slips_to, 1.0 - exp(-10.0 * delta))
 	pose.turn = _steer
 	pose.look = lerpf(pose.look, _bearing_to_next(), 1.0 - exp(-6.0 * delta))
 	var lean := atan(_yaw_rate * speed / tuning.gravity) * 0.6

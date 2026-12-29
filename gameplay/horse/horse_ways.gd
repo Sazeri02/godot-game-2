@@ -14,7 +14,7 @@ const LET_GO_S := 0.6
 const MORE_LEFT := 0.3
 const LITTLE_REIN := 0.1
 ## Over anything this high she has something better to think about, and is straight.
-const STRAIGHT_AT := 1.2
+const STRAIGHT_AT := 1.35
 ## Haul on the other rein in here and she swings that way instead.
 const CHASE_FROM := 11.0
 const CHASE_REIN := 0.5
@@ -34,7 +34,7 @@ const TOO_LONG_S := 0.45
 const SULKS_S := 2.8
 ## How much he likes to go, and what his hind legs have in them: asleep, then awake.
 const GOES := Vector2(0.62, 1.75)
-const HAS := Vector2(1.0, 1.24)
+const HAS := Vector2(1.09, 1.34)
 
 ## The horse being ridden for somebody, or null.
 static var current: HorseWays
@@ -62,8 +62,8 @@ var _leg_s := 0.0
 var _since_leg := INF
 var _awake := 0.0
 var _sulks := 0.0
-var _own_forward := 1.2
-var _own_strength := 1.1
+var _own_forward := 2.1
+var _own_strength := 1.2
 
 
 static func borrow(id: StringName) -> HorseWays:
@@ -82,8 +82,8 @@ func fit(base: HorseTuning) -> HorseTuning:
 	var t := base.duplicate() as HorseTuning
 	match horse:
 		HorseRoster.COMET:
-			t.own_forward = 1.3
-			t.own_strength = 1.13
+			t.own_forward = 2.0
+			t.own_strength = 1.23
 			t.locks_on = Vector2.ZERO  # She will not hold a line for anybody.
 		HorseRoster.JUNIPER:
 			t.locks_on = Vector2(0.9, 0.9)

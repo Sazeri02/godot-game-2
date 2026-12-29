@@ -7,7 +7,7 @@ const FIELDS: Array[StringName] = [&"gait", &"phase", &"lead", &"speed", &"strid
 	&"turn", &"look", &"balance", &"gather", &"refusing", &"jump_coming", &"airborne", &"flight", &"airtime",
 	&"pitch", &"since_landing", &"surge", &"impact",
 	&"stumble", &"hit",
-	&"ears", &"attention", &"doubt", &"tension", &"effort", &"pat", &"stroke", &"seat", &"ahead", &"carried"]
+	&"ears", &"attention", &"doubt", &"tension", &"effort", &"pat", &"stroke", &"seat", &"ahead", &"carried", &"slipping"]
 
 enum Gait { REIN_BACK, HALT, WALK, TROT, CANTER, GALLOP }
 
@@ -43,6 +43,7 @@ var stroke := 0.0  ## 0..1, the rider's hand is moving along the neck of a stand
 var seat := 0.0  ## against the clock: -1 the rider sits up and holds, 1 is off the back and sending it on
 
 var ahead := 0.0  ## metres the rider's weight is before (+) or behind her, against the clock
+var slipping := 0.0  ## -1..1, how far the rider has slid off to the left (+) or the right of the saddle
 var carried := 0.0  ## 0..1, how much of herself she carries behind: light in front, or flat on her shoulders
 
 

@@ -154,12 +154,20 @@ func _follow(pose: HorsePose) -> void:
 		neck.target += 0.08 * maxf(pose.seat, 0.0) - 0.2 * maxf(-pose.seat, 0.0)
 
 
+## A bad one: down on her knees, nose along the ground, and up again.
+func pitch_on_her_nose(strength: float) -> void:
+	heave.speed -= 4.6 * strength
+	pitch.speed -= 5.2 * strength
+	neck.speed += 6.0 * strength
+	rider.speed += 7.0 * strength
+
+
 func _move_trunk(to_visual: Transform3D) -> void:
 	var places: Array[Transform3D] = []
 	for leg in LEGS:
 		places.append(_skeleton.get_bone_global_pose(_bones[leg[2]]))
-	var move := Transform3D(Basis(), PIVOT + Vector3.UP * clampf(heave.value, -0.17, 0.1)) \
-			* Transform3D(Basis(Vector3.RIGHT, clampf(pitch.value, -0.2, 0.2)), Vector3.ZERO) \
+	var move := Transform3D(Basis(), PIVOT + Vector3.UP * clampf(heave.value, -0.34, 0.1)) \
+			* Transform3D(Basis(Vector3.RIGHT, clampf(pitch.value, -0.38, 0.2)), Vector3.ZERO) \
 			* Transform3D(Basis(), -PIVOT)
 	var root: int = _bones[ROOT]
 	var moved := to_visual.affine_inverse() * move * to_visual * _root_rest
