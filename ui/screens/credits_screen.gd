@@ -29,7 +29,7 @@ static func text() -> String:
 			brass, work[0], work[1], work[2], work[3], work[4], work[5]]
 	for other in OTHERS:
 		out += "%s\n[url]%s[/url]\n\n" % other
-	return out + "The house, trees, stand and fences are our own models. All sponsor names are invented."
+	return out + "The buildings, trees, stand and fences are our own models. All sponsor names are invented."
 
 
 func _ready() -> void:

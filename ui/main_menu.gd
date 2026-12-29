@@ -44,7 +44,7 @@ var _ui: CanvasLayer
 var _track: MultiMeshInstance3D
 var _orbit := 0.6
 var _walking := false
-## On the title screen a horse and rider stand before the house.
+## On the title screen a horse and rider stand in the ring.
 var _portrait := false
 var _drift := 0.0
 ## The other riders in the round being ridden.

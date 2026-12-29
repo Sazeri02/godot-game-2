@@ -145,6 +145,7 @@ func _come_round() -> void:
 
 func _finish() -> void:
 	step = Step.DONE
+	visible = false
 	finished.emit()
 
 
