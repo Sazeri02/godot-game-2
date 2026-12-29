@@ -144,7 +144,10 @@ extends Resource
 @export var own_margin := 0.11
 ## Legs need time to fold. Over a fence taken faster than the first number they hang lower by the second
 ## for every m/s.
-@export var own_flat := Vector2(6.8, 0.055)
+@export var own_flat := Vector2(6.9, 0.1)
+@export var gets_strong := Vector2(6.6, 8.0)  ## m/s: the gallop that sets her alight, a little and fully
+@export var pulls := 0.8  ## how much more she wants to go then
+@export var trails := 0.22  ## m her legs hang lower then
 ## Share of the push that is lost when the rider does not go with her, or still holds her in front.
 @export var left_behind := 0.13
 @export var held_back := 0.06
@@ -174,7 +177,7 @@ extends Resource
 @export var goes_through := Vector2(0.15, 0.26)
 ## Share of a lost seat won back in a second on a straight line, and the sideways pull in m/s2 against which none is.
 @export var climbs_back := 0.75
-@export var slips_at := 3.4
+@export var slips_at := 2.2
 
 @export_group("Willingness")
 ## Slowest pace for a fence under and over 1.2 m. The horse will not trot a big one.

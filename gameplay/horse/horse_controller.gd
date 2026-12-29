@@ -121,6 +121,7 @@ var _combination: FenceView  ## the next part of a double, seen on landing from 
 var _refusal_time := 0.0
 var _refusal_braking := 0.0
 var _sat := 0.0  ## 0..1, how much the rider is sitting up right now
+var _strong := 0.0  ## 0..1, how much a gallop has gone to her head
 var _teetering: FenceView  ## a fence with a rail rolling in its cups
 var _teeter_hit := {}
 var _teeter_left := 0.0
@@ -228,6 +229,7 @@ func respawn(at: Variant = null) -> void:
 	_springing = 0.0
 	_teetering = null
 	unseated = 0.0
+	_strong = 0.0
 	_threw_at = 0.0
 	if _visual != null:
 		_visual.mount_rider()
@@ -455,6 +457,10 @@ func _ride_the_body(delta: float) -> void:
 		elif distance_to_takeoff < tuning.own_eye.y and not approach.backwards:
 			body.hurry = 1.0 / JumpSolver.stride_factor(tuning, tuning.own_eye.x + 0.09 * minds_the_rider, distance_to_takeoff, body.length,
 					body.phase, TAKEOFF_PHASE)
+			body.hurry = lerpf(body.hurry, 1.0, 0.8 * _strong)
+	# After a gallop she is strong in the hand and long for a while. Sitting up brings her back sooner.
+	var lit := smoothstep(tuning.gets_strong.x, tuning.gets_strong.y, speed)
+	_strong = move_toward(_strong, lit, delta * (0.7 if lit > _strong else 0.2 + 0.35 * _sat))
 	# An honest horse holds on to the fence she has been shown, the more so the more she trusts this rider.
 	var locks := 0.0
 	if approach != null and absf(_aid_steer) < 0.1 and not approach.backwards:
@@ -466,7 +472,7 @@ func _ride_the_body(delta: float) -> void:
 		_body_time -= HorseBody.DT
 		body.strength = tuning.own_strength
 		body.supple = 1.0 - 0.3 * rush
-		body.forward = tuning.own_forward + 0.8 * rush - 1.3 * unsure
+		body.forward = tuning.own_forward + 0.8 * rush - 1.3 * unsure + tuning.pulls * _strong
 		if ways != null:
 			body.strength += ways.strength
 			body.forward += ways.forward
@@ -952,7 +958,7 @@ func why_it_fell(fence: Node3D) -> StringName:
 
 ## How low her legs still hang because there is no time to fold them.
 func _hanging() -> float:
-	return tuning.own_flat.y * maxf(speed - tuning.own_flat.x, 0.0)
+	return tuning.own_flat.y * maxf(speed - tuning.own_flat.x, 0.0) + tuning.trails * _strong
 
 
 ## What the hind legs have in them for this jump, in m/s upward.
@@ -1111,7 +1117,7 @@ func _check_rails(from: Vector3, to: Vector3, heading: Vector3) -> void:
 		var hoof := heading * reach + Vector3.UP * (tuning.tuck_height - _hang)
 		var hit := {}
 		var clearance := _jump_fence.hoof_clearance(from + hoof, to + hoof, hit)
-		if hot and clearance < tuning.knock_clearance and clearance > -tuning.teeter and _teetering == null:
+		if hot and not _jump_fence.solid and clearance < tuning.knock_clearance and clearance > -tuning.teeter and _teetering == null:
 			_teetering = _jump_fence
 			_teeter_hit = hit
 			_teeter_left = tuning.teeter_time
@@ -1303,10 +1309,12 @@ func _unseat(amount: float, how: StringName) -> void:
 func _climb_back(delta: float) -> void:
 	var pull := absf(_yaw_rate) * speed
 	var worse := clampf((pull - tuning.slips_at) / 3.0, -1.0, 1.0)
+	if absf(_steer) > 0.5 and speed > 4.5:
+		worse = maxf(worse, 0.6 * absf(_steer))
 	if body == null:
 		worse = minf(worse, -0.6)  # Easier riding forgives a turn.
 	if worse > 0.0:
-		unseated += worse * 0.9 * delta
+		unseated += worse * 1.3 * delta
 		if unseated >= 1.0:
 			_throw(&"slipped", speed)
 	else:
