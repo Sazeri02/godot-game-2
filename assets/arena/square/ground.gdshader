@@ -45,6 +45,8 @@ void fragment() {
 	vec2 en = (texture(relief_tex, p / 2.6).rg * 2.0 - 1.0) * 0.5 + (one.rg - 0.5) * mix(0.25, 1.3, busy) + (two.rg - 0.5) * mix(0.15, 0.8, busy);
 
 	vec3 slab = texture(paving_tex, r * p / 3.4).rgb * (0.95 + 0.7 * m);
+	// Out in the open sun the stones would burn white.
+	slab *= mix(1.0, 0.62, sunny);
 	// Feet and hooves carry the earth out over the stones.
 	float carried = smoothstep(-3.5, 0.0, room + (m2 - 0.5) * 4.0) * 0.75;
 	slab = mix(slab * 1.25, earth * 0.92, carried);

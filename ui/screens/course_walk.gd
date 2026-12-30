@@ -8,6 +8,7 @@ const Touch := preload("res://ui/touch.gd")
 
 var course: CourseData
 var note := ""
+var quick := false  ## she canters by herself, as in the ring
 
 
 func _ready() -> void:
@@ -33,6 +34,12 @@ func _ready() -> void:
 		controls = ["Drag to steer. Strip up to lengthen,",
 			"down to shorten. Jump when the chalk is white.",
 			"Strip right up between fences to gallop."]
+	if quick:
+		controls = ["Drag to steer. She canters by herself.",
+			"Hold your right thumb before a fence,",
+			"let go on the dark patch."] if Touch.active() else ["A and D steer. She canters by herself.",
+			"Hold Space before a fence, let go on the dark patch.",
+			"R to start again."]
 	for line: String in controls:
 		column.add_child(UIKit.label(line, 24 if Touch.active() else 19))
 	if not note.is_empty():

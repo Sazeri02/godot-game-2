@@ -98,6 +98,10 @@ func _process(delta: float) -> void:
 			var aside := Vector3(sin(_drift * 0.07) * 1.5, 0, 0)
 			_camera.position = Vector3(-3.6, 1.35, _stand_z + 6.6) + aside
 			_camera.look_at(Vector3(-4.0, 1.62, _stand_z) + aside)
+		elif _walking and _is_away():
+			var from: Array = AwayScreen.WALK[AwayScreen.last]
+			_camera.position = from[0] + Vector3(sin(_orbit * 0.6) * 2.5, 0.0, 0.0)
+			_camera.look_at(from[1])
 		elif _walking:
 			_camera.position = Vector3(sin(_orbit * 0.6) * 10.0, 62.0, 33.0)
 			_camera.look_at(Vector3(0, 0, 2))
@@ -648,6 +652,7 @@ func show_course_walk() -> void:
 	_draw_track()
 	var walk := CourseWalk.new()
 	walk.course = course
+	walk.quick = _is_quick()
 	if _is_daily():
 		walk.note = _daily_note()
 	elif _is_hers():
@@ -1059,7 +1064,7 @@ func _draw_track() -> void:
 	dash.size = Vector3(0.22, 0.02, 0.9)
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = UIKit.CHALK
+	paint.albedo_color = Color(0.10, 0.16, 0.34) if course.venue == "lake" else UIKit.CHALK
 	dash.material = paint
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D

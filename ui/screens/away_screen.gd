@@ -11,6 +11,13 @@ const PLACES := {
 	"lake": "Big ring on the ice. Let them gallop.",
 }
 
+## Where the course is looked over from before the bell, and at what.
+const WALK := {
+	"square": [Vector3(-29, 25, 5), Vector3(-2, 0, -2)],
+	"beach": [Vector3(-14, 34, 44), Vector3(-9, 0, -2)],
+	"lake": [Vector3(-10, 36, 50), Vector3(-9, 0, 0)],
+}
+
 ## Kept while the game is open, to come back to the same one.
 static var last := "square"
 
