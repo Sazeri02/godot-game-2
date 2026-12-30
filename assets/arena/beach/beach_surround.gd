@@ -32,6 +32,7 @@ func _ready() -> void:
 	_dunes()
 	_timber_and_boats()
 	_near = NearGuests.new()
+	_near.most = 10 if light_picture else 18 # the sea has taken some of what there is to spend
 	add_child(_near)
 	_people_everywhere()
 	if not Engine.is_editor_hint():
