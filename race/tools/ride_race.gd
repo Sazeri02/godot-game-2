@@ -56,7 +56,7 @@ func _initialize() -> void:
 			before = e
 		var loose := race.rivals.filter(func(r: RaceRival) -> bool: return r.horse.loose).map(func(r: RaceRival) -> String: return r.who)
 		var by := race.horses.slice(1).map(func(h: RaceHorse) -> String: return "%+.0f" % (h.at.y - race.player.at.y))
-		print("race %d: place %d in %.1f s  wind %.2f  places %s  events %d longest quiet %.1f  loose %s  others %s" % [n, race.place, end, race.player.wind, ",".join(spread), events.size(), gaps, loose, by])
+		print("race %d: place %d in %.1f s  wind %.2f  places %s  events %d longest quiet %.1f  loose %s  others %s" % [n, race.place, end, race.player.flow, ",".join(spread), events.size(), gaps, loose, by])
 		places[race.place] = places.get(race.place, 0) + 1
 	print("company within 12 m: %.0f%%" % (100.0 * near / maxf(ticks, 1)))
 	print(skill, " places ", places, " fences ", kinds)

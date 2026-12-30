@@ -1,41 +1,51 @@
 extends RefCounted
-## A person at the keys, more or less good at it. Goes for the nearest way, pushes when there is wind to spend.
-var off := 0.12  ## seconds the jump is out by, one time in three more
+## A person at the keys, more or less good at it. Sees things late, presses for a while and lets go more or less right.
+var off := 0.07  ## seconds the letting go is out by
 var forget := 0.04
 var rng := RandomNumberGenerator.new()
 var rival: RaceRival
+var bends := true  ## knows that holding brings her round
 var _seen := -1
 var _err := 0.0
 var _skip := false
-var greedy := false
+var _steer := 0.0
+var _wait := 0
+
 
 func _init(skill: String, luck: int) -> void:
 	rng.seed = luck * 31 + 7
 	match skill:
-		"good": off = 0.05; forget = 0.0
-		"dozy": off = 0.22; forget = 0.15
-		"none": forget = 1.0
-		"greedy": greedy = true
+		"good": off = 0.04; forget = 0.0
+		"dozy": off = 0.16; forget = 0.15; bends = false
+		"none": forget = 1.0; bends = false
+
 
 func ride(horse: RaceHorse) -> void:
 	if rival == null:
-		rival = RaceRival.new(horse, {"who": "you", "nerve": 0.7, "eye": 1.0, "early": 0.5, "barge": 0.6, "fit": 1.0}, rng.randi())
+		rival = RaceRival.new(horse, {"who": "you", "nerve": 0.8, "eye": 1.0, "early": 0.5, "barge": 0.6}, rng.randi())
+		rival._bad_one = -1
 	rival._choose()
-	rival._steer([] as Array[RaceHorse])
-	horse.steer = signf(horse.steer) * float(absf(horse.steer) > 0.35)
-	var left := 1.0 - horse.at.y / RaceCountry.FINISH
-	if greedy or left < 0.22 or horse.at.y < 50.0:
-		horse.drive = 1.0
-	elif horse.wind > 0.72:
-		horse.drive = 1.0
-	elif horse.wind < 0.52:
-		horse.drive = 0.0
+	# Keys are down or up, and fingers do not change their minds more than a few times a second.
+	_wait -= 1
+	if _wait <= 0:
+		rival._steer([] as Array[RaceHorse])
+		var now := signf(horse.steer) * float(absf(horse.steer) > 0.35)
+		if now != _steer:
+			_steer = now
+			_wait = 7
+	horse.steer = _steer
 	var next := horse.ahead()
+	var turning := bends and absf(horse.way - RaceCountry.heading(horse.at.y + 12.0)) > 0.3
 	if next.is_empty() or horse.airborne:
+		horse.hold = turning and not horse.airborne
 		return
 	if next.line != _seen:
 		_seen = next.line
 		_err = rng.randfn(0.0, off)
 		_skip = rng.randf() < forget
-	if not _skip and next.gap <= horse.window(next)[1] + _err * horse.speed:
-		horse.jump()
+	if _skip:
+		horse.hold = false
+	elif next.gap <= RaceCountry.TAKE_OFF + _err * horse.speed:
+		horse.hold = false
+	else:
+		horse.hold = turning or next.gap < 17.0
