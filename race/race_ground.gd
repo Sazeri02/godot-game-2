@@ -1064,7 +1064,7 @@ func _people() -> void:
 	crowd.set_shader_parameter("clapping", 0.2)
 	var card := _tool()
 	_quad(card, [Vector3(-0.5, 0, 0), Vector3(-0.5, 1, 0), Vector3(0.5, 1, 0), Vector3(0.5, 0, 0)], [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)])
-	_spread(card.commit(), spots, crowd, picks, false)
+	_spread(card.commit(), spots, crowd, picks, false, true, 380.0)
 
 
 ## Red on the right, white on the left: the start, the last fence and the finish.
@@ -1094,10 +1094,10 @@ func _flags() -> void:
 				var u := Vector3(0.17 * side, -0.02, 0.05 * (1 if i % 2 == 0 else -1))
 				_quad(cloth, [a + Vector3.DOWN * 0.36, a, a + u, a + u + Vector3.DOWN * 0.36], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [c, c, c, c])
 				a += u
-	_show(poles, _paint("timber"))
+	_show(poles, _paint("timber"), false, true, 340.0)
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	paint.roughness = 0.9
-	_show(cloth, paint)
+	_show(cloth, paint, false, true, 340.0)
