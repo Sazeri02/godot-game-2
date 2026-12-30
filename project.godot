@@ -12,6 +12,7 @@ config_version=5
 
 config/name="Show Jumping"
 run/main_scene="res://boot/boot.tscn"
+run/main_scene.rough="res://rough/rough.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.11, 0.105, 0.1, 1)
 boot_splash/stretch_mode=4
