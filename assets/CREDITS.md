@@ -119,6 +119,26 @@ Every third-party asset in `assets/`, with creator, source and licence. CC-BY en
 | `audio/`: Ride, poles, stand and yard | zeteny_zpx | [Freesound 575904](https://freesound.org/s/575904/) | CC0 | Cut into short takes, filtered, levelled |
 | `audio/`: Loudspeaker of the next ring | Andy Minter (LibriVox) | [Some Experiences of an Irish R.M.](https://archive.org/details/some_experiences_of_irish_r_m_librivox) | Public domain | Short phrases, sent through a horn and off brick walls |
 | `audio/`: Bell | Hano_van_Dalen | [Freesound 767307](https://freesound.org/s/767307/) | CC0 | Trimmed, filtered or layered |
+| `audio/`: Surf | felix.blume | [Waves on the beach (close to the sand)](https://freesound.org/s/868874/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Sea further out | ghosttropic | [Manzanita, waves from atop the dunes](https://freesound.org/s/808945/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Gulls | genghisattenborough | [Herring Gull passing over roof](https://freesound.org/s/744592/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Gulls | Canardo55 | [Herring Gull 1](https://freesound.org/s/538016/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Oystercatchers | simongray | [Oystercatchers](https://freesound.org/s/400068/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Hooves on wet sand | Nox_Sound | [Footsteps, Mountain Boots, Wet Sand](https://freesound.org/s/564893/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Hooves on wet sand | audioninja001 | [footsteps-wet-sand](https://freesound.org/s/455062/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Talk in the square | bassimat | [People Chatting in the Square of Scorrano](https://freesound.org/s/861594/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Talk in the square | bassimat | [Italian Square at Sunday Lunch Time, Padua](https://freesound.org/s/832691/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Bells over the square | peter1955 | [Church bells, Aquileia](https://freesound.org/s/640934/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Fountain | Sadiquecat | [Fountain, Jardin Marcel Thourel](https://freesound.org/s/754259/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Swifts | Kinoton | [Isolated Swift Calls](https://freesound.org/s/478455/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Pigeons | TRP | [Pigeon flock fly away](https://freesound.org/s/616623/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Echo of the square | newlocknew | [IR, Residential Area, 5-Storey Buildings 2](https://freesound.org/s/816877/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Wind on the lake | Sandy-Ogilvie | [WNW Wind and Snow on Holehead Hill](https://freesound.org/s/849302/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Hooves on snow | xkeril | [Footsteps on snow (clean)](https://freesound.org/s/611277/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Hooves on snow | Nimlos | [snow footsteps](https://freesound.org/s/432285/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Ravens | TRP | [Common Raven croaks overhead](https://freesound.org/s/572720/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Crows | mycompasstv | [crows](https://freesound.org/s/787947/) | CC0 | Cut, filtered, levelled |
+| `audio/`: Gloved applause | pawsound | [gloves cloth clap gallop](https://freesound.org/s/154848/) | CC0 | Cut, filtered, levelled |
 | `arena/beach/rx.glb`: Fishing boat on the sands | artfletch | [Brighton Boat RX118](https://sketchfab.com/3d-models/brighton-boat-rx118-ddc017282e254aaebd90d8d2e778dba8) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Ground cut away, reduced. |
 | `arena/beach/smallboat.glb`: White fishing boat on the sands | artfletch | [Small Fishing Boat](https://sketchfab.com/3d-models/small-fishing-boat-7e2f6cc030b6405c97606b1668d76beb) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Ground cut away, reduced. |
 | `arena/beach/dinghy.glb`: Rowing boat on the sands | donnichols | [Old Boat](https://sketchfab.com/3d-models/old-boat-a9ce4ca0cac14f448c72bb94ad193437) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Reduced, smaller picture. |

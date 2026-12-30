@@ -1,16 +1,26 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://assets/arena/square/square_surround.gd" id="1"]
 [ext_resource type="Script" path="res://assets/audio/arena_audio.gd" id="2"]
 [ext_resource type="Script" path="res://assets/arena/arena_life.gd" id="3"]
+[ext_resource type="Resource" path="res://assets/audio/square.res" id="4"]
 
 [node name="SquareSurround" type="Node3D"]
 script = ExtResource("1")
 
 [node name="Audio" type="Node" parent="."]
 script = ExtResource("2")
-ambience_db = -4.0
+ambience_db = -6.0
 walled = true
+place = ExtResource("4")
+air = [["bed_fountain", Vector3(0, 1, 0), -3.0, 4.0]]
+talk = PackedStringArray("bed_piazza0", "bed_piazza1", "bed_piazza2")
+bird_calls = PackedStringArray("swift", "swift", "swift", "wings", "pigeon")
+bird_wait = Vector2(3, 10)
+work_calls = PackedStringArray("latch", "sweep", "bark", "neigh")
+far_call = "bells"
+far_from = Vector3(84, 40, -22)
+far_db = 8.0
 
 [node name="Life" type="Node3D" parent="."]
 script = ExtResource("3")
