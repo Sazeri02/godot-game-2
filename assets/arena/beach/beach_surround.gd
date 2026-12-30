@@ -220,8 +220,10 @@ func _timber_and_boats() -> void:
 	var timber: Node3D = (load(HERE + "timber.glb") as PackedScene).instantiate()
 	add_child(timber)
 	for node: MeshInstance3D in timber.find_children("*", "MeshInstance3D"):
-		if node.name in ["Huts", "Groynes"]:
+		if node.name in ["Huts", "Groynes", "Withies"]:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if node.name == "Rope":
+			node.lod_bias = 0.35
 		for s in node.mesh.get_surface_count():
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = load(HERE + "timber.jpg")
@@ -234,7 +236,7 @@ func _timber_and_boats() -> void:
 		node.position = boat[1]
 		node.rotation = Vector3(0, boat[2], boat[3])
 		for part: MeshInstance3D in node.find_children("*", "MeshInstance3D"):
-			part.lod_bias = 0.6
+			part.lod_bias = 0.25 if boat[0] == "pot" else 0.45
 			if boat[0] == "pot":
 				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
