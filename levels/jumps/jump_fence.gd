@@ -73,7 +73,7 @@ func _build_plane(z: float, top: float, front: bool) -> void:
 			_add_pole(Vector3(0, y, z))
 		y -= 0.3
 	for side: float in [-1.0, 1.0]:
-		var standard := FenceKit.standard(accent, type, rails)
+		var standard := FenceKit.standard(accent, type, rails, front)
 		standard.position = Vector3(side * (width_m / 2.0 + 0.12), 0, z)
 		standard.rotation.y = PI if side < 0 else 0.0
 		add_child(standard)

@@ -71,6 +71,7 @@ func _initialize() -> void:
 	_tack(store)
 	DirAccess.remove_absolute("user://test_progress.cfg")
 	await _free_ride(store)
+	_away()
 	DirAccess.remove_absolute("user://test_progress.cfg")
 	await _school()
 	await _jump_off_flow()
@@ -138,6 +139,21 @@ func _rosettes_and_daily(store: Script) -> void:
 	daily.record(monday + 1, {})
 	daily.record(monday + 6, {})
 	check(daily.days_ridden(daily.week(monday)) == 3 and daily.week_rosettes() == 1, "three days earn the week")
+
+
+## The courses away from home keep clear of rails and of whatever stands in the ring, with room to straighten up.
+func _away() -> void:
+	var away: Script = load("res://ui/screens/away_screen.gd")
+	for place: String in away.PLACES:
+		var course: CourseData = away.course(place)
+		var line := course.track()
+		var least := INF
+		for i in int(line.get_baked_length()):
+			var at := line.sample_baked(i)
+			least = minf(least, course.room_at(Vector2(at.x, at.z)))
+		check(least > 1.5, "%s: the line keeps %.1f m off the rails" % [place, least])
+		check(CourseData.from_dict(course.to_dict()).rails() == course.rails(), place + " keeps its shape when it is copied")
+		check(ResourceLoader.exists("res://ui/pictures/away_%s.jpg" % place), place + " has its picture")
 
 
 ## A look is earned every six stars and only owned looks can be chosen.

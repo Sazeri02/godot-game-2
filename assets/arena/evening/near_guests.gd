@@ -10,7 +10,7 @@ const SEATED: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10]
 const SEATED_DYED: Array[int] = [11, 12, 2, 3, 4, 14, 15, 16, 17, 0, 9, 18]
 const STANDING: Array[int] = [20, 21, 22, 22, 26, 28, 23, 24, 25, 19, 27, 24]
 
-var _most := 20 if ArenaSurround.light_picture else 28
+var most := 20 if ArenaSurround.light_picture else 28
 var _spots: Array[Transform3D] = []
 var _picks: Array[Color] = []
 var _group: Array[int] = [] # which light they stand in
@@ -37,13 +37,16 @@ func add(spots: Array, picks: Array[Color], pictures: MultiMesh, first: int, loo
 		_group.append(_figures.size())
 		_place.append(first + i)
 	var nobody: Array = []
-	for i in _most:
+	for i in most:
 		nobody.append(spots[0])
 	var none: Array[Color] = []
-	none.resize(_most)
+	none.resize(most)
 	var material := Guests.row(self, nobody, none, look)
 	var node: MultiMeshInstance3D = get_child(-1)
-	node.custom_aabb = AABB(Vector3(-32, -1, -26), Vector3(62, 6, 54))
+	var box := AABB(spots[0].origin, Vector3.ZERO)
+	for spot: Transform3D in spots:
+		box = box.expand(spot.origin)
+	node.custom_aabb = box.grow(3.0)
 	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	node.multimesh.visible_instance_count = 0
 	_figures.append(node.multimesh)
@@ -73,8 +76,8 @@ func _process(delta: float) -> void:
 		if far < FAR:
 			near.append(Vector2(far, i))
 	near.sort()
-	if near.size() > _most:
-		near.resize(_most)
+	if near.size() > most:
+		near.resize(most)
 	var now := {}
 	for one in near:
 		now[int(one.y)] = true

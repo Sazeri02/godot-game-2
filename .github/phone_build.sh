@@ -11,7 +11,10 @@ for f in $(find assets race -name '*.import'); do
 	grep -q '^importer="texture"' "$f" || continue
 	case $f in
 		# The skies are one strip around the whole arena and go soft at 1024, and so do the faces in the front row.
-		*/sky_summer.jpg.import | race/art/sky.jpg.import | */skyline.webp.import | */sky_evening.jpg.import | */evening/crowd.webp.import) limit=2048 ;;
+		*/sky_summer.jpg.import | race/art/sky.jpg.import | */skyline.webp.import | */sky_evening.jpg.import | */evening/crowd.webp.import | \
+		*/square/sky.jpg.import | */beach/sky.jpg.import | */lake/sky.jpg.import | */square/front_e.webp.import | */square/church.webp.import) limit=2048 ;;
+		# These go all the way round and are only a few hundred pixels tall.
+		*/backdrop.webp.import) limit=4096 ;;
 		*) limit=1024 ;;
 	esac
 	sed -i "s|^process/size_limit=.*|process/size_limit=$limit|" "$f"

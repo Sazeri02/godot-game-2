@@ -2,6 +2,7 @@ shader_type spatial;
 // Painted rail: bands of white and one colour, scuffs, soft dirt toward the underside.
 uniform vec3 accent : source_color = vec3(0.05, 0.13, 0.30);
 uniform vec3 second : source_color = vec3(0.05, 0.13, 0.30);
+uniform vec3 plain : source_color = vec3(0.906, 0.901, 0.880); // between the coloured bands
 uniform float bands = 9.0;
 uniform float half_width = 1.8;
 uniform float plank = 0.0; // 1 = one long stripe instead of bands
@@ -24,7 +25,7 @@ void fragment() {
 	// White, colour, white, second colour, and so on along the rail; planks have a thin second line.
 	float turn = mod(floor(clamp(along, 0.0, 0.9999) * bands), 4.0);
 	vec3 ink = mix(accent, second, max(step(2.5, turn) * (1.0 - plank), 0.0));
-	vec3 paint = mix(vec3(0.80, 0.79, 0.75), ink, coloured);
+	vec3 paint = mix(plain, ink, coloured);
 	float line = step(half_height * 0.52, abs(local.y)) * step(abs(local.y), half_height * 0.68);
 	paint = mix(paint, second, line * plank);
 	// Bands were masked by hand, so the edges wander, and the sun has had the colour out of the old ones.

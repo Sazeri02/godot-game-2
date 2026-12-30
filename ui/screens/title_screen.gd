@@ -4,6 +4,7 @@ extends Control
 signal ride_pressed
 signal catch_pressed(id: StringName)
 signal race_pressed
+signal away_pressed
 signal practice_pressed
 signal horses_pressed
 
@@ -22,18 +23,21 @@ func _ready() -> void:
 	var inset := Touch.insets(get_viewport())
 	sheet.offset_left = 56 + inset.x
 	sheet.offset_right = sheet.offset_left
-	sheet.offset_bottom = -44 - inset.w
+	# A phone held sideways has little height for this many rows: a smaller name, set lower.
+	var short := get_viewport_rect().size.y < 760.0
+	sheet.offset_bottom = (-16 if short else -44) - inset.w
 	sheet.offset_top = sheet.offset_bottom
 	add_child(sheet)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
 	sheet.add_child(column)
-	column.add_child(UIKit.label("Clear Round", 104, UIKit.INK, UIKit.HEAD))
+	column.add_child(UIKit.label("Clear Round", 80 if short else 104, UIKit.INK, UIKit.HEAD))
 	column.add_child(UIKit.rule())
 
 	var first := _row(column, "Ride Bramble", true)
 	first.pressed.connect(ride_pressed.emit)
 	_row(column, "Church to church", true).pressed.connect(race_pressed.emit)
+	_row(column, "Away shows", true).pressed.connect(away_pressed.emit)
 	for id: StringName in Catch.HORSES:
 		var about: Dictionary = Catch.HORSES[id]
 		_row(column, "Ride %s for %s" % [about.name, about.by]).pressed.connect(catch_pressed.emit.bind(id))

@@ -76,6 +76,24 @@ const CC_BY_WORKS := [
 	["Wheelbarrow", "Rusty Wheelbarrow", "MrM0lten",
 		"https://sketchfab.com/3d-models/rusty-wheelbarrow-2be2971dbfa742c292bfff11451d5bb8",
 		CC_BY, "Fewer triangles, smaller picture."],
+	["Fishing boat on the sands", "Brighton Boat RX118", "artfletch",
+		"https://sketchfab.com/3d-models/brighton-boat-rx118-ddc017282e254aaebd90d8d2e778dba8",
+		CC_BY, "Ground cut away, reduced."],
+	["White fishing boat on the sands", "Small Fishing Boat", "artfletch",
+		"https://sketchfab.com/3d-models/small-fishing-boat-7e2f6cc030b6405c97606b1668d76beb",
+		CC_BY, "Ground cut away, reduced."],
+	["Rowing boat on the sands", "Old Boat", "donnichols",
+		"https://sketchfab.com/3d-models/old-boat-a9ce4ca0cac14f448c72bb94ad193437",
+		CC_BY, "Reduced, smaller picture."],
+	["Driftwood", "Large Pine Driftwood (Pacific Northwest)", "Crew Froebel",
+		"https://sketchfab.com/3d-models/large-pine-driftwood-pacific-northwest-95d1087e513e4fb992a27b7b8a05ca9e",
+		CC_BY, "Cut from its ground, reduced."],
+	["Lobster pots on the sands", "Lobster Pot", "Dari",
+		"https://sketchfab.com/3d-models/lobster-pot-70315bbed83040ddb011e0ae398fee73",
+		CC_BY, "Smaller picture."],
+	["Fountain in the square", "Fontana dei Delfini", "iwalk",
+		"https://sketchfab.com/3d-models/fontana-dei-delfini-6a96b7274b38435f8659c3942ac56f46",
+		CC_BY, "Reduced, light baked again."],
 ]
 ## [what, link]
 const OTHERS := [
@@ -88,6 +106,8 @@ const OTHERS := [
 	["Fields, hedges, walls and the November sky: Poly Haven (CC0)", "https://polyhaven.com"],
 	["Church bells: St Peter's, Langwathby, radio aporee (public domain)", "https://archive.org/details/aporee_54988_62864"],
 	["Pots, tubs, buckets, trunk, broom, can and some plants: Poly Haven (CC0)", "https://polyhaven.com/models"],
+	["The town square, the bay, winter sky, spruces, sand and snow: Poly Haven (CC0)", "https://polyhaven.com/hdris"],
+	["Mountains round the lake: drawn from heights and air photographs, ©swisstopo", "https://www.swisstopo.admin.ch"],
 	["Typeface: Besley, by Owen Earl (SIL Open Font Licence)", "https://openfontlicense.org"],
 	["Made with Godot Engine (MIT licence)", "https://godotengine.org/license"],
 ]

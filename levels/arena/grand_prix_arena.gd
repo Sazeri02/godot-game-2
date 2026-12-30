@@ -10,6 +10,9 @@ const SURROUNDS := {
 	"ashbourne": "res://assets/arena/arena_surround.tscn",
 	"floodlit": "res://assets/arena/night/night_surround.tscn",
 	"evening": "res://assets/arena/evening/evening_surround.tscn",
+	"square": "res://assets/arena/square/square_surround.tscn",
+	"beach": "res://assets/arena/beach/beach_surround.tscn",
+	"lake": "res://assets/arena/lake/lake_surround.tscn",
 }
 
 ## Seconds. Worked out from the course when left at zero.
@@ -41,19 +44,32 @@ func spawn_transform() -> Transform3D:
 
 func _build_collision() -> void:
 	_solid(Vector3(400, 1, 400), Vector3(0, -0.5, 0))
-	for side: float in [-1.0, 1.0]:
-		_solid(Vector3(data.ring.x * 2 + 0.3, 1.9, 0.15), Vector3(0, 0.45, side * data.ring.y))
-		_solid(Vector3(0.15, 1.9, data.ring.y * 2), Vector3(side * data.ring.x, 0.45, 0))
+	var corners := data.rails()
+	for i in corners.size():
+		var from := corners[i]
+		var to := corners[(i + 1) % corners.size()]
+		var middle := (from + to) / 2.0
+		_solid(Vector3(from.distance_to(to) + 0.15, 1.9, 0.15), Vector3(middle.x, 0.45, middle.y), -(to - from).angle())
+	for island in data.islands:
+		var round_shape := CylinderShape3D.new()
+		round_shape.radius = island.z
+		round_shape.height = 1.9
+		_body(round_shape, Vector3(island.x, 0.45, island.y))
 
 
-func _solid(size: Vector3, at: Vector3) -> void:
+func _solid(size: Vector3, at: Vector3, turn := 0.0) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	_body(box, at, turn)
+
+
+func _body(what: Shape3D, at: Vector3, turn := 0.0) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.position = at
-	var box := BoxShape3D.new()
-	box.size = size
+	body.rotation.y = turn
 	var shape := CollisionShape3D.new()
-	shape.shape = box
+	shape.shape = what
 	body.add_child(shape)
 	add_child(body)
 
@@ -61,6 +77,8 @@ func _solid(size: Vector3, at: Vector3) -> void:
 func _build_course() -> void:
 	var course := _group("Course")
 	fences.clear()
+	FenceKit.place = data.venue
+	var themes := FenceKit.themes()
 	for row: Dictionary in data.fences:
 		var fence := FenceScene.instantiate() as JumpFence
 		fence.name = "Fence%d%s" % [row.number, row.element]
@@ -71,7 +89,7 @@ func _build_course() -> void:
 		fence.spread_m = row.spread
 		fence.spook_kind = StringName(row.get("spook_kind", ""))
 		fence.spook = row.get("spook", 0.0)
-		fence.accent = FenceKit.THEMES[(row.number - 1) % FenceKit.THEMES.size()].accent
+		fence.accent = themes[(row.number - 1) % themes.size()].accent
 		fence.position = row.position
 		fence.rotation_degrees.y = row.heading
 		course.add_child(fence)
