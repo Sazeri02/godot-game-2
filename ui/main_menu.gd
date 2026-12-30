@@ -361,12 +361,10 @@ func _offer_send(card: Control, result: Dictionary) -> void:
 		return
 	var to: String = Jumpoff.visiting().get("name", "")
 	var on := Catch.id if Catch.id else HorseRoster.BRAMBLE
-	# As this round was ridden: the setting may have been changed since.
-	var easier := not (_horse as HorseController).body
 	var send := UIKit.button("Send it back to %s" % to if to else "Send it to a friend")
 	send.pressed.connect(func() -> void:
 		var sending := SendCard.new()
-		sending.entry = {"name": "", "horse": Challenge.horse_name(on), "horse_id": on, "easier": easier,
+		sending.entry = {"name": "", "horse": Challenge.horse_name(on), "horse_id": on,
 			"faults": result.faults, "time": result.time, "splits": result.get("splits", [])}
 		sending.course_version = Jumpoff.VERSION
 		sending.ride = _state.recording

@@ -6,11 +6,11 @@ signal finished(place: int, time: float)
 signal placed(place: int)
 
 const FIELD: Array[Dictionary] = [
-	{"who": "Dolly", "jacket": &"scarlet", "pad": &"white_navy", "coat": &"comet", "nerve": 0.95, "eye": 0.45, "early": 1.0, "barge": 0.5, "fit": 0.985},
-	{"who": "Mouse", "jacket": &"bottle_green", "pad": &"sand", "coat": &"atlas", "nerve": 0.8, "eye": 0.9, "early": 0.2, "barge": 0.9, "fit": 0.965},
-	{"who": "Stan", "jacket": &"country_tweed", "pad": &"navy_gold", "coat": &"juniper", "nerve": 0.25, "eye": 0.8, "early": 0.35, "barge": 0.1, "fit": 0.965},
-	{"who": "Kevin", "jacket": &"burgundy", "pad": &"sky", "coat": &"juniper", "nerve": 0.7, "eye": 0.3, "early": 0.7, "barge": 0.7, "fit": 0.975},
-	{"who": "Pickle", "jacket": &"black", "pad": &"white_navy", "coat": &"comet", "nerve": 0.5, "eye": 0.65, "early": 0.5, "barge": 0.3, "fit": 0.97},
+	{"who": "Dolly", "jacket": &"scarlet", "pad": &"white_navy", "coat": &"comet", "nerve": 0.95, "eye": 0.45, "early": 1.0, "barge": 0.5},
+	{"who": "Mouse", "jacket": &"bottle_green", "pad": &"sand", "coat": &"atlas", "nerve": 0.8, "eye": 0.9, "early": 0.2, "barge": 0.9},
+	{"who": "Stan", "jacket": &"country_tweed", "pad": &"navy_gold", "coat": &"juniper", "nerve": 0.25, "eye": 0.8, "early": 0.35, "barge": 0.1},
+	{"who": "Kevin", "jacket": &"burgundy", "pad": &"sky", "coat": &"juniper", "nerve": 0.7, "eye": 0.3, "early": 0.7, "barge": 0.7},
+	{"who": "Pickle", "jacket": &"black", "pad": &"white_navy", "coat": &"comet", "nerve": 0.5, "eye": 0.65, "early": 0.5, "barge": 0.3},
 ]
 
 var country := RaceCountry.new()
@@ -73,7 +73,7 @@ func start() -> void:
 	running = true
 	for horse in horses:
 		horse.going = true
-		horse.speed = 6.0
+		horse.speed = 8.0
 
 
 func _physics_process(delta: float) -> void:
@@ -88,9 +88,7 @@ func _physics_process(delta: float) -> void:
 			stand_in.call(player)
 		elif not over:
 			player.steer = Input.get_axis(&"steer_right", &"steer_left")
-			player.drive = Input.get_axis(&"pace_down", &"pace_up")
-			if Input.is_action_just_pressed(&"jump"):
-				player.jump()
+			player.hold = Input.is_action_pressed(&"jump") or Input.is_action_pressed(&"pace_down")
 	for horse in horses:
 		horse.step(delta)
 	# The picture is black just then.
@@ -176,8 +174,9 @@ func _judge() -> void:
 				finished.emit(_home.size(), clock)
 	for horse in horses:
 		if horse.at.y > RaceCountry.FINISH:
-			horse.drive = -1.0
-			horse.spare = -minf((horse.at.y - RaceCountry.FINISH) * 0.09, 8.7)
+			horse.hold = false
+			horse.boost = 0.0
+			horse.easing = minf((horse.at.y - RaceCountry.FINISH) * 0.12, 11.0)
 			# Pulled up between the crowd and the church door, not all on one mark.
 			var room := 1331.0 - horses.find(horse) * 2.2 - horse.at.y
 			horse.speed = minf(horse.speed, sqrt(6.4 * maxf(room, 0.0)))

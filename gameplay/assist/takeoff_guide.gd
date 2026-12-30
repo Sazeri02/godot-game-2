@@ -5,6 +5,9 @@ extends Node3D
 ## The wide patch is where the horse should leave the ground. The thin marks are where its coming
 ## strides will push off. Lengthen or shorten until a mark falls in the patch, then press jump while
 ## the patch is white.
+##
+## Against the clock there is no chalk. The sand before every fence is trodden dark where one horse after the
+## other has left the ground, and that is the place to let her go.
 
 enum Help { NONE, ZONE, ZONE_AND_STRIDES }
 
@@ -12,6 +15,7 @@ const SHOW_FROM := 24.0
 const ZONE_HALF_DEPTH := 0.6
 const BARS := 6
 const CHALK := Color(0.95, 0.92, 0.84)
+const TRODDEN := Color(0.2, 0.15, 0.1)
 const FAINT := 0.34  ## share of the ground the chalk covers
 const FULL := 0.55
 
@@ -23,6 +27,7 @@ static var help := Help.ZONE_AND_STRIDES
 var _horse: HorseController
 var _zone: MeshInstance3D
 var _bars: Array[MeshInstance3D] = []
+var _worn: Array[MeshInstance3D] = []
 var _lit := 0.0
 var _fade := 0.0
 var _fence: Node3D
@@ -37,10 +42,26 @@ func _ready() -> void:
 		_bars.append(_mark(Vector2(3.0, 0.5)))
 
 
+## Where horses have been jumping all day.
+func _tread() -> void:
+	for fence: Node3D in get_tree().get_nodes_in_group(&"jump_fences"):
+		var wide: float = fence.get(&"width_m") if &"width_m" in fence else 3.6
+		var mark := _mark(Vector2(wide * 0.8, 1.5))
+		var material := mark.material_override as ShaderMaterial
+		material.set_shader_parameter(&"tint", TRODDEN)
+		mark.global_transform = fence.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.015, _horse.tuning.hot_spot))
+		mark.visible = true
+		_paint(mark, 0.62, 0.7)
+		_worn.append(mark)
+
+
 func _process(delta: float) -> void:
+	if _horse.hot:
+		if _worn.is_empty():
+			_tread()
+		return
 	var seen := _horse.approach
-	# Whoever rides her own body sees a distance for themselves, or does not.
-	var wanted := seen != null and help != Help.NONE and _horse.body == null and not seen.backwards \
+	var wanted := seen != null and help != Help.NONE and not seen.backwards \
 			and _horse.pose.gait >= HorsePose.Gait.CANTER and seen.distance < SHOW_FROM
 	_fade = move_toward(_fade, 1.0 if wanted else 0.0, delta * (3.0 if wanted else 6.0))
 	if not wanted:
@@ -69,8 +90,9 @@ func _process(delta: float) -> void:
 
 ## True while pressing jump now would give a good takeoff. Never when the horse is going to say no.
 func is_good_moment() -> bool:
-	if _horse.body != null:
-		return false
+	if _horse.hot:
+		var seen := _horse.approach
+		return seen != null and _horse.state == HorseController.State.RIDING and absf(_horse.distance_to_takeoff) < 0.5
 	var offs := _horse.coming_push_offs()
 	return not offs.is_empty() and absf(offs[0]) <= ZONE_HALF_DEPTH and not _horse.will_refuse()
 

@@ -33,6 +33,7 @@ func _ready() -> void:
 	_hedgerows()
 	_walls()
 	_timber()
+	_rails()
 	_water()
 	_wood()
 	_far_trees()
@@ -252,8 +253,10 @@ static func rows() -> PackedFloat32Array:
 	var s := -130.0
 	while s < 2200.0:
 		out.append(s)
-		var fine := absf(s - 322.0) < 4.0 or absf(s - 350.0) < 4.0 or absf(s - 478.0) < 7.0 or absf(s - 826.0) < 3.0 or absf(s - 1139.0) < 5.0
-		s += 0.7 if fine else (2.6 if s > -20.0 and s < 1310.0 else (8.0 if s < 1500.0 else 45.0))
+		var fine := absf(s - 322.0) < 4.0 or absf(s - 350.0) < 4.0 or absf(s - 478.0) < 7.0 or absf(s - 826.0) < 3.0 or absf(s - 1096.0) < 5.0 or absf(s - 642.0) < 5.0
+		# Fine enough to draw the worn ground before a fence.
+		var worn := RaceCountry.LINES.any(func(l: Dictionary) -> bool: return absf(s + 4.0 - l.s) < 5.0 + 9.0 * absf(l.tilt))
+		s += 0.7 if fine else (1.2 if worn else 2.6 if s > -20.0 and s < 1310.0 else (8.0 if s < 1500.0 else 45.0))
 	return out
 
 
@@ -627,31 +630,39 @@ func _timber() -> void:
 				var a := _on_ground(part[0], s, r - 0.04)
 				var b := _on_ground(part[1], s, r - 0.04)
 				_trunk(logs, a, b, r, r * 0.84, 14)
-	# A bridge over the brook, and gateposts where there is a way through.
-	for i in 11:
-		var x := 24.7 + i * 0.38
-		var s := RaceCountry.brook(26.5)
-		_box(tool, Transform3D(Basis(), Vector3(x, country.height(26.5, s - 3.6) + 0.05, -s)), Vector3(0.36, 0.09, 6.6), 1.0, Color.WHITE * _rng.randf_range(0.7, 1.0))
-	# The run-in: stakes and rope, everybody behind it.
-	var rope := _tool(true)
-	for side: float in [-1.0, 1.0]:
-		var s := 1222.0
-		var before := Vector3.ZERO
-		while s < 1312.0:
-			var post := _on_ground(side * RaceCountry.half_at(s), s)
-			_beam(tool, post - Vector3.UP * 0.2, post + Vector3.UP * 1.15, Vector2(0.07, 0.07), Color.WHITE * _rng.randf_range(0.8, 1.1))
-			if before != Vector3.ZERO:
-				var sag := (before + post) * 0.5 + Vector3.UP * 0.93
-				_beam(rope, before + Vector3.UP * 1.06, sag, Vector2(0.025, 0.025), Color(1.7, 1.65, 1.5))
-				_beam(rope, sag, post + Vector3.UP * 1.06, Vector2(0.025, 0.025), Color(1.7, 1.65, 1.5))
-			before = post
-			s += 4.0
-	_show(rope, _paint("timber", Color(1.5, 1.45, 1.35)), false)
-	for gate: Vector2 in [Vector2(-28.2, 8), Vector2(-23.8, 8), Vector2(23.8, 12), Vector2(28.2, 12)]:
-		var post := _on_ground(gate.x, RaceCountry.line_at(RaceCountry.LINES[int(gate.y)], gate.x) + 0.3)
-		_beam(tool, post - Vector3.UP * 0.3, post + Vector3.UP * 1.55, Vector2(0.24, 0.24), Color.WHITE * 0.85)
 	_show(tool, _paint("timber", Color(1.5, 1.45, 1.35)))
 	_show(logs, _paint("bark", Color(1.25, 1.15, 1.0), 1.0, "bark_n"))
+
+
+## White rails all the way round, as on any racecourse, with a gap at every fence and a wing to say so.
+func _rails() -> void:
+	var tool := _tool(true)
+	for side: float in [-1.0, 1.0]:
+		var before := Vector3.ZERO
+		var s := -14.0
+		while s < 1312.0:
+			var x := RaceCountry.middle(s) + side * RaceCountry.out_at(s)
+			var shut := RaceCountry.room(s) > 13.5 or absf(s - RaceCountry.brook(x)) < 3.4 or absf(s - 1071.0) < 9.0
+			for line in RaceCountry.LINES:
+				if absf(s - RaceCountry.line_at(line, x)) < 0.9:
+					shut = true
+			if shut:
+				before = Vector3.ZERO
+				s += 0.8
+				continue
+			var post := _on_ground(x, s)
+			var tone := Color.WHITE * _rng.randf_range(0.88, 1.0)
+			_beam(tool, post - Vector3.UP * 0.3, post + Vector3.UP * 1.06, Vector2(0.07, 0.07), tone)
+			if before != Vector3.ZERO:
+				_beam(tool, before + Vector3.UP * 1.1, post + Vector3.UP * 1.1, Vector2(0.09, 0.12), tone)
+				_beam(tool, before + Vector3.UP * 0.58, post + Vector3.UP * 0.58, Vector2(0.045, 0.09), tone * 0.96)
+			before = post
+			s += 2.6 / sqrt(1.0 + pow(RaceCountry.bend(s), 2.0))
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.albedo_color = Color(0.80, 0.80, 0.77)
+	paint.roughness = 0.55
+	_show(tool, paint)
 
 
 ## A round, tapering, slightly knobbly length of tree with a sawn end.
@@ -1021,20 +1032,23 @@ func _cottage(stone: SurfaceTool, roof: SurfaceTool, dark: SurfaceTool, x: float
 
 func _people() -> void:
 	var places: Array[Vector2] = []
+	var beside := func(side: float, s: float, back: float) -> void:
+		places.append(Vector2(RaceCountry.middle(s) + side * (RaceCountry.out_at(s) + 0.7 + back), s))
 	for i in 170:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var s := 1312.0 - 74.0 * pow(_rng.randf(), 1.5)
-		places.append(Vector2(side * (RaceCountry.half_at(s) + 0.8 + 3.6 * pow(_rng.randf(), 2.0)), s))
+		beside.call(-1.0 if i % 2 == 0 else 1.0, 1312.0 - 74.0 * pow(_rng.randf(), 1.5), 3.6 * pow(_rng.randf(), 2.0))
 	for i in 24:
 		places.append(Vector2(_rng.randf_range(-24.0, 24.0), _rng.randf_range(1308.0, 1318.0)))
-	for i in 22:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		places.append(Vector2(side * _rng.randf_range(13.0, 24.0), _rng.randf_range(-14.0, 26.0)))
-	# Whoever walked out to a fence stands beside it, well to the side.
-	for line in RaceCountry.LINES.slice(0, 13):
-		for i in _rng.randi_range(1, 5):
+	for i in 46:
+		beside.call(-1.0 if i % 2 == 0 else 1.0, _rng.randf_range(-14.0, 40.0), 5.0 * pow(_rng.randf(), 2.0))
+	# Whoever walked out to a fence stands at the rail beside it, most of them at the big ones.
+	for line in RaceCountry.LINES:
+		if RaceCountry.room(line.s) > 13.5:
+			continue
+		var tall: float = line.parts.map(func(p: Array) -> float: return p[3]).max()
+		for i in roundi(lerpf(3.0, 22.0, smoothstep(1.2, 1.75, tall))):
 			var side := -1.0 if _rng.randf() < 0.5 else 1.0
-			places.append(Vector2(side * _rng.randf_range(31.0, 34.0), line.s + _rng.randf_range(3.5, 9.0)))
+			var x: float = line.mid + side * RaceCountry.room(line.s)
+			beside.call(side, RaceCountry.line_at(line, x) + _rng.randf_range(2.0, 14.0) * (1.0 if _rng.randf() < 0.7 else -1.0), 2.6 * pow(_rng.randf(), 2.0))
 	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y > b.y)
 	var spots: Array[Transform3D] = []
 	var picks := PackedColorArray()
@@ -1050,14 +1064,14 @@ func _people() -> void:
 	crowd.set_shader_parameter("clapping", 0.2)
 	var card := _tool()
 	_quad(card, [Vector3(-0.5, 0, 0), Vector3(-0.5, 1, 0), Vector3(0.5, 1, 0), Vector3(0.5, 0, 0)], [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)])
-	_spread(card.commit(), spots, crowd, picks, false)
+	_spread(card.commit(), spots, crowd, picks, false, true, 380.0)
 
 
-## Red on the right, white on the left: the way in at the finish, and the two at the last fence.
+## Red on the right, white on the left: the start, the last fence and the finish.
 func _flags() -> void:
 	var poles := _tool()
 	var cloth := _tool()
-	for pair: Array in [[-8.0, 1296.0], [8.0, 1296.0], [-13.0, 1215.4], [13.0, 1215.4], [-13.0, 0.0], [13.0, 0.0]]:
+	for pair: Array in [[-8.0, 1296.0], [8.0, 1296.0], [-10.6, 1239.4], [10.6, 1239.4], [-13.0, 0.0], [13.0, 0.0]]:
 		var foot := _on_ground(pair[0], pair[1])
 		_beam(poles, foot, foot + Vector3.UP * 3.4, Vector2(0.05, 0.05), Color(1.3, 1.3, 1.25))
 		var c := Color(0.62, 0.035, 0.03) if pair[0] > 0.0 else Color(0.82, 0.82, 0.78)
@@ -1066,10 +1080,24 @@ func _flags() -> void:
 			var u := Vector3(0.2, -0.02, 0.05 * (1 if i % 2 == 0 else -1))
 			_quad(cloth, [a + Vector3.DOWN * 0.55, a, a + u, a + u + Vector3.DOWN * 0.55], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [c, c, c, c])
 			a += u
-	_show(poles, _paint("timber"))
+	# At the ends of every fence, small ones, to be ridden between.
+	for line in RaceCountry.LINES:
+		if RaceCountry.room(line.s) > 13.5 or absf(line.s - 1240.0) < 1.0:
+			continue
+		for side: float in [-1.0, 1.0]:
+			var x: float = line.mid + side * RaceCountry.room(line.s) * line.square
+			var foot := _on_ground(x, RaceCountry.line_at(line, x) - 0.2)
+			_beam(poles, foot, foot + Vector3.UP * 2.3, Vector2(0.045, 0.045), Color(1.3, 1.3, 1.25))
+			var c := Color(0.62, 0.035, 0.03) if side > 0.0 else Color(0.86, 0.86, 0.82)
+			var a := foot + Vector3(0, 2.28, 0)
+			for i in 3:
+				var u := Vector3(0.17 * side, -0.02, 0.05 * (1 if i % 2 == 0 else -1))
+				_quad(cloth, [a + Vector3.DOWN * 0.36, a, a + u, a + u + Vector3.DOWN * 0.36], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [c, c, c, c])
+				a += u
+	_show(poles, _paint("timber"), false, true, 340.0)
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	paint.roughness = 0.9
-	_show(cloth, paint)
+	_show(cloth, paint, false, true, 340.0)

@@ -9,8 +9,8 @@ const REASONS := {"circle": "crossed your track", "run_out": "ran out", "angle":
 	"line": "off your line", "pace": "too slow", "balance": "unbalanced", "distance": "bad distance",
 	"doubt": "wasn't sure"}
 ## What brought the rail down, where the horse knows.
-const RAILS := {"long": "Took off too far away", "deep": "Got too close", "flat": "Too fast and flat",
-	"dull": "No leg on", "hand": "Still holding her", "turning": "Still turning", "early": "Asked too soon"}
+const RAILS := {"long": "Took off too far away", "deep": "Got too close", "alone": "Nobody asked her",
+	"dull": "Not gathered", "early": "Let go too soon"}
 const WORDS := {"perfect": "Perfect", "good": "Good", "long": "A little long", "deep": "A little deep"}
 const AHEAD := UIKit.INK
 const BEHIND := UIKit.FAULT
