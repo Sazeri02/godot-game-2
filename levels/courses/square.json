@@ -1,4 +1,4 @@
-{"id": "square", "title": "Piazza Sant'Eligio", "venue": "square", "ring": [22, 13.5], "time_allowed": 24, "turn_radius": 5, "approach": 4.5, "landing": 2.5, "clear_outside": 1.2,
+{"id": "square", "title": "Piazza Sant'Eligio", "venue": "square", "ring": [22, 13.5], "time_allowed": 20, "turn_radius": 5, "approach": 4.5, "landing": 2.5, "clear_outside": 1.2,
 "outline": [[-22, -8], [-16.5, -13.5], [16.5, -13.5], [22, -8], [22, 8], [16.5, 13.5], [-16.5, 13.5], [-22, 8]],
 "islands": [[0, 0, 3.3]],
 "fences": [

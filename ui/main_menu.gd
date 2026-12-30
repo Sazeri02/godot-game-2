@@ -457,6 +457,11 @@ func _finish_jumpoff(result: Dictionary, state: RoundState) -> void:
 	_offer_send(card, result)
 
 
+## The ring and the away shows are ridden the same way: she canters by herself.
+func _is_quick() -> bool:
+	return _is_jumpoff() or _is_away()
+
+
 func _is_hers() -> bool:
 	return course.id.begins_with("trio-")
 
@@ -661,9 +666,9 @@ func start_round(jump_off := false) -> void:
 	HorseRoster.chosen = Career.horse() if _in_career() or _is_free() else HorseRoster.JUNIPER
 	if _is_hers():
 		HorseRoster.chosen = HorseRoster.BRAMBLE
-	if _is_jumpoff():
+	if _is_quick():
 		HorseRoster.chosen = HorseRoster.BRAMBLE
-	Partnership.saddle_up(_is_hers() or _is_jumpoff() and not Catch.id, course.venue)
+	Partnership.saddle_up(_is_hers() or _is_quick() and not Catch.id, course.venue)
 	if _is_jumpoff() and Catch.id:
 		HorseWays.borrow(Catch.id)
 	RidingHelp.apply()
@@ -678,7 +683,7 @@ func start_round(jump_off := false) -> void:
 		TakeoffGuide.help = TakeoffGuide.Help.ZONE
 	var horse: Node3D
 	if ResourceLoader.exists(HORSE_PATH):
-		horse = _spawn_horse(_is_jumpoff())
+		horse = _spawn_horse(_is_quick())
 	var state: RoundState
 	if ResourceLoader.exists(ROUND_STATE_PATH):
 		state = (load(ROUND_STATE_PATH) as PackedScene).instantiate()
@@ -726,7 +731,7 @@ func _ring(state: RoundState, horse: Node3D, jump_off: bool) -> void:
 	# Away at the bell: nobody should have to find the gait keys to begin.
 	if horse:
 		(horse as HorseController).move_off()
-		if _is_jumpoff():
+		if _is_quick():
 			_canter(horse)
 	if state:
 		state.round_finished.connect(_on_finished.bind(state))
@@ -756,13 +761,13 @@ func _ring_hud(state: RoundState, horse: Node3D, allowed := 0.0, leader := 0.0, 
 	_ui.move_child(hud, 0)
 	if _is_jumpoff():
 		hud.flash(Jumpoff.called(_order), 3.5)
-	if horse and not _is_jumpoff():
+	if horse and not _is_quick():
 		var gauge := StrideGauge.new()
 		gauge.setup(horse)
 		_ui.add_child(gauge)
 		_ui.move_child(gauge, 1)
 	# In the jump-off the arrow goes once the course is known.
-	if horse and _is_jumpoff():
+	if horse and _is_quick():
 		var told := FirstGo.new()
 		told.horse = horse as HorseController
 		told.judge = state
