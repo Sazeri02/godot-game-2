@@ -37,7 +37,7 @@ func _country(race: Race) -> void:
 		for part: Array in line.parts:
 			_check(part[1] > part[0], "part at %.0f runs left to right" % line.s)
 			low = minf(low, part[3])
-		_check(low <= 1.4, "somewhere to go at %.0f that she can jump (%.2f)" % [line.s, low])
+		_check(low <= 1.6, "somewhere to go at %.0f that she can jump (%.2f)" % [line.s, low])
 	for thing in race.country.things:
 		for line in RaceCountry.LINES:
 			_check(absf(thing.s - RaceCountry.line_at(line, thing.x)) > 1.5, "nothing stands in the fence at %.0f" % line.s)
@@ -55,10 +55,9 @@ func _fence(race: Race) -> void:
 		var after := 0.0
 		race.stand_in = func(me: RaceHorse) -> void:
 			var next := me.ahead()
-			if told and not next.is_empty() and next.gap <= me.window(next)[1]:
-				me.jump()
+			me.hold = told and not next.is_empty() and next.gap < 22.0 and next.gap > RaceCountry.TAKE_OFF
 		race.start()
-		while race.player.at.y < 100.0 and race.clock < 30.0:
+		while race.player.at.y < 104.0 and race.clock < 30.0:
 			race._physics_process(1.0 / 60.0)
 			after = race.player.speed
 		race.player.crossed.disconnect(hear)

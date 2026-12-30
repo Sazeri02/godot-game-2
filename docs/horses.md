@@ -8,9 +8,9 @@ Somebody is a rider short. Their horse stands at the rail, they say what they th
 
 - What a horse is like: `gameplay/horse/horse_ways.gd`. Who asks and what they say: `ui/catch_ride.gd`.
 - The owner may be wrong and stays wrong afterwards. Shannon's mum is right about Dolly. Jean is wrong about Stan. The game never says which.
-- **Dolly** goes left on the way to a fence under 1.20, and further the longer she is let. A little right rein from the start holds her. More than half a rein for 0.3 s in the last 11 m and she swings right.
-- **Stan** wakes for 5 s after one leg. Another within 2.4 s, or one held for 0.45 s, and he shuts off for nearly 3 s.
-- No Bond, no trust, and no easier riding on them. Best times are kept for each horse, and nothing on them moves Bramble's class or run.
+- **Dolly** goes left on the way to a fence under 1.20, and further the longer she is let. A little right rein from the start holds her. More than half a rein for 0.2 s in the last 11 m and she swings right.
+- **Stan** wakes for 5 s when he is held and then let go. Again within 1.7 s and he shuts off for nearly 3 s.
+- No Bond and no trust on them. Best times are kept for each horse, and nothing on them moves Bramble's class or run.
 - Check after any change to the riding or the course: `levels/tools/ride_strange.gd`. A rider who knows the horse has to do clearly better than one who rides it like Bramble.
 
 How Bramble works is in `partnership.md`. The three below use the same machinery: trust saved per horse, one thing that changes within a round, signs you can read on the horse about three seconds ahead, no meter, no dice.

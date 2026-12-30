@@ -4,7 +4,6 @@ extends Control
 
 const Career := preload("res://ui/career.gd")
 const Touch := preload("res://ui/touch.gd")
-const RidingHelp := preload("res://ui/riding_help.gd")
 const ROUNDS := 3
 const NEAR_M := 16.0
 
@@ -14,6 +13,7 @@ var judge: RoundState
 var _line: Label
 var _jumped := 0
 var _age := 0.0
+var _gathered := 0.0  ## seconds held between fences
 
 
 func _ready() -> void:
@@ -33,13 +33,16 @@ func _ready() -> void:
 	_line.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_line.offset_bottom = -34 - Touch.insets(get_viewport()).w
 	_line.offset_top = _line.offset_bottom
+	add_child(UIKit.foot_shade(170.0))
 	add_child(_line)
 	horse.took_off.connect(func(_fence: Node3D, _how: StringName) -> void: _jumped += 1)
 
 
 func _process(delta: float) -> void:
 	_age += delta
-	if not is_instance_valid(horse) or _jumped >= 3 \
+	if is_instance_valid(horse) and horse.coil > 0.8 and _jumped > 0:
+		_gathered += delta
+	if not is_instance_valid(horse) or _jumped >= 4 \
 			or judge and judge.phase == RoundState.Phase.FINISHED:
 		queue_free()
 		return
@@ -49,10 +52,10 @@ func _process(delta: float) -> void:
 func _now() -> String:
 	var touch := Touch.in_use()
 	var near := horse.eyes_on != null and horse.global_position.distance_to(horse.eyes_on.global_position) < NEAR_M
-	if _jumped < 2 and near and _age > 1.5:
-		return "Tap Jump to take off" if touch else "Space to take off"
+	if _jumped < 3 and near:
+		if horse.coil < 0.35:
+			return "Hold your right thumb" if touch else "Hold Space"
+		return "Let go on the dark patch"
 	if _jumped == 0:
 		return "Drag to steer" if touch else "A and D to steer"
-	if RidingHelp.easier():
-		return "Thumb up to go, down to steady" if touch else "W to go, S to steady"
-	return "Nudge up for more canter, down to sit up" if touch else "Tap W for more canter, S to sit up"
+	return "Hold through the turn, let go to send her on" if _gathered < 1.0 else ""

@@ -17,8 +17,6 @@ var camera: RaceCamera
 var _hud: Control
 var _place: Label
 var _clock: Label
-var _wind: ColorRect
-var _under: ColorRect
 var _tell: Label
 var _end: Control
 var _pads: Control
@@ -26,8 +24,10 @@ var _wait := 0.0
 var _shout := 0.0
 var _went_home := {}
 var _worst := {"cost": 0.0, "words": ""}
-var _pushed := 0.0
+var _held := 0.0
 var _taught := 0
+var _bends := 0
+var _told_bend := false
 var _black: ColorRect
 var _over := -1.0
 
@@ -61,17 +61,6 @@ func _ready() -> void:
 	_clock = _words("", 40)
 	_clock.position = Vector2(38 + inset.x, 118)
 	_hud.add_child(_clock)
-	# What she has left. It is only a line, and it goes red when there is nothing.
-	_under = ColorRect.new()
-	var under := _under
-	under.color = Color(0, 0, 0, 0.28)
-	under.position = Vector2(40 + inset.x, 184)
-	under.size = Vector2(190, 5)
-	_hud.add_child(under)
-	_wind = ColorRect.new()
-	_wind.position = under.position
-	_wind.size = under.size
-	_hud.add_child(_wind)
 	_tell = _words("", 52)
 	_tell.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_tell.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -91,8 +80,11 @@ func _ready() -> void:
 	race.finished.connect(_finished)
 	var me := race.player
 	me.crossed.connect(_crossed)
+	me.sent.connect(func(_power: float) -> void: _bends += int(_told_bend))
 	me.propped.connect(func() -> void: _cost(6.0, "Nobody told her about the %s." % _what_now()))
-	me.hit_thing.connect(func(what: StringName) -> void: _cost(5.0, "You rode her into a tree." if what != &"bale" else "You rode her into a bale."))
+	me.hit_thing.connect(func(what: StringName) -> void:
+		if what != &"rail":
+			_cost(5.0, "You rode her into a tree." if what != &"bale" else "You rode her into a bale."))
 	me.fell.connect(func() -> void: _cost(40.0, "She came down at the %s." % _what_now()))
 	me.splashed.connect(func(strength: float) -> void:
 		if strength >= 1.0 and me.ground_now != RaceCountry.Ground.FORD:
@@ -111,12 +103,13 @@ func begin(first := true) -> void:
 		_end.queue_free()
 	get_tree().paused = false
 	race.luck = 0
+	RaceRival.grade = mini(int(_read("won", 0)), 5)
 	race.line_up()
 	camera.snap()
 	camera.home = false
 	_went_home.clear()
 	_worst = {"cost": 0.0, "words": ""}
-	_pushed = 0.0
+	_held = 0.0
 	_over = -1.0
 	_shout = 0.0
 	_hud.visible = true
@@ -161,15 +154,10 @@ func _process(delta: float) -> void:
 	var me := race.player
 	_place.text = ORDINAL[race.place] if race.running else ""
 	_clock.text = "%d:%04.1f" % [int(race.clock / 60.0), fmod(race.clock, 60.0)] if race.running else ""
-	_wind.visible = race.running
-	_under.visible = race.running
-	_wind.size.x = 190.0 * me.wind
-	_wind.color = Color.WHITE.lerp(Color(0.80, 0.09, 0.06), smoothstep(0.28, 0.12, me.wind))
 	# On the floor: dark for a moment, then up.
 	var since := RaceHorse.DOWN_FOR - me.down if me.down > 0.0 else 0.0
-	_black.color.a = smoothstep(1.3, 1.6, since) * (1.0 - smoothstep(2.0, 2.5, since)) if me.down > 0.0 else 0.0
-	if me.drive > 0.5:
-		_pushed += delta
+	_black.color.a = smoothstep(1.0, 1.25, since) * (1.0 - smoothstep(1.6, 2.1, since)) if me.down > 0.0 else 0.0
+	_held = _held + delta if me.hold and not me.airborne else 0.0
 	for horse in race.horses:
 		if horse.at.y >= RaceCountry.FINISH and not _went_home.has(horse):
 			_went_home[horse] = race.clock
@@ -184,18 +172,23 @@ func _lesson() -> String:
 	var me := race.player
 	if race.stand_in.is_valid() or me.down > 0.0:
 		return ""
-	var touch := Touch.active()
 	var next := me.ahead()
+	var press := "your right thumb down" if Touch.active() else "Space"
 	if _taught < 4 and not next.is_empty() and not me.airborne:
-		var span := me.window(next)
-		if next.gap < span[0] * 0.86 and next.gap > span[2]:
-			return "Jump" if touch else "Space"
-		if next.gap < 34.0:
-			return "Tap on the right to jump" if touch else "Space to jump"
-	if _pushed < 1.5 and me.at.y > 104.0 and me.at.y < 220.0 and me.wind > 0.4:
-		return "Hold on the right to send her on" if touch else "Up arrow sends her on"
-	if me.wind < 0.12 and _taught < 9 and me.at.y < 1100.0:
-		return "She's blown. Let her breathe"
+		if me.hold and next.gap < RaceCountry.TAKE_OFF + 1.6:
+			return "Let go"
+		if me.hold and next.gap < 30.0:
+			return "Let go on the worn ground"
+		if next.gap < 34.0 and next.gap > 6.0:
+			return "Hold %s" % press
+	# The other half of it, once the first half has gone in: the same thing in a bend.
+	if _taught >= 4 and _bends < 2 and next.get("gap", 99.0) > 22.0 and not me.airborne:
+		var sharp := absf(RaceCountry.heading(me.at.y + 18.0) - me.way)
+		if me.hold and _held > 0.5:
+			_told_bend = true
+			return "Let go to send her on"
+		if sharp > 0.5:
+			return "Hold %s to turn tighter" % press
 	return ""
 
 

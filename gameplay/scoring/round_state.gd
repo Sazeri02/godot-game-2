@@ -76,6 +76,7 @@ var _track := PackedVector2Array()  # where the horse has been since the last fe
 var _presenting_again := false  # after a refusal the horse may circle back to the fence
 var _refused_fence: Node3D
 var _since_refusal := INF
+var _flew_over_finish := false
 var _rebuilding: Node3D
 var _rebuild_left := 0.0
 
@@ -145,6 +146,7 @@ func _start(fences: Array[Node3D]) -> void:
 	_presenting_again = false
 	_refused_fence = null
 	_since_refusal = INF
+	_flew_over_finish = false
 	_rebuilding = null
 	_track.clear()
 	_drop_ghost()
@@ -183,6 +185,11 @@ func next_fence() -> Node3D:
 func next_number() -> int:
 	var fence := next_fence()
 	return 0 if fence == null else int(fence.get(&"number"))
+
+
+## The one that comes after the next fence, or null.
+func after_next() -> Node3D:
+	return course[next_index + 1] if next_index + 1 < course.size() else null
 
 
 func _point_out_next() -> void:
@@ -256,8 +263,12 @@ func _on_start_line(body: Node3D) -> void:
 
 
 func _on_finish_line(body: Node3D) -> void:
-	if body == _horse and phase == Phase.RUNNING and next_fence() == null:
+	if body != _horse or phase != Phase.RUNNING:
+		return
+	if next_fence() == null:
 		_finish("")
+	elif next_index == course.size() - 1 and _horse.state == HorseController.State.JUMPING:
+		_flew_over_finish = true  # Still in the air over the last. It counts when she is down.
 
 
 func _on_jump_finished(jump: Dictionary) -> void:
@@ -284,7 +295,7 @@ func _on_jump_finished(jump: Dictionary) -> void:
 	jump_result.emit(jump)
 	_report()
 	_point_out_next()
-	if next_fence() == null and get_tree().get_first_node_in_group(&"finish_line") == null:
+	if next_fence() == null and (_flew_over_finish or get_tree().get_first_node_in_group(&"finish_line") == null):
 		_finish("")
 
 

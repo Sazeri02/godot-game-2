@@ -95,89 +95,56 @@ extends Resource
 @export var combination_adjust := 0.18
 
 @export_group("Against the clock")
-## Only for a horse that is ridden `hot`. It keeps the speed it has been given instead of going back
-## to a working canter. x is collected, y what it drifts back to, z flat out.
-@export var hot_speed := Vector3(4.6, 6.7, 10.4)
-## Pace gained by the leg from a working canter and near the top, and lost by itself, in m/s2.
-@export var hot_drive := Vector2(3.4, 1.5)
-@export var hot_drift := 0.6
-@export var hot_collect := 6.5
-## Share of its pace a horse left alone gives up in a tight turn, and how fast.
-@export var hot_ease := 0.27
-@export var hot_easing := 3.0
-## A rider who sits up brings the hind legs under: the turn gets this much tighter.
-@export var sit_turn := 0.62
-@export var hot_yaw_rate := 1.9
-## Sideways pull the feet can hold, in m/s2. Ask for more and the quarters slide out.
-@export var grip := 6.8
-## Pace a slide costs, in m/s2 for every radian, and how far it can go before the horse loses its feet.
-@export var slide_drag := 9.0
-@export var slide_limit := 0.42
-## Power stored by sitting up, per second: on a straight line, and in a tight turn.
-@export var store := Vector2(0.45, 1.0)
-@export var store_fade := 0.3
-## What all of it is worth: extra drive in m/s2 when the leg comes on, or extra height in metres.
-@export var spring_drive := 8.0
-@export var spring_lift := 0.14
-## Clearance a flat, fast jump loses for every m/s over flat_from.
-@export var flat_from := 7.6
-@export var flat_loss := 0.05
-## How far off a fast horse will stand back, for every m/s over 5, and the turn it can make in the air.
-@export var stand_back := 0.12
-@export var air_turn := 1.15
-## The sharpest slice across a fence it will jump.
-@export var hot_angle := 35.0
+## Only for a horse that is ridden `hot`. Slowest and fastest she will ever go, and between them what she does
+## by herself, all in m/s.
+@export var hot_speed := Vector3(4.6, 7.4, 10.6)
+@export var hot_drive := Vector2(5.0, 3.6)  ## m/s2 up and down
+## How fast the rein goes through. Higher is quicker.
+@export var hot_response := 15.0
+## rad/s she comes round at full rein: left to run, and gathered.
+@export var turns := Vector2(0.92, 1.5)
+@export var runs_wide := 0.13  ## share of her pace a tight turn costs when she is not gathered
+@export var wind_up := 0.7  ## seconds of holding until there is no more to come
+## m/s that holding takes off her at once, and after two seconds of it.
+@export var hold_back := Vector2(1.0, 1.4)
+@export var boost_fade := 1.5  ## m/s2
+## Good fences in a row until it does not get any better, and what that is worth in m/s.
+@export var flows := 6.0
+@export var flow_pace := 1.7
+@export var catches := 0.24  ## seconds before the landing in which taking her up again loses nothing
+
+## The best place to leave the ground, in metres before the first rail. How far off it a jump is still worth
+## something, and how much further off she will go at all.
+@export var hot_spot := 2.5
+@export var spot_room := 1.7
+@export var furthest := 2.4
+@export var keeps_ask := 9.0  ## metres from which she waits with a jump asked for too soon
+@export var runs_out := 0.9  ## share of the winding lost in a second of that
+@export var guesses := 1.8  ## m/s of push lost in a second of that
+## Push of her hind legs in m/s: with nothing wound up, and what all of it adds.
+@export var push := Vector2(3.5, 1.4)
+## The clearance she jumps for when she can, and what a really good one shows on top, in metres.
+## She comes down as quickly as she goes up: a jump against the clock hangs less than one in the schooling ring.
+@export var hot_gravity := 11.5
+@export var own_margin := 0.11
+@export var shows_off := 0.2
+@export var air_turn := 1.15  ## rad/s
+## The sharpest slice across a fence she will jump.
+@export var hot_angle := 48.0
 ## A rail touched no deeper than this rolls in its cups for teeter_time seconds before it falls.
 @export var teeter := 0.035
 @export var teeter_time := 0.55
-## How much the horse sorts out its own strides against the clock.
-@export var hot_spin := 1.3  ## rad/s she comes round from a standstill, on her hocks
-@export var hot_least := 3.8  ## slowest canter that still gets over: a collected one always does
-@export var hot_adjust := 0.07
-
-@export_group("Ridden body")
-## For a `hot` horse without the easier riding: a HorseBody under a rider's hands, legs and weight.
-@export var own_forward := 2.1  ## how much she likes to go
-@export var own_strength := 1.2
-@export var own_least := 3.2  ## slowest canter she will try a fence from
-## The clearance she jumps for when she can, in metres.
-@export var own_margin := 0.11
-## Legs need time to fold. Over a fence taken faster than the first number they hang lower by the second
-## for every m/s.
-@export var own_flat := Vector2(6.9, 0.1)
-@export var gets_strong := Vector2(6.6, 8.0)  ## m/s: the gallop that sets her alight, a little and fully
-@export var pulls := 0.8  ## how much more she wants to go then
-@export var trails := 0.22  ## m her legs hang lower then
-## Share of the push that is lost when the rider does not go with her, or still holds her in front.
-@export var left_behind := 0.13
-@export var held_back := 0.06
-## Share by which a fence can ask more than she has before she says no: at no trust, and at full trust.
-@export var bravery := Vector2(0.28, 0.46)
-## Pace she takes off in m/s2 when she has to put in a stride half as long as hers.
-@export var chip_props := 7.0
-@export var own_heart := 0.25  ## share of what a trusting horse finds extra that is left in this riding
-## How much of a turn she takes on herself to stay on her line to a fence: at no trust, and at full trust.
-@export var locks_on := Vector2(0.2, 1.1)
-## Share of a stride she gives or takes by herself to meet a fence, from this many metres out.
-@export var own_eye := Vector2(0.045, 11.0)
-@export var own_long := 1.45  ## furthest before the ideal spot that she will go when she is asked
-@export var own_late_grace := 0.07
+@export var hot_least := 2.6  ## slowest she will try a fence from
 
 @export_group("Staying on")
-## Only for a `hot` horse. Going faster than this she cannot stop any more and tries it, whatever it looks like.
-@export var past_stopping := 6.6
-## A stop from a pace over this, met without sitting up, sends the rider on over her head.
-@export var throws_from := 6.35
+## Only for a `hot` horse. A stop from a pace over this, met without holding her, sends the rider on over her head.
+@export var throws_from := 8.2
 ## How bad a landing can be (0 to 1) before the seat goes, and how much of the seat goes with the rest.
 @export var seat_holds := 0.34
 @export var seat_goes := 1.15
-## Share of it that is saved by sitting up in time.
-@export var braced := 0.45
 ## A leg this far under the rail, in metres, takes the fence with it; from the second number the rider goes too.
 @export var goes_through := Vector2(0.15, 0.26)
-## Share of a lost seat won back in a second on a straight line, and the sideways pull in m/s2 against which none is.
-@export var climbs_back := 0.75
-@export var slips_at := 2.2
+@export var climbs_back := 0.75  ## share of a lost seat won back in a second
 
 @export_group("Willingness")
 ## Slowest pace for a fence under and over 1.2 m. The horse will not trot a big one.

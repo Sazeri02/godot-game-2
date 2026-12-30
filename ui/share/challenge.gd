@@ -18,13 +18,12 @@ static var _arrived := {}
 static var _looked := false
 
 
-## `entry` as the jump-off keeps its riders: name, horse_id, faults, time, splits,
-## and `easier` if it was ridden on easier riding.
+## `entry` as the jump-off keeps its riders: name, horse_id, faults, time, splits.
 static func write(entry: Dictionary, course_version: int) -> String:
 	var splits: Array = entry.get("splits", []).map(func(s: float) -> int: return roundi(s * 100.0))
 	var words := JSON.stringify([FORMAT, course_version, clean_name(entry.name), int(entry.faults),
 		roundi(entry.time * 100.0), splits,
-		str(entry.get("horse_id", HorseRoster.BRAMBLE)), 1 if entry.get("easier", false) else 0])
+		str(entry.get("horse_id", HorseRoster.BRAMBLE)), 0])  # the last is no longer used
 	return Marshalls.utf8_to_base64(words).replace("+", "-").replace("/", "_").trim_suffix("=").trim_suffix("=")
 
 
@@ -48,12 +47,10 @@ static func read(token: String) -> Dictionary:
 	if row.size() != FIELDS.get(int(row[0]), -1) or row[5].size() > MOST_SPLITS:
 		return {}
 	var horse := HorseRoster.BRAMBLE
-	var easier := false
 	if row.size() > 6:
 		if row[6] is not String or horse_name(row[6]).is_empty() or row[7] is not float:
 			return {}
 		horse = StringName(row[6])
-		easier = row[7] == 1.0
 	var time: float = row[4] / 100.0
 	var faults := int(row[3])
 	if time < 5.0 or time > LONGEST_S or faults < 0 or faults > 99:
@@ -66,7 +63,7 @@ static func read(token: String) -> Dictionary:
 		splits.append(at / 100.0)
 	var rider := clean_name(row[2])
 	return {"name": rider if not rider.is_empty() else "A friend", "horse": horse_name(horse), "horse_id": horse,
-		"easier": easier, "faults": faults, "time": time, "splits": splits, "trouble": [], "version": int(row[1])}
+		"faults": faults, "time": time, "splits": splits, "trouble": [], "version": int(row[1])}
 
 
 ## What she is called on the start list, or "" for a horse we haven't got.
@@ -120,5 +117,4 @@ static func keep_name(rider: String) -> void:
 ## What goes above the address in the message.
 static func words(entry: Dictionary) -> String:
 	var went := "Clear" if entry.faults == 0 else "%d faults" % entry.faults
-	return "%s on %s in %.2f%s. Your turn." % [went, entry.horse, entry.time,
-		", with easier riding on" if entry.get("easier", false) else ""]
+	return "%s on %s in %.2f. Your turn." % [went, entry.horse, entry.time]

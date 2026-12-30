@@ -9,7 +9,7 @@ const COURSE_PATH := "res://levels/courses/jumpoff.json"
 const ROUNDS_PATH := "res://levels/courses/rounds/%s.json"
 ## Goes up when a fence moves or the riding changes, so times are never set
 ## against a round over another course.
-const VERSION := 4
+const VERSION := 5
 ## Everyone who turns up, and how they ride. A style is a file of rounds really
 ## ridden over this course by levels/tools/ride_rounds.gd.
 const RIDERS := {
@@ -72,11 +72,11 @@ static func green() -> float:
 	return 0.0 if run() > 0 or level() > 0 else clampf(1.0 - goes() / 4.0, 0.0, 1.0)
 
 
-## Easier riding has times of its own, and so has every borrowed horse.
+## Every borrowed horse has times of its own.
 static func _kept(what: String) -> String:
 	if Catch.id:
 		return "%s_%d_%s" % [what, VERSION, Catch.id]
-	return "%s_%d%s" % [what, VERSION, "_easier" if HorseController.easy else ""]
+	return "%s_%d" % [what, VERSION]
 
 
 ## Your quickest clear round, or 0.

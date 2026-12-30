@@ -35,7 +35,8 @@ func _ready() -> void:
 		toggle()
 		retry_pressed.emit())
 	column.add_child(again)
-	column.add_child(RidingHelp.easier_button() if against_clock else RidingHelp.button())
+	if not against_clock:
+		column.add_child(RidingHelp.button())
 	if Touch.active():
 		column.add_child(Touch.vibration_button())
 		column.add_child(Touch.hands_button())
