@@ -30,8 +30,6 @@ func _ready() -> void:
 	column.add_child(UIKit.rule())
 	var went := "clear" if guest.faults == 0 else "%d faults" % guest.faults
 	column.add_child(UIKit.label("%s, %s, %s" % [guest.horse, went, UIKit.clock(guest.time)], 30, UIKit.INK, UIKit.TYPE))
-	if guest.easier:
-		column.add_child(UIKit.label("with easier riding on", 24, UIKit.INK, UIKit.TYPE))
 	column.add_child(UIKit.label("The course has been changed since,\nso that time doesn't count." if stale
 		else "Same horse, same fences.\nYou're next in.", 24))
 	var go := UIKit.button("Go in", true)

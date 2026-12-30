@@ -4,7 +4,6 @@ extends Control
 
 const Career := preload("res://ui/career.gd")
 const Touch := preload("res://ui/touch.gd")
-const RidingHelp := preload("res://ui/riding_help.gd")
 const ROUNDS := 3
 const NEAR_M := 16.0
 
@@ -39,7 +38,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
-	if not is_instance_valid(horse) or _jumped >= 3 \
+	if not is_instance_valid(horse) or _jumped >= 4 \
 			or judge and judge.phase == RoundState.Phase.FINISHED:
 		queue_free()
 		return
@@ -49,10 +48,10 @@ func _process(delta: float) -> void:
 func _now() -> String:
 	var touch := Touch.in_use()
 	var near := horse.eyes_on != null and horse.global_position.distance_to(horse.eyes_on.global_position) < NEAR_M
-	if _jumped < 2 and near and _age > 1.5:
-		return "Tap Jump to take off" if touch else "Space to take off"
+	if _jumped < 3 and near:
+		if horse.coil < 0.35:
+			return "Hold your right thumb" if touch else "Hold Space"
+		return "Let go on the dark sand"
 	if _jumped == 0:
 		return "Drag to steer" if touch else "A and D to steer"
-	if RidingHelp.easier():
-		return "Thumb up to go, down to steady" if touch else "W to go, S to steady"
-	return "Nudge up for more canter, down to sit up" if touch else "Tap W for more canter, S to sit up"
+	return "Hold through the turn, let go to send her on"

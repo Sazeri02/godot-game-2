@@ -10,7 +10,7 @@ const Photographer := preload("res://ui/share/photographer.gd")
 const PhotoPrint := preload("res://ui/share/photo_print.gd")
 const Touch := preload("res://ui/touch.gd")
 
-## name, horse, horse_id, easier, faults, time, splits.
+## name, horse, horse_id, faults, time, splits.
 var entry: Dictionary
 var course_version := 1
 var ride: RideRecording

@@ -60,8 +60,8 @@ func _physics_process(delta: float) -> void:
 	_left -= delta
 	_clock.text = "In the ring in %d" % ceili(maxf(_left, 0.0))
 	_how.visible = _left > Catch.WARM_UP_S - 9.0
-	_how.text = "Thumb up is your leg, down sits up. Tap Jump." if Touch.in_use() \
-		else "W is your leg, S sits up. A and D steer, Space to jump."
+	_how.text = "Hold your right thumb to gather. Let go to jump." if Touch.in_use() \
+		else "A and D steer. Hold Space to gather, let go to jump."
 	for fence: JumpFence in arena.fences:
 		if fence.knocked and fence.global_position.distance_to(horse.global_position) > CLEAR_OF:
 			fence.reset()

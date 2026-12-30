@@ -22,31 +22,7 @@ static func next() -> void:
 	apply()
 
 
-## Against the clock she only does what she is told. Easier, she keeps her own canter and finds her distances.
-static func easier() -> bool:
-	var file := ConfigFile.new()
-	file.load(SAVE_PATH)
-	return file.get_value("riding", "easier", false)
-
-
-## Only saves it. The round you are in was started the other way and is kept as that, so the menu
-## calls apply() when the next one begins.
-static func easier_button() -> Button:
-	var node := UIKit.button("")
-	var refresh := func() -> void:
-		node.text = "Easier riding: %s" % ("on" if easier() else "off")
-	refresh.call()
-	node.pressed.connect(func() -> void:
-		var file := ConfigFile.new()
-		file.load(SAVE_PATH)
-		file.set_value("riding", "easier", not easier())
-		file.save(SAVE_PATH)
-		refresh.call())
-	return node
-
-
 static func apply() -> void:
-	HorseController.easy = easier()
 	if ResourceLoader.exists(GUIDE_PATH):
 		load(GUIDE_PATH).set("help", level())
 
