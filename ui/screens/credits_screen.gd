@@ -99,7 +99,7 @@ const CC_BY_WORKS := [
 const OTHERS := [
 	["Rider and crowd: MakeHuman Community system assets (CC0)", "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html"],
 	["Skies, sand, stone, brick, slate, timber and cobbles: Poly Haven (CC0)", "https://polyhaven.com"],
-	["Hooves, poles, breath, applause and yard: recordings by people on Freesound (CC0), listed in assets/CREDITS.md", "https://freesound.org"],
+	["Hooves, poles, breath, applause, yard, sea, gulls, town square and snow: recordings by people on Freesound (CC0), listed in assets/CREDITS.md", "https://freesound.org"],
 	["Loudspeaker of the next ring: Andy Minter, LibriVox (public domain)", "https://archive.org/details/some_experiences_of_irish_r_m_librivox"],
 	["Turf: ambientCG (CC0)", "https://ambientcg.com"],
 	["Hydrangeas: ffish.asia / floraZia.com (CC0)", "https://sketchfab.com/ffishAsia-and-floraZia"],

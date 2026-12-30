@@ -21,6 +21,19 @@ const MIX: Dictionary[StringName, float] = {&"Horse": -8.0, &"Stand": -5.0, &"Ya
 @export var walled := false
 ## People at work near the stables, and the loudspeaker of the ring next door.
 @export var yard := true
+## What this place has of its own: its ground underfoot, its birds, its echo. Used before the ring's sounds.
+@export var place: SoundBank
+## Always there, whoever rides: [recording, where, level in dB, metres it carries].
+@export var air: Array = []
+## Talk where people are, if not the ring's.
+@export var talk: PackedStringArray = ["bed_open0", "bed_open2", "bed_open1", "bed_open3", "bed_far"]
+@export var bird_calls: PackedStringArray = ["sparrow", "sparrow", "pigeon", "swallow", "rook"]
+@export var bird_wait := Vector2(2.5, 9.0)
+@export var work_calls: PackedStringArray = ["bucket", "sweep", "latch", "hammer", "neigh", "bark", "bucket", "neigh"]
+## Once in a long while, from far off.
+@export var far_call := "tannoy"
+@export var far_from := Vector3(44, 7, -40)
+@export var far_db := 3.0
 
 var _bank: SoundBank = preload("res://assets/audio/ride.res")
 var _horse: Node3D
@@ -67,6 +80,9 @@ func _ready() -> void:
 	_pools[&"Horse"] = _players(&"Horse", 14, 9.0)
 	_pools[&"Stand"] = _players(&"Stand", 18, 24.0)
 	_pools[&"Yard"] = _players(&"Yard", 5, 22.0)
+	_pools[&"Walls"] = _players(&"Horse", 6, 20.0)
+	for sound: Array in air:
+		_blowing(sound[0], sound[1], sound[2], sound[3])
 	_wind = _loop("bed_wind", &"Horse")
 	_leaves = _loop("bed_leaves", &"Yard")
 	_leaves.volume_db = ambience_db - 16.0
@@ -74,7 +90,11 @@ func _ready() -> void:
 	_seat_people()
 	if AudioServer.has_method(&"register_stream_as_sample") and OS.has_feature("web"):
 		for kind in _bank.takes:
-			_to_decode.append_array(_bank.takes[kind])
+			if place == null or not place.takes.has(kind):
+				_to_decode.append_array(_bank.takes[kind])
+		if place:
+			for kind in place.takes:
+				_to_decode.append_array(place.takes[kind])
 
 
 func _process(delta: float) -> void:
@@ -166,6 +186,10 @@ func _on_footfall(leg: StringName, strength: float) -> void:
 	var hind := leg == &"lh" or leg == &"rh"
 	var side := -0.35 if leg == &"lh" or leg == &"lf" else 0.35
 	_ride(kind, lerpf(-15.0, 1.0, sqrt(hard)) + randf_range(-1.4, 0.8), (0.95 if hind else 1.02) * randf_range(0.96, 1.04), wait, side, 0.8 if hind else -0.8)
+	if hard > 0.3 and place and place.takes.has("hoof_back"):
+		# The nearer row of houses gives it back.
+		var here := _horse.global_position
+		_queue(&"Walls", _take("hoof_back"), Vector3(here.x, 5.0, 17.0 if here.z > 0.0 else -17.0), lerpf(-12.0, -1.0, hard), randf_range(0.97, 1.03), wait)
 	if pace < 0.45:
 		if hind and randf() < 0.30:
 			_ride("creak", -10.0, randf_range(0.95, 1.1), 0.05)
@@ -352,14 +376,13 @@ func _top(fence: Node3D) -> Vector3:
 
 
 func _wood(kind: String, at: Vector3, level: float, wait := 0.0, from := 0.0, to := 1.0) -> void:
-	_queue(&"Horse", _bank.pick(kind, from, to), at, level + 2.0, randf_range(0.97, 1.03), wait)
+	_queue(&"Horse", _take(kind, from, to), at, level + 2.0, randf_range(0.97, 1.03), wait)
 
 
 # --- The people ------------------------------------------------------------------------------
 
 func _seat_people() -> void:
 	var places: Array = get_parent().call(&"crowd_places") if get_parent().has_method(&"crowd_places") else ROUND_THE_RING
-	var talk := ["bed_open0", "bed_open2", "bed_open1", "bed_open3", "bed_far"]
 	var near := ["bed_few0", "bed_few1", "bed_kids"]
 	for i in places.size():
 		var seat := {"at": places[i][0], "share": places[i][1], "near": places[i][2], "mood": 1.0, "lag": randf_range(1.1, 2.4)}
@@ -404,7 +427,7 @@ func _answer(kind: String, size: float, rate := 1.0) -> void:
 		if randf() > seat.share + 0.35:
 			continue
 		var wait: float = randf_range(0.16, 0.42) + _away(seat.at) / SPEED_OF_SOUND
-		_queue(&"Stand", _bank.pick(kind), seat.at, lerpf(-15.0, 1.0, sqrt(size)) + 6.0 * log(seat.share) / log(10.0), rate * randf_range(0.94, 1.06), wait)
+		_queue(&"Stand", _take(kind), seat.at, lerpf(-15.0, 1.0, sqrt(size)) + 6.0 * log(seat.share) / log(10.0), rate * randf_range(0.94, 1.06), wait)
 
 
 ## Hands and voices for some seconds. They begin one after another and end that way.
@@ -417,12 +440,12 @@ func _applaud(size: float, seconds: float, voices: bool) -> void:
 		var at := began
 		while at < ends:
 			var long := minf(4.4, ends - at + 0.8)
-			_queue(&"Stand", _bank.pick(hands), seat.at, level, randf_range(0.96, 1.05), at, long, 0.35 if at == began else 0.7)
+			_queue(&"Stand", _take(hands), seat.at, level, randf_range(0.96, 1.05), at, long, 0.35 if at == began else 0.7)
 			at += 3.5
 		if voices:
-			_queue(&"Stand", _bank.pick("roar"), seat.at, level - 1.0, randf_range(0.95, 1.06), began * 0.6, minf(seconds * 0.7, 6.0), 0.2)
+			_queue(&"Stand", _take("roar"), seat.at, level - 1.0, randf_range(0.95, 1.06), began * 0.6, minf(seconds * 0.7, 6.0), 0.2)
 		for i in 1 + int(seat.near * 2.5):
-			_queue(&"Stand", _bank.pick("one"), seat.at + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), level - randf_range(4.0, 9.0), randf_range(0.95, 1.05), ends - randf_range(0.6, 1.8), 2.2, 0.1)
+			_queue(&"Stand", _take("one"), seat.at + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), level - randf_range(4.0, 9.0), randf_range(0.95, 1.05), ends - randf_range(0.6, 1.8), 2.2, 0.1)
 
 
 ## Lifts the stands for a moment, 0 to 1. Reached through the group "arena_life", as in ArenaLife.
@@ -483,25 +506,39 @@ func _yard_noise() -> void:
 	if _hush > 0.0 or _finished:
 		return
 	if birds and _clock > _next_bird:
-		_next_bird = _clock + randf_range(2.5, 9.0)
-		var bird: String = ["sparrow", "sparrow", "pigeon", "swallow", "rook"].pick_random()
-		_queue(&"Yard", _bank.pick(bird), Vector3(randf_range(-36, 36), 9.0, randf_range(-32, 32)), ambience_db - randf_range(2.0, 9.0), randf_range(0.96, 1.04))
+		_next_bird = _clock + randf_range(bird_wait.x, bird_wait.y)
+		var bird: String = bird_calls[randi() % bird_calls.size()]
+		_queue(&"Yard", _take(bird), Vector3(randf_range(-36, 36), 9.0, randf_range(-32, 32)), ambience_db - randf_range(2.0, 9.0), randf_range(0.96, 1.04))
 	if not yard:
 		return
 	if _clock > _next_yard:
 		_next_yard = _clock + randf_range(6.0, 17.0)
-		var work: String = ["bucket", "sweep", "latch", "hammer", "neigh", "bark", "bucket", "neigh"].pick_random()
-		_queue(&"Yard", _bank.pick(work), PLACES_IN_YARD.pick_random(), ambience_db + randf_range(-3.0, 3.0), randf_range(0.95, 1.05))
+		var work: String = work_calls[randi() % work_calls.size()]
+		_queue(&"Yard", _take(work), PLACES_IN_YARD.pick_random(), ambience_db + randf_range(-3.0, 3.0), randf_range(0.95, 1.05))
 	if _clock > _next_call:
 		_next_call = _clock + randf_range(16.0, 40.0)
-		_queue(&"Yard", _bank.pick("tannoy"), Vector3(44, 7, -40), ambience_db + 3.0, 1.0)
+		_queue(&"Yard", _take(far_call), far_from, ambience_db + far_db, 1.0)
 
 
 # --- Playing ---------------------------------------------------------------------------------
 
+func _take(kind: String, from := 0.0, to := 1.0) -> AudioStream:
+	return (place if place and place.takes.has(kind) else _bank).pick(kind, from, to)
+
+
+func _blowing(sound: String, at: Vector3, level: float, reach: float) -> void:
+	var player := _player(&"Yard", reach)
+	player.stream = load(DIR + sound + ".ogg")
+	player.stream.loop = true
+	player.position = at
+	player.volume_db = level
+	player.pitch_scale = randf_range(0.97, 1.03)
+	player.play.call_deferred(randf() * player.stream.get_length() * 0.9)
+
+
 ## Something the horse or its tack does. `side` and `back` are metres from the middle of the horse.
 func _ride(kind: String, level: float, rate := 1.0, wait := 0.0, side := 0.0, back := 0.0) -> void:
-	_queue(&"Horse", _bank.pick(kind), Vector3(side, 0.6, back), level, rate, wait, 0.0, 0.0, true)
+	_queue(&"Horse", _take(kind), Vector3(side, 0.6, back), level, rate, wait, 0.0, 0.0, true)
 
 
 ## `seconds` cuts the take short with a fade; `rise` lets it come up. `on_horse`: `at` goes with the horse.
