@@ -32,7 +32,7 @@ func _ready() -> void:
 	_dunes()
 	_timber_and_boats()
 	_near = NearGuests.new()
-	_near.most = 10 if light_picture else 18 # the sea has taken some of what there is to spend
+	_near.most = 8 if light_picture else 18 # the sea has taken some of what there is to spend
 	add_child(_near)
 	_people_everywhere()
 	if not Engine.is_editor_hint():
@@ -108,8 +108,8 @@ func _strand() -> void:
 	_plane(Vector2(820, 820), 0.0, strand)
 	var surf := PlaneMesh.new()
 	surf.size = Vector2(330, 82)
-	surf.subdivide_width = 60 if light_picture else 84
-	surf.subdivide_depth = 84 if light_picture else 116
+	surf.subdivide_width = 44 if light_picture else 84
+	surf.subdivide_depth = 62 if light_picture else 116
 	var waves := MeshInstance3D.new()
 	waves.mesh = surf
 	waves.material_override = _sea("breakers.gdshader")
@@ -224,6 +224,10 @@ func _timber_and_boats() -> void:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if node.name == "Rope":
 			node.lod_bias = 0.35
+			if light_picture:
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if node.name == "Groynes" and light_picture:
+			node.lod_bias = 0.3
 		for s in node.mesh.get_surface_count():
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = load(HERE + "timber.jpg")
@@ -236,8 +240,8 @@ func _timber_and_boats() -> void:
 		node.position = boat[1]
 		node.rotation = Vector3(0, boat[2], boat[3])
 		for part: MeshInstance3D in node.find_children("*", "MeshInstance3D"):
-			part.lod_bias = 0.25 if boat[0] == "pot" else 0.45
-			if boat[0] == "pot":
+			part.lod_bias = 0.25 if boat[0] == "pot" or light_picture else 0.45
+			if boat[0] == "pot" or light_picture:
 				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 
