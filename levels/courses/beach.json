@@ -1,4 +1,4 @@
-{"id": "beach", "title": "Saltby Sands", "venue": "beach", "ring": [55, 17.5], "time_allowed": 40, "turn_radius": 8.5, "approach": 8, "landing": 4, "clear_outside": 2.5,
+{"id": "beach", "title": "Saltby Sands", "venue": "beach", "ring": [55, 17.5], "time_allowed": 35, "turn_radius": 8.5, "approach": 8, "landing": 4, "clear_outside": 2.5,
 "outline": [[-55, -18.8], [55, -18.8], [55, 16], [-55, 16]],
 "fences": [
   [1, "", "vertical", -30, 8.5, -90, 1.10, 0],

@@ -120,6 +120,19 @@ func _fronts() -> void:
 			if which == "front_e":
 				m.set_shader_parameter("band", Vector4(0.7, 7.3, 7.4, 0.0))
 			node.set_surface_override_material(s, m)
+	# The street that leaves by the lower corner: the same fronts seen the other way round, further off.
+	for house: Array in [["front_f", 18.6, 42.1, 19.1], ["front_d", 42.1, 67.1, 15.4]]:
+		var m := ShaderMaterial.new()
+		m.shader = load(HERE + "front.gdshader")
+		m.set_shader_parameter("photo", load(HERE + house[0] + ".webp"))
+		var wall := QuadMesh.new()
+		wall.size = Vector2(house[2] - house[1], house[3])
+		var node := MeshInstance3D.new()
+		node.mesh = wall
+		node.material_override = m
+		node.position = Vector3((house[1] + house[2]) / 2.0, house[3] / 2.0 - 0.2, 33.0)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
 
 
 func _built(what: String, pictures: Dictionary, strength: Vector3) -> void:
