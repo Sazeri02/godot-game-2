@@ -55,7 +55,7 @@ func _now() -> String:
 	if _jumped < 3 and near:
 		if horse.coil < 0.35:
 			return "Hold your right thumb" if touch else "Hold Space"
-		return "Let go on the dark sand"
+		return "Let go on the dark patch"
 	if _jumped == 0:
 		return "Drag to steer" if touch else "A and D to steer"
 	return "Hold through the turn, let go to send her on" if _gathered < 1.0 else ""
