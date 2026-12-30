@@ -4,6 +4,7 @@ extends Control
 signal ride_pressed
 signal catch_pressed(id: StringName)
 signal race_pressed
+signal away_pressed
 signal practice_pressed
 signal horses_pressed
 
@@ -34,6 +35,7 @@ func _ready() -> void:
 	var first := _row(column, "Ride Bramble", true)
 	first.pressed.connect(ride_pressed.emit)
 	_row(column, "Church to church", true).pressed.connect(race_pressed.emit)
+	_row(column, "Away shows", true).pressed.connect(away_pressed.emit)
 	for id: StringName in Catch.HORSES:
 		var about: Dictionary = Catch.HORSES[id]
 		_row(column, "Ride %s for %s" % [about.name, about.by]).pressed.connect(catch_pressed.emit.bind(id))

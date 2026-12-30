@@ -43,7 +43,10 @@ func add(spots: Array, picks: Array[Color], pictures: MultiMesh, first: int, loo
 	none.resize(_most)
 	var material := Guests.row(self, nobody, none, look)
 	var node: MultiMeshInstance3D = get_child(-1)
-	node.custom_aabb = AABB(Vector3(-32, -1, -26), Vector3(62, 6, 54))
+	var box := AABB(spots[0].origin, Vector3.ZERO)
+	for spot: Transform3D in spots:
+		box = box.expand(spot.origin)
+	node.custom_aabb = box.grow(3.0)
 	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	node.multimesh.visible_instance_count = 0
 	_figures.append(node.multimesh)

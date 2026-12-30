@@ -21,6 +21,12 @@ var finish: Dictionary = Ashbourne.FINISH
 var spawn: Dictionary = Ashbourne.SPAWN
 ## Half the footing, x and z, in metres.
 var ring := Vector2(40, 30)
+## The rails where the ring is no rectangle: its corners in order, x and z. Empty for four straight sides.
+var outline := PackedVector2Array()
+## Things standing in the ring that are ridden round: x, z and radius.
+var islands: Array[Vector3] = []
+## How far outside the rails nothing solid stands, so that a camera can go there.
+var clear_outside := 3.0
 ## The turn the drawn track takes; a small ring is ridden on tighter ones.
 var turn_radius := TURN_RADIUS
 ## How much straight the drawn track leaves before and after each fence.
@@ -40,6 +46,11 @@ static func from_dict(data: Dictionary) -> CourseData:
 	course.time_allowed = int(data.get("time_allowed", 0))
 	var half: Array = data.get("ring", [40, 30])
 	course.ring = Vector2(half[0], half[1])
+	for corner: Array in data.get("outline", []):
+		course.outline.append(Vector2(corner[0], corner[1]))
+	for island: Array in data.get("islands", []):
+		course.islands.append(Vector3(island[0], island[1], island[2]))
+	course.clear_outside = float(data.get("clear_outside", 3.0))
 	course.turn_radius = float(data.get("turn_radius", TURN_RADIUS))
 	course.approach = float(data.get("approach", APPROACH))
 	course.landing = float(data.get("landing", LANDING))
@@ -78,7 +89,33 @@ func to_dict() -> Dictionary:
 		data.turn_radius = turn_radius
 		data.approach = approach
 		data.landing = landing
+	if not outline.is_empty():
+		data.outline = Array(outline).map(func(c: Vector2) -> Array: return [c.x, c.y])
+	if not islands.is_empty():
+		data.islands = islands.map(func(i: Vector3) -> Array: return [i.x, i.y, i.z])
+	if clear_outside != 3.0:
+		data.clear_outside = clear_outside
 	return data
+
+
+## The rails of any ring, corners in order.
+func rails() -> PackedVector2Array:
+	if not outline.is_empty():
+		return outline
+	return PackedVector2Array([Vector2(-ring.x, -ring.y), Vector2(ring.x, -ring.y), Vector2(ring.x, ring.y), Vector2(-ring.x, ring.y)])
+
+
+## Metres from `at` (x and z) to the nearest rail or island; less than nothing outside the ring or on an island.
+func room_at(at: Vector2) -> float:
+	var corners := rails()
+	var near := INF
+	for i in corners.size():
+		near = minf(near, at.distance_to(Geometry2D.get_closest_point_to_segment(at, corners[i], corners[(i + 1) % corners.size()])))
+	if not Geometry2D.is_point_in_polygon(at, corners):
+		near = -near
+	for island in islands:
+		near = minf(near, at.distance_to(Vector2(island.x, island.y)) - island.z)
+	return near
 
 
 ## The shortened course of a jump-off, without the `dropped` obstacle numbers.

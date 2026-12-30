@@ -20,6 +20,7 @@ const FinishBanner := preload("res://ui/screens/finish_banner.gd")
 const Daily := preload("res://ui/daily.gd")
 const School := preload("res://levels/courses/school.gd")
 const SchoolLesson := preload("res://ui/screens/school_lesson.gd")
+const AwayScreen := preload("res://ui/screens/away_screen.gd")
 const FreeRide := preload("res://ui/screens/free_ride.gd")
 const Phone := preload("res://ui/phone.gd")
 const HorsesScreen := preload("res://ui/screens/horses_screen.gd")
@@ -170,6 +171,7 @@ func show_title() -> void:
 	title.ride_pressed.connect(show_jumpoff)
 	title.catch_pressed.connect(show_catch)
 	title.race_pressed.connect(show_race)
+	title.away_pressed.connect(show_away)
 	title.practice_pressed.connect(show_practice)
 	title.horses_pressed.connect(show_horses)
 	_ui.add_child(title)
@@ -470,7 +472,26 @@ func show_free_ride() -> void:
 
 
 func _is_free() -> bool:
-	return course.id.begins_with("free-")
+	return course.id.begins_with("free-") or _is_away()
+
+
+## A town square, a beach and a frozen lake.
+func show_away() -> void:
+	_clear_ui()
+	if arena:
+		remove_child(arena)
+		arena.queue_free()
+		arena = null
+	var screen := AwayScreen.new()
+	screen.course_chosen.connect(func(chosen: CourseData) -> void:
+		course = chosen
+		show_course_walk())
+	screen.back_pressed.connect(show_title)
+	_ui.add_child(screen)
+
+
+func _is_away() -> bool:
+	return course.id.begins_with("away-")
 
 
 func show_career() -> void:
@@ -608,6 +629,8 @@ func _leave() -> void:
 		show_title()
 	elif _in_career():
 		show_career()
+	elif _is_away():
+		show_away()
 	elif _is_free():
 		show_free_ride()
 	elif _is_hers():

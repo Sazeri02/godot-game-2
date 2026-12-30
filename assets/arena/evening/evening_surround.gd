@@ -1,6 +1,6 @@
 @tool
 class_name EveningSurround
-extends ArenaSurround
+extends LivingSurround
 ## The old stable court at Cobbold Park in the last hour of sun, round a small 50 x 36 m sand ring.
 ## Visual only: the level owns collision. The light on every wall was worked out offline for EVENING_SUN.
 
@@ -10,16 +10,7 @@ const RING := Vector2(50, 36)
 ## Light on the front rows: the west stand's roof keeps the sun off, and the south stand has it behind.
 const UNDER_ROOF := {"sun": Vector3(0.06, 0.05, 0.04), "sky": Vector3(0.62, 0.56, 0.52), "ground": Vector3(0.50, 0.38, 0.26)}
 const BACK_LIT := {"sky": Vector3(0.66, 0.64, 0.68), "ground": Vector3(0.50, 0.40, 0.29)}
-var _watching: Array[ShaderMaterial] = []
-var _now := 0.0
-var _hush := 0.0
-var _deck: Array[int] = []
-var _dealt := [-1, -1, -1]
-var _last := 0
 var _life: YardLife
-var _near: NearGuests
-var _horse: Node3D
-var _round: Node
 var _clock: Label3D
 var _faults: Label3D
 
@@ -61,20 +52,9 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	super(delta)
 	if Engine.is_editor_hint():
 		return
-	_now += delta
-	_find_ride()
-	var near := 0.0
-	var where := Vector2.ZERO
-	if is_instance_valid(_horse):
-		where = Vector2(_horse.global_position.x, _horse.global_position.z)
-		near = float(_horse.get("strides_to_takeoff") < 4.0)
-	_hush = move_toward(_hush, near, delta * (2.2 if near > _hush else 1.1))
-	for material in _watching:
-		material.set_shader_parameter("now", _now)
-		material.set_shader_parameter("horse", where)
-		material.set_shader_parameter("hush", _hush)
 	if _round and _clock:
 		_clock.text = "%.1f" % _round.time
 		_faults.text = str(_round.total_faults())
@@ -82,47 +62,10 @@ func _process(delta: float) -> void:
 	_life.walk_on(_now)
 
 
-func _find_ride() -> void:
-	if not is_instance_valid(_horse):
-		_horse = get_tree().get_first_node_in_group(&"player_horse") as Node3D
-		if _horse:
-			_horse.connect(&"jump_finished", _on_jump)
-			_horse.connect(&"rail_knocked", func(_fence: Node3D) -> void: _wave(_horse.global_position, 1, 0.9))
-			_horse.connect(&"refused", func(_fence: Node3D, _why: StringName) -> void: _wave(_horse.global_position, 1, 0.7))
-	if not is_instance_valid(_round):
-		_round = get_tree().get_first_node_in_group(&"round_state")
-		if _round:
-			_round.connect(&"round_finished", _on_finished)
-
-
-func _on_jump(jump: Dictionary) -> void:
-	if jump.get("rail_down", false):
-		return
-	var perfect: bool = jump.get("quality", &"") == &"perfect"
-	_wave(_horse.global_position, 0, 1.0 if perfect else 0.55)
-
-
 func _on_finished(result: Dictionary) -> void:
-	if result.get("eliminated", false):
-		_wave(_horse.global_position, 0, 0.4)
-	elif result.get("clear", false):
-		_wave(_horse.global_position, 2, 1.0)
+	super(result)
+	if result.get("clear", false) and not result.get("eliminated", false):
 		_birds.set_shader_parameter("since", _now)
-	else:
-		_wave(_horse.global_position, 0, 1.0)
-
-
-## Something happened at `at`: those nearest answer first. 0 claps, 1 groans, 2 is everybody up.
-func _wave(at: Vector3, kind: int, strength: float) -> void:
-	for material in _watching:
-		material.set_shader_parameter("before", material.get_shader_parameter("event"))
-		material.set_shader_parameter("event", Vector4(at.x, at.z, _now, kind + clampf(strength, 0.0, 0.99)))
-
-
-## The crowd here answers each fence by itself; ArenaLife's even mood only lifts the background.
-func set_crowd(clapping: float, _cheering: float) -> void:
-	for material in _watching:
-		material.set_shader_parameter("murmur", minf(clapping, 0.25))
 
 
 func _evening_light() -> void:
@@ -259,70 +202,6 @@ func _seats() -> void:
 		spots, picks, {"light": Vector3(0.62, 0.60, 0.62), "roofed": 0.25, "rim": Vector3(1.0, 0.85, 0.68)})
 
 
-## The row nearest the ring, which also has figures. `from` is one seat, the blocks run along x or z; the rows behind are
-## in `spots` and `picks` already.
-func _front_row(from: Vector3, facing: float, blocks: Array, light: Dictionary, spots: Array, picks: Array[Color], look: Dictionary) -> void:
-	var seats: Array = []
-	var guests: Array[Color] = []
-	for block: Array in blocks:
-		_fill(block[0], block[1], 0.86, func(along: float) -> void:
-			seats.append(_stood(from + (Vector3(0, 0, along) if from.x != 0.0 else Vector3(along, 0, 0)), facing + _rng.randf_range(-0.12, 0.12)))
-			guests.append(_guest(false)))
-	_with_figures(seats, guests, light, spots, picks, look)
-
-
-## Draws `spots` as pictures and, in front of them, `seats` as pictures or figures, whichever is near enough.
-func _with_figures(seats: Array, guests: Array[Color], light: Dictionary, spots: Array, picks: Array[Color], look: Dictionary) -> void:
-	var first := spots.size()
-	for i in seats.size():
-		spots.append(seats[i])
-		picks.append(NearGuests.picture(guests[i]))
-	var pictures := _people_live(spots, picks, look)
-	_watching.append(_near.add(seats, guests, pictures, first, light))
-
-
-## Dealt like cards, so that the same face does not turn up twice within a few seats.
-func _guest(stands: bool) -> Color:
-	var who := -1
-	while who < 0:
-		if _deck.is_empty():
-			for i in Guests.KINDS:
-				_deck.insert(_rng.randi_range(0, i), i)
-			for i in 3: # whoever was dealt last does not come first
-				if _deck.back() in _dealt:
-					_deck.push_front(_deck.pop_back())
-		who = _deck.pop_back()
-		if who == Guests.ON_FOOT and not stands:
-			who = -1
-	_dealt = [who, _dealt[0], _dealt[1]]
-	return Color(who, _rng.randf(), _rng.randf_range(0.9, 1.08), float(stands))
-
-
-## People come in twos and fours and leave gaps between.
-func _fill(from: float, to: float, full: float, put: Callable) -> void:
-	var at := from + 0.3
-	while at < to:
-		var together := _rng.randi_range(1, 5)
-		if _rng.randf() < full:
-			for i in together:
-				if at < to:
-					put.call(at + _rng.randf_range(-0.05, 0.05))
-				at += 0.60
-			at += 0.12
-		else:
-			at += 0.60 * _rng.randi_range(1, 2)
-
-
-## `facing` turns the instance's +Z, the way this person looks when nothing is happening.
-func _stood(at: Vector3, facing: float) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, facing).scaled(Vector3.ONE * _rng.randf_range(0.95, 1.06)), at)
-
-
-func _person(first: int, kinds: int, bright: float) -> Color:
-	_last = (_last + _rng.randi_range(1, kinds - 1)) % kinds
-	return Color(first + _last, _rng.randf(), bright * _rng.randf_range(0.88, 1.1), 0)
-
-
 ## Those who would rather lean on the rail: three deep in front of the arcade, along the clock range, by the stand.
 func _rail_birds() -> void:
 	var places: Array[Vector3] = [] # x, z, and the way they face
@@ -358,22 +237,6 @@ func _rail_birds() -> void:
 			picks[in_sun].append(_person(19, 10, 1.0))
 	_with_figures(seats[true], guests[true], {}, spots[true], picks[true], {"light": Vector3(1.14, 1.03, 0.92)})
 	_with_figures(seats[false], guests[false], UNDER_ROOF, spots[false], picks[false], {"light": Vector3(0.56, 0.54, 0.54), "roofed": 0.4})
-
-
-func _people_live(spots: Array, picks: Array[Color], look: Dictionary) -> MultiMesh:
-	var material := ShaderMaterial.new()
-	material.shader = load(HERE + "people_live.gdshader")
-	material.set_shader_parameter("sheet", load(HERE + "crowd.webp"))
-	material.set_shader_parameter("dye", load(HERE + "crowd_dye.webp"))
-	material.set_shader_parameter("event", Vector4(0, 0, -99, 0))
-	material.set_shader_parameter("before", Vector4(0, 0, -99, 0))
-	for key: String in look:
-		material.set_shader_parameter(key, look[key])
-	_watching.append(material)
-	var node := _scatter(_card(), spots, material, picks)
-	node.extra_cull_margin = 2.0
-	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	return node.multimesh
 
 
 ## Three who have been round already or are still to go, walking on the cobbles under the arcade.
