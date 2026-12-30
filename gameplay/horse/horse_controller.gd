@@ -60,7 +60,7 @@ const FOOTFALLS := {
 }
 const LEFT_CANTER_FOOTFALLS := {&"rh": 0.8, &"lh": 0.0, &"rf": 0.02, &"lf": 0.22}
 
-## 0..1. A horse knows when somebody has hardly ridden before: she jumps bigger for them, and does not put them
+## 0..1. A horse knows when somebody has hardly ridden before: she goes slower and jumps bigger for them, and does not put them
 ## over her head when she stops. Wears off in the first few rounds.
 static var minds_the_rider := 0.0
 
@@ -386,6 +386,7 @@ func _gather_and_go(delta: float) -> void:
 	_holding = hold
 
 	var home := tuning.hot_speed.y + (tuning.flow_pace * flow if state == State.RIDING else -4.0)
+	home -= 1.1 * minds_the_rider
 	if ways != null:
 		home += ways.forward
 	if hold:

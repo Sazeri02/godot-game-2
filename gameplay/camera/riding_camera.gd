@@ -245,10 +245,11 @@ func _chase(delta: float, horse: Transform3D, heading: float) -> void:
 	for wall in _horse.boards_near():
 		spot += wall.normal * maxf(board_room - wall.distance_to(spot), 0.0)
 	# With the boards at its back it goes up instead.
-	spot.y += minf(meant.distance_to(spot) * 0.3, 0.9)
+	var short := minf(meant.distance_to(spot), 4.0)
+	spot.y += short * 0.28
 	global_position = _clear_of_walls(pivot, spot)
 	var view := Basis(Vector3.UP, _yaw + _look_yaw)
-	var target := Vector3(horse.origin.x, _ground + 1.05 + 0.35 * _pull, horse.origin.z) + view * Vector3(shoulder * _side * 0.75, 0.0, -hot_ahead)
+	var target := Vector3(horse.origin.x, _ground + 1.05 + 0.35 * _pull - 0.45 * short, horse.origin.z) + view * Vector3(shoulder * _side * 0.75, 0.0, -hot_ahead)
 	look_at(target, Vector3.UP)
 	fov = lerpf(fov, base_fov + hot_rush * fast + 3.0 * _pull - 3.0 * pose.carried, _ease(0.25, delta))
 
