@@ -134,4 +134,6 @@ func _process(delta: float) -> void:
 	if race != null:
 		for other in race.horses:
 			if other != horse:
-				other.visual.visible = Vector2(other.position.x - position.x, other.position.z - position.z).length() > 1.9
+				var there := to_local(other.position)
+				var straight_ahead := there.z < 0.0 and there.z > -3.8 and absf(there.x) < 0.95
+				other.visual.visible = Vector2(there.x, there.z).length() > 1.9 and not straight_ahead
